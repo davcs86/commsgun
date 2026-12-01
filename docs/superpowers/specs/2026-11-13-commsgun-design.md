@@ -707,7 +707,9 @@ the SSO spec § 3 signing-keys rule (no token on a key set older than 3600 s, no
 gating (`commsgun`) is the IdP's job (SSO spec decision 6); commsgun does not read groups. The conformance cases of the
 SSO spec § 3 (bad `state`, wrong `iss`/`aud`, expired token, unlinked `sub`, replayed code, link while another IdP
 session is live, a missing or stale `auth_time` on a link, an ID token whose key-set fetch fails) are UI tests against a
-stub issuer (12.10).
+stub issuer (12.10). A refused callback logs its `reason` and a `detail`: openid-client's error code
+(else the OAuth `error` or class name, only if it matches `^[A-Za-z0-9_]{1,64}$`) or a fixed token (`state_mismatch`,
+`no_id_token`, `auth_time_missing`, `auth_time_stale`); never message text (Rule 4).
 
 ### 12.5 Link SSO
 
@@ -797,7 +799,7 @@ of its own beyond the body cap) **(call)**.
 | `POST /admin/v1/sessions/local` | no | `{"username", "password"}` | 201 `Session` | 401 `invalid_credentials` (every cause); 403 `mode` |
 | `POST /admin/v1/sessions/oidc` | no | `{"iss", "sub"}` | 201 `Session` | 403 `not_linked`; 403 `mode` |
 | `POST /admin/v1/bootstrap/import` | no | `{"username": "admin", "password"}` | 200 `{"result": "imported" \| "skipped"}` | 422 `invalid_password` (`field` `password`); 422 `invalid_username` (`field` `username`; owner, 2026-11-27); the UI refuses to start on either or on 401 (12.6) |
-| `GET /admin/v1/session` | yes | — | 200 `{"user": User, "kind": "local" \| "oidc", "expires_at": "…"}` | 401 `session` |
+| `GET /admin/v1/session` | yes | — | 200 `{"user": User, "kind": "local" \| "oidc", "expires_at": "…", "sso_linked": bool}` (`/account` hides the Link form when true) | 401 `session` |
 | `DELETE /admin/v1/session` | yes | — | 204, also for a missing or gone session (a store fault answers 503/500) | — |
 | `POST /admin/v1/sessions/reauth` | yes | `{"password"}` | 204 | 401 `invalid_credentials` (wrong password; the 5th deletes the session); 401 `session`; 403 `mode`; 403 `session_kind` |
 | `POST /admin/v1/identities` | yes | `{"iss", "sub"}` | 204 | 409 `already_linked`; 403 `reauth_required`; 403 `mode`; 403 `session_kind`; 401 `session` |

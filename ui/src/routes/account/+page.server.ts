@@ -10,6 +10,7 @@ import type { Actions, PageServerLoad } from './$types';
 const NEEDS_BOTH = 'Linking SSO needs both password and SSO sign-in turned on';
 const NEEDS_LOCAL = 'Linking SSO needs a password sign-in: sign out and sign in with your password';
 const NOT_CONFIGURED = 'SSO is not configured';
+const LINKED = 'Your SSO account is linked';
 
 const OUTCOMES = new Map([
 	['linked', { ok: true, text: 'SSO account linked' }],
@@ -32,6 +33,7 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
 		logSsoNotConfigured();
 		reason = NOT_CONFIGURED;
 	} else if (r.ok && r.data.mode !== 'both') reason = NEEDS_BOTH;
+	else if (session?.ssoLinked) reason = LINKED;
 	else if (session?.kind !== 'local') reason = NEEDS_LOCAL;
 	return {
 		username: session?.user.username ?? '',

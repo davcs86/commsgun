@@ -7,7 +7,13 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			authed: boolean;
-			session: { token: string; kind: 'local' | 'oidc'; expiresAt: string; user: User } | null;
+			session: {
+				token: string;
+				kind: 'local' | 'oidc';
+				expiresAt: string;
+				ssoLinked: boolean;
+				user: User;
+			} | null;
 		}
 		// interface PageData {}
 		// interface PageState {}

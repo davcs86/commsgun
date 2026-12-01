@@ -8,13 +8,14 @@ import type { PageServerLoad } from './$types';
 
 const EXPIRED = 'This sign-in has expired. Start again.';
 
-function refused(reason: string, message: string) {
-	console.warn(JSON.stringify({ level: 'warn', msg: 'sso callback refused', reason }));
+// detail is enumerated (completeAuth's code), never a message, URL or claim.
+function refused(reason: string, message: string, detail?: string) {
+	console.warn(JSON.stringify({ level: 'warn', msg: 'sso callback refused', reason, detail }));
 	return { next: null, message };
 }
 
-function linkRefused(reason: string, message: string) {
-	console.warn(JSON.stringify({ level: 'warn', msg: 'sso link callback refused', reason }));
+function linkRefused(reason: string, message: string, detail?: string) {
+	console.warn(JSON.stringify({ level: 'warn', msg: 'sso link callback refused', reason, detail }));
 	return { next: null, message, link: true as const, confirm: null };
 }
 
@@ -29,11 +30,11 @@ async function linkCallback(
 	const auth = await completeAuth(oidc, tx, url);
 	if (!auth.ok) {
 		cookies.delete(OIDC_COOKIE, { path: '/auth' });
-		if (auth.reason === 'state') return linkRefused('state', EXPIRED);
+		if (auth.reason === 'state') return linkRefused('state', EXPIRED, auth.detail);
 		if (auth.reason === 'unavailable') {
-			return linkRefused('unavailable', 'SSO is unavailable. Try again later.');
+			return linkRefused('unavailable', 'SSO is unavailable. Try again later.', auth.detail);
 		}
-		return linkRefused('token', 'Linking failed. Try again.');
+		return linkRefused('token', 'Linking failed. Try again.', auth.detail);
 	}
 	const { iss, sub, preferredUsername } = auth;
 	const maxAge = Math.floor((tx.exp - Date.now()) / 1000);
@@ -73,11 +74,11 @@ export const load: PageServerLoad = async ({ url, cookies, fetch }) => {
 
 	const auth = await completeAuth({ ...env.oidc, origin: env.origin }, tx, url);
 	if (!auth.ok) {
-		if (auth.reason === 'state') return refused('state', EXPIRED);
+		if (auth.reason === 'state') return refused('state', EXPIRED, auth.detail);
 		if (auth.reason === 'unavailable') {
-			return refused('unavailable', 'SSO is unavailable. Try again later.');
+			return refused('unavailable', 'SSO is unavailable. Try again later.', auth.detail);
 		}
-		return refused('token', 'SSO sign-in failed. Start again.');
+		return refused('token', 'SSO sign-in failed. Start again.', auth.detail);
 	}
 
 	const r = await createApi(env, fetch).createOidcSession(auth.iss, auth.sub);
