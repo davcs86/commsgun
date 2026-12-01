@@ -243,6 +243,29 @@ func TestLinkUniqueness(t *testing.T) {
 	}
 }
 
+func TestLinked(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	a, b := addUser(t, s, "alice"), addUser(t, s, "bob")
+	if err := s.Link(ctx, t0, a.ID, "https://idp.example", "sub-a"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		id   string
+		want bool
+	}{{a.ID, true}, {b.ID, false}, {"no-such-id", false}} {
+		if got, err := s.Linked(ctx, c.id); err != nil || got != c.want {
+			t.Errorf("Linked(%s) = %v, %v; want %v", c.id, got, err, c.want)
+		}
+	}
+	if _, err := s.Unlink(ctx, t0, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Linked(ctx, a.ID); err != nil || got {
+		t.Errorf("after unlink: Linked = %v, %v", got, err)
+	}
+}
+
 func TestReauthFailures(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()

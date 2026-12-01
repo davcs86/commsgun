@@ -429,6 +429,18 @@ describe('createApi', () => {
 			status: 401,
 			error: 'session'
 		});
+		const info = {
+			user: { id: 'u1', username: 'admin', role: 'admin' },
+			kind: 'local',
+			expires_at: '2026-11-13T12:00:00Z',
+			sso_linked: true
+		};
+		expect(await api(() => json(info)).session()).toEqual({ ok: true, data: info });
+		const noLinked = { user: info.user, kind: info.kind, expires_at: info.expires_at };
+		expect(await api(() => json(noLinked)).session()).toMatchObject({ ok: false });
+		expect(await api(() => json({ ...info, sso_linked: 'yes' })).session()).toMatchObject({
+			ok: false
+		});
 		expect(await api(() => new Response('<html>', { status: 500 })).session()).toEqual({
 			ok: false,
 			status: 500,

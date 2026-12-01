@@ -32,8 +32,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	} else if (token !== undefined) {
 		const r = await createApi(env, event.fetch, token).session();
 		if (r.ok) {
-			const { kind, expires_at: expiresAt, user } = r.data;
-			event.locals.session = { token, kind, expiresAt, user };
+			const { kind, expires_at: expiresAt, sso_linked: ssoLinked, user } = r.data;
+			event.locals.session = { token, kind, expiresAt, ssoLinked, user };
 		} else if (r.error === 'session') {
 			event.cookies.delete(SESSION_COOKIE, { path: '/' });
 		} else if (!isPublic) {

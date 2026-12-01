@@ -7,7 +7,16 @@ export type OidcEnv = OidcConfig & { origin: string };
 
 export type AuthResult =
 	| { ok: true; iss: string; sub: string; preferredUsername: string | null }
-	| { ok: false; reason: 'state' | 'token' | 'unavailable' };
+	| { ok: false; reason: 'state' | 'token' | 'unavailable'; detail: string };
+
+const IDENT = /^[A-Za-z0-9_]{1,64}$/;
+
+// Log-safe (Rule 4): openid-client's error code or the OAuth `error`, else the class name; never message text.
+function detailOf(e: unknown): string {
+	const o = (e ?? {}) as { code?: unknown; error?: unknown; name?: unknown };
+	for (const v of [o.code, o.error, o.name]) if (typeof v === 'string' && IDENT.test(v)) return v;
+	return 'unknown';
+}
 
 // Discovery on every call, so an issuer outage is seen at once and each callback verifies on a key
 // set fetched within it. Insecure requests are never enabled: openid-client refuses a non-https issuer.
@@ -65,12 +74,14 @@ export async function completeAuth(
 	fetchFn?: typeof fetch,
 	deps?: { jwksCache?: client.ExportedJWKSCache }
 ): Promise<AuthResult> {
-	if (callbackUrl.searchParams.get('state') !== tx.state) return { ok: false, reason: 'state' };
+	if (callbackUrl.searchParams.get('state') !== tx.state) {
+		return { ok: false, reason: 'state', detail: 'state_mismatch' };
+	}
 	let config: client.Configuration;
 	try {
 		config = await discover(oidc, fetchFn);
-	} catch {
-		return { ok: false, reason: 'unavailable' };
+	} catch (e) {
+		return { ok: false, reason: 'unavailable', detail: detailOf(e) };
 	}
 	if (deps?.jwksCache) client.setJwksCache(config, deps.jwksCache);
 	let claims: client.IDToken | undefined;
@@ -82,14 +93,16 @@ export async function completeAuth(
 			idTokenExpected: true
 		});
 		claims = tokens.claims();
-	} catch {
-		return { ok: false, reason: 'token' };
+	} catch (e) {
+		return { ok: false, reason: 'token', detail: detailOf(e) };
 	}
-	if (!claims) return { ok: false, reason: 'token' };
+	if (!claims) return { ok: false, reason: 'token', detail: 'no_id_token' };
 	if (tx.purpose === 'link') {
 		const authTime = claims.auth_time;
-		if (typeof authTime !== 'number' || authTime * 1000 < tx.started - AUTH_TIME_SKEW_MS) {
-			return { ok: false, reason: 'token' };
+		if (typeof authTime !== 'number')
+			return { ok: false, reason: 'token', detail: 'auth_time_missing' };
+		if (authTime * 1000 < tx.started - AUTH_TIME_SKEW_MS) {
+			return { ok: false, reason: 'token', detail: 'auth_time_stale' };
 		}
 	}
 	const name = claims.preferred_username;

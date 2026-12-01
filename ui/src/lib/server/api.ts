@@ -220,6 +220,7 @@ export function createApi(env: Env, fetchFn: typeof fetch, session?: string) {
 				(b) =>
 					(b.kind === 'local' || b.kind === 'oidc') &&
 					typeof b.expires_at === 'string' &&
+					typeof b.sso_linked === 'boolean' &&
 					isUser(b.user)
 			),
 		deleteSession: () => account<null>('session', 'DELETE', 'session', 204, always),

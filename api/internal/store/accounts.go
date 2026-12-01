@@ -139,6 +139,15 @@ func (s *Store) UserByIdentity(ctx context.Context, iss, sub string) (User, erro
 	return u, nil
 }
 
+// Linked reports whether userID has any SSO identity.
+func (s *Store) Linked(ctx context.Context, userID string) (bool, error) {
+	var n int
+	if err := s.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM identities WHERE user_id=?`, userID).Scan(&n); err != nil {
+		return false, translate(err)
+	}
+	return n > 0, nil
+}
+
 // SetPassword replaces the hash and deletes the user's sessions.
 func (s *Store) SetPassword(ctx context.Context, now time.Time, username, hash string) error {
 	_, err := s.userWrite(ctx, username, true, false,

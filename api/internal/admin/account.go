@@ -56,6 +56,7 @@ type sessionInfoJSON struct {
 	User      userJSON          `json:"user"`
 	Kind      model.SessionKind `json:"kind"`
 	ExpiresAt time.Time         `json:"expires_at"`
+	SSOLinked bool              `json:"sso_linked"`
 }
 
 type credentialsRequest struct {
@@ -269,7 +270,12 @@ func (h *handler) currentSession(w http.ResponseWriter, r *http.Request) {
 		h.sessionFail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, sessionInfoJSON{User: toUserJSON(ses.User), Kind: ses.Kind, ExpiresAt: ses.ExpiresAt})
+	linked, err := h.st.Linked(r.Context(), ses.User.ID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sessionInfoJSON{User: toUserJSON(ses.User), Kind: ses.Kind, ExpiresAt: ses.ExpiresAt, SSOLinked: linked})
 }
 
 // linkable applies the session, mode and session_kind checks of re-auth and link, in that order.

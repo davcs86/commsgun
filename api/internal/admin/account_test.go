@@ -418,13 +418,17 @@ func TestSessionGetDelete(t *testing.T) {
 		t.Fatalf("GET session: %d %s", rec.Code, rec.Body)
 	}
 	m, ks := keys(t, rec.Body.Bytes())
-	if ks != "expires_at,kind,user" || string(m["kind"]) != `"local"` {
+	if ks != "expires_at,kind,sso_linked,user" || string(m["kind"]) != `"local"` || string(m["sso_linked"]) != "false" {
 		t.Fatalf("GET session = %s", rec.Body)
 	}
 	checkUser(t, m["user"], u)
 	var exp time.Time
 	if json.Unmarshal(m["expires_at"], &exp) != nil || !exp.Equal(now.Add(constants.SessionTTL)) {
 		t.Errorf("expires_at = %s", m["expires_at"])
+	}
+	link(t, e, u, "https://idp.example", "sub-1")
+	if m, _ := keys(t, e.call(http.MethodGet, pathSession, tok, "").Body.Bytes()); string(m["sso_linked"]) != "true" {
+		t.Errorf("after link: sso_linked = %s", m["sso_linked"])
 	}
 
 	expect(t, "missing", e.call(http.MethodGet, pathSession, "", ""), 401, wantSession)

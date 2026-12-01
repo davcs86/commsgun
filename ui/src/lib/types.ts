@@ -106,4 +106,9 @@ export type User = { id: string; username: string; role: 'admin' };
 
 export type Session = { token: string; expires_at: string; user: User };
 
-export type SessionInfo = { user: User; kind: 'local' | 'oidc'; expires_at: string };
+export type SessionInfo = {
+	user: User;
+	kind: 'local' | 'oidc';
+	expires_at: string;
+	sso_linked: boolean;
+};

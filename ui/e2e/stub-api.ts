@@ -22,6 +22,7 @@ export type AuthSettings = {
 	sessionsLocal?: 'unauthorized' | 'mode';
 	sessionKind?: 'local' | 'oidc';
 	identities?: 'already_linked' | 'reauth_required';
+	ssoLinked?: boolean;
 };
 export type SessionCall = { method: string; session: string | null };
 export type IdentityCall = { session: string | null; body: Record<string, unknown> };
@@ -559,6 +560,7 @@ async function identities(
 	if (state.auth.identities === 'reauth_required' || !state.reauthed.has(session)) {
 		return send(res, 403, { error: 'reauth_required' });
 	}
+	state.auth.ssoLinked = true;
 	return send(res, 204);
 }
 
@@ -601,7 +603,8 @@ async function handleApi(state: State, req: IncomingMessage, res: ServerResponse
 	if (method === 'GET' && route === 'session') {
 		const expires = state.issued.at(-1) ?? new Date(Date.now() + STUB_SESSION_TTL_MS).toISOString();
 		const kind = state.auth.sessionKind ?? 'local';
-		return send(res, 200, { user: STUB_USER, kind, expires_at: expires });
+		const sso_linked = state.auth.ssoLinked ?? false;
+		return send(res, 200, { user: STUB_USER, kind, expires_at: expires, sso_linked });
 	}
 	if (method === 'POST' && route === 'sessions/reauth') {
 		return reauth(state, req, res, String(session));
@@ -639,6 +642,7 @@ export function startStub(port = STUB_PORT) {
 			if (!(AUTH_MODES as readonly string[]).includes(body.mode ?? '')) return send(res, 400);
 			if (![undefined, 'unauthorized', 'mode'].includes(body.sessionsLocal)) return send(res, 400);
 			if (![undefined, 'local', 'oidc'].includes(body.sessionKind)) return send(res, 400);
+			if (![undefined, true, false].includes(body.ssoLinked)) return send(res, 400);
 			if (![undefined, 'already_linked', 'reauth_required'].includes(body.identities)) {
 				return send(res, 400);
 			}
@@ -646,7 +650,8 @@ export function startStub(port = STUB_PORT) {
 				mode: body.mode as AuthSettings['mode'],
 				sessionsLocal: body.sessionsLocal,
 				sessionKind: body.sessionKind,
-				identities: body.identities
+				identities: body.identities,
+				ssoLinked: body.ssoLinked
 			};
 			return send(res, 204);
 		}
