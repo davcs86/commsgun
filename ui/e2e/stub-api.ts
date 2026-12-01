@@ -22,6 +22,7 @@ export type AuthSettings = {
 	sessionsLocal?: 'unauthorized' | 'mode';
 	sessionKind?: 'local' | 'oidc';
 	identities?: 'already_linked' | 'reauth_required';
+	ssoLinked?: boolean;
 };
 export type SessionCall = { method: string; session: string | null };
 export type IdentityCall = { session: string | null; body: Record<string, unknown> };

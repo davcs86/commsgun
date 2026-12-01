@@ -104,7 +104,8 @@ const noForm: [string, AuthSettings, string][] = [
 		'an oidc-kind session',
 		{ mode: 'both', sessionKind: 'oidc' },
 		'Linking SSO needs a password sign-in'
-	]
+	],
+	['a linked local session', { mode: 'both', ssoLinked: true }, 'Your SSO account is linked']
 ];
 for (const [name, auth, reason] of noForm) {
 	test(`${name}: no form and a one-line reason`, async ({ page }) => {
@@ -237,6 +238,8 @@ test('Confirm links with the session and clears the transaction cookie', async (
 	expect(await identityCalls()).toEqual([
 		{ session: STUB_SESSION_TOKEN, body: { iss: ISSUER_URL, sub: ISSUER_DEFAULT_SUB } }
 	]);
+	await expect(page.getByText('Your SSO account is linked')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link SSO' })).toHaveCount(0);
 	expect(await cookie(context, OIDC_COOKIE)).toBeUndefined();
 });
 

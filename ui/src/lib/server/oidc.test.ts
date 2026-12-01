@@ -159,6 +159,9 @@ describe('beginAuth', () => {
 	});
 });
 
+// An enumerated identifier for the log (Rule 4): never a message, URL, claim or token.
+const DETAIL = /^[A-Za-z0-9_]{1,64}$/;
+
 describe('completeAuth', () => {
 	it('success returns iss, sub and preferred_username; the token request used HTTP Basic', async () => {
 		const s = setup();
@@ -181,10 +184,14 @@ describe('completeAuth', () => {
 		expect((await flow(s)).result).toMatchObject({ ok: true, preferredUsername: null });
 	});
 
-	it('link: auth_time absent → { ok: false, reason: "token" }', async () => {
+	it('link: auth_time absent → { ok: false, reason: "token", detail: "auth_time_missing" }', async () => {
 		const s = setup();
 		s.issuer.next({ auth_time: null });
-		expect((await flow(s, { purpose: 'link' })).result).toEqual({ ok: false, reason: 'token' });
+		expect((await flow(s, { purpose: 'link' })).result).toEqual({
+			ok: false,
+			reason: 'token',
+			detail: 'auth_time_missing'
+		});
 	});
 
 	it('link: auth_time at started - 31 s → token; at started - 30 s → ok', async () => {
@@ -194,7 +201,8 @@ describe('completeAuth', () => {
 		s.issuer.next({ auth_time: now / 1000 - 31 });
 		expect((await flow(s, { purpose: 'link', now })).result).toEqual({
 			ok: false,
-			reason: 'token'
+			reason: 'token',
+			detail: 'auth_time_stale'
 		});
 		s.issuer.next({ auth_time: now / 1000 - 30 });
 		expect((await flow(s, { purpose: 'link', now })).result).toMatchObject({ ok: true });
@@ -227,7 +235,12 @@ describe('completeAuth', () => {
 		arrange(s);
 		const mutate =
 			name === 'bad state' ? (cb: URL) => cb.searchParams.set('state', 'x') : undefined;
-		expect((await flow(s, { mutate })).result).toEqual({ ok: false, reason });
+		const result = await flow(s, { mutate });
+		expect(result.result).toMatchObject({ ok: false, reason });
+		expect(result.result).toHaveProperty('detail', expect.stringMatching(DETAIL));
+		for (const leak of [ISSUER, 'evil', ISSUER_CLIENT_SECRET, ISSUER_DEFAULT_SUB]) {
+			expect(JSON.stringify(result.result)).not.toContain(leak);
+		}
 	});
 
 	it('a replayed code fails the second time', async () => {
@@ -236,7 +249,8 @@ describe('completeAuth', () => {
 		expect(result).toMatchObject({ ok: true });
 		expect(await completeAuth(OIDC, tx, callback, s.fetchFn)).toEqual({
 			ok: false,
-			reason: 'token'
+			reason: 'token',
+			detail: expect.stringMatching(DETAIL)
 		});
 	});
 
@@ -269,7 +283,8 @@ describe('completeAuth', () => {
 		s.issuer.down(true);
 		expect(await completeAuth(OIDC, tx, callback, s.fetchFn)).toEqual({
 			ok: false,
-			reason: 'unavailable'
+			reason: 'unavailable',
+			detail: expect.stringMatching(DETAIL)
 		});
 		await expect(
 			beginAuth(OIDC, { purpose: 'login', next: '/' }, nowMs(), s.fetchFn)
