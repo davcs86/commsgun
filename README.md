@@ -122,7 +122,7 @@ Merging to `main` deploys nothing. CI builds both images, smoke-tests them toget
 both `@sha256:…` references in the `images` job summary. The edge keeps running the digests pinned in
 `davcs86/homelab-edge` until they are changed there.
 
-A change is live only after a second PR, in `davcs86/homelab-edge`: its `bump-commsgun` workflow opens it (daily, or
-at once from **Actions → bump-commsgun → Run workflow**), and after it merges the owner runs **Actions → deploy**
-there. Every merge to `main` publishes new digests, so a docs- or CI-only merge also produces a bump PR that changes
-nothing on the edge.
+A change is live only after a second PR, in `davcs86/homelab-edge`: its `bump-tenants` workflow opens it (daily, or at
+once from **Actions → bump-tenants → Run workflow** with `tenant` set to `commsgun`), and after it merges the owner
+runs **Actions → deploy** there. Every merge to `main` publishes new digests, so a docs- or CI-only merge also produces
+a bump PR that changes nothing on the edge.
