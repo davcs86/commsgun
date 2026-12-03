@@ -22,6 +22,7 @@ OPS_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 ADMIN_API_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 SESSION_SECRET="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 ADMIN_PASSWORD="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+SMTP_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 
 ENQUEUE="http://127.0.0.1:${ENQUEUE_PORT}"
 UI_URL="http://127.0.0.1:${UI_PORT}"
@@ -33,12 +34,19 @@ RCPT_B="smoke-b@example.com"
 RCPT_PROBE="smoke-probe@example.com"
 SENDER="Smoke <smoke@example.com>"
 OPS_SENDER="Ops <ops@example.com>"
+SMTP_SENDER_ADDR="mailer@example.com"
+SMTP_SENDER="Mailer <${SMTP_SENDER_ADDR}>"
+RCPT_SMTP="smoke-smtp@example.com"
+OUTSIDE_SENDER_ADDR="smoke@example.com"
+SMTP_NAME="smtp.smoke.invalid"
 
 CONFIG='{"apps":[{"id":"smoke","key":"'"$APP_KEY"'","channels":{
   "email":{"per_minute":10,"per_day":80,"senders":["'"$SENDER"'"],"default_sender":"'"$SENDER"'"},
   "sms":{"per_minute":5,"per_day":50}}},
  {"id":"ops","key":"'"$OPS_KEY"'","channels":{
-  "email":{"per_minute":2,"per_day":5,"senders":["'"$OPS_SENDER"'"],"default_sender":"'"$OPS_SENDER"'"}}}],
+  "email":{"per_minute":2,"per_day":5,"senders":["'"$OPS_SENDER"'"],"default_sender":"'"$OPS_SENDER"'"}}},
+ {"id":"mailer","key":"'"$SMTP_KEY"'","smtp_submission":true,"channels":{
+  "email":{"per_minute":5,"per_day":20,"senders":["'"$SMTP_SENDER"'"],"default_sender":"'"$SMTP_SENDER"'"}}}],
  "providers":{"email":{"name":"fake","per_minute":60,"per_day":100},"sms":null}}'
 
 cleanup() {
@@ -105,6 +113,137 @@ for p in "$ENQUEUE_PORT" "$UI_PORT"; do
   fi
 done
 
+# Throwaway CA and STARTTLS pair; the key is world-readable because the API runs as uid 10001.
+TLS_DIR="$WORK/tls"
+mkdir -m 0755 "$TLS_DIR"
+printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$SMTP_NAME" >"$WORK/smtp.ext"
+{ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj '/CN=commsgun smoke CA' \
+    -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' \
+    -keyout "$WORK/ca.key" -out "$WORK/ca.pem" &&
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=${SMTP_NAME}" \
+    -keyout "$TLS_DIR/key.pem" -out "$WORK/smtp.csr" &&
+  openssl x509 -req -in "$WORK/smtp.csr" -CA "$WORK/ca.pem" -CAkey "$WORK/ca.key" -set_serial 1 -days 1 \
+    -extfile "$WORK/smtp.ext" -out "$TLS_DIR/cert.pem"; } >/dev/null 2>&1 ||
+  { echo "FAIL smtp test certificate: openssl failed" >&2; exit 1; }
+chmod 0644 "$TLS_DIR/key.pem" "$TLS_DIR/cert.pem"
+SMTP_CA="$(cat "$WORK/ca.pem")"
+
+# Prints one line of enumerated SMTP outcomes (reply codes, TLS error codes), never an input value.
+cat >"$WORK/smtp-client.mjs" <<'JS'
+import net from 'node:net';
+import tls from 'node:tls';
+
+const e = process.env;
+const out = [];
+const done = (code) => {
+	process.stdout.write(out.join(' ') + '\n');
+	process.exit(code);
+};
+setTimeout(() => {
+	out.push('timeout');
+	done(1);
+}, 20000);
+
+let sock;
+let buf = Buffer.alloc(0);
+let pending = null;
+const onData = (d) => {
+	buf = Buffer.concat([buf, d]);
+	pump();
+};
+function pump() {
+	if (!pending) return;
+	const text = buf.toString('latin1');
+	for (let at = 0; ; ) {
+		const nl = text.indexOf('\r\n', at);
+		if (nl < 0) return;
+		const line = text.slice(at, nl);
+		at = nl + 2;
+		if (line[3] !== '-') {
+			const lines = text.slice(0, at - 2).split('\r\n');
+			buf = buf.subarray(at);
+			const resolve = pending;
+			pending = null;
+			resolve({ code: Number(line.slice(0, 3)), lines });
+			return;
+		}
+	}
+}
+const attach = (s) => {
+	sock = s;
+	s.on('data', onData);
+	s.on('error', () => {
+		out.push('conn_error');
+		done(1);
+	});
+};
+const reply = () => new Promise((resolve) => ((pending = resolve), pump()));
+const cmd = (line) => (sock.write(line + '\r\n'), reply());
+const authOffered = (r) => (r.lines.some((l) => /^250[ -]AUTH\b/i.test(l)) ? 'yes' : 'no');
+
+const plain = net.connect(Number(e.SMTP_PORT), e.SMTP_HOST);
+attach(plain);
+const greeting = await reply();
+if (greeting.code !== 220) (out.push(`greeting=${greeting.code}`), done(1));
+let ehlo = await cmd('EHLO client.smoke.invalid');
+
+if (e.SMTP_MODE === 'plaintext') {
+	out.push(`ehlo_auth=${authOffered(ehlo)}`);
+	out.push(`mail=${(await cmd(`MAIL FROM:<${e.SMTP_FROM}>`)).code}`);
+	await cmd('QUIT');
+	done(0);
+}
+
+const starttls = await cmd('STARTTLS');
+out.push(`starttls=${starttls.code}`);
+if (starttls.code !== 220) done(1);
+plain.removeAllListeners('data');
+plain.removeAllListeners('error');
+const secure = tls.connect({ socket: plain, servername: e.SMTP_SERVERNAME, ca: e.SMTP_CA });
+const verify = await new Promise((resolve) => {
+	secure.once('secureConnect', () => resolve('ok'));
+	secure.once('error', (err) => resolve(err.code || 'error'));
+});
+out.push(`verify=${verify}`);
+if (verify !== 'ok') done(e.SMTP_MODE === 'starttls' ? 0 : 1);
+attach(secure);
+ehlo = await cmd('EHLO client.smoke.invalid');
+if (e.SMTP_MODE === 'starttls') (await cmd('QUIT'), done(0));
+
+out.push(`ehlo_auth=${authOffered(ehlo)}`);
+const plainAuth = Buffer.from(`\0${e.SMTP_USER}\0${e.SMTP_KEY}`).toString('base64');
+const auth = await cmd(`AUTH PLAIN ${plainAuth}`);
+out.push(`auth=${auth.code}`);
+const step = async (name, line) => {
+	const r = await cmd(line);
+	out.push(`${name}=${r.code}`);
+	return r.code;
+};
+if (
+	auth.code === 235 &&
+	(await step('mail', `MAIL FROM:<${e.SMTP_FROM}>`)) === 250 &&
+	(await step('rcpt', `RCPT TO:<${e.SMTP_RCPT}>`)) === 250
+) {
+	const data = await cmd('DATA');
+	if (data.code !== 354) out.push(`data=${data.code}`);
+	else {
+		const msg = [
+			`From: ${e.SMTP_FROM_HEADER}`,
+			`To: <${e.SMTP_RCPT}>`,
+			'Subject: smoke smtp',
+			`Message-ID: <${e.SMTP_MSGID}>`,
+			`Date: ${new Date().toUTCString()}`,
+			'Content-Type: text/plain; charset=us-ascii',
+			'',
+			'smoke'
+		].join('\r\n');
+		await step('data', `${msg}\r\n.`);
+	}
+}
+await cmd('QUIT');
+done(0);
+JS
+
 docker network create "$NETWORK" >/dev/null
 docker volume create "$VOLUME" >/dev/null
 
@@ -127,9 +266,10 @@ pass "ui healthz waits for the import"
 
 docker run -d --name "$API" --network "$NETWORK" \
   --read-only --cap-drop ALL --security-opt no-new-privileges --memory 96m \
-  -v "$VOLUME":/data -p "127.0.0.1:${ENQUEUE_PORT}:9200" \
+  -v "$VOLUME":/data -p "127.0.0.1:${ENQUEUE_PORT}:9200" -v "$TLS_DIR":/tls:ro \
   -e COMMSGUN_CONFIG="$CONFIG" -e COMMSGUN_ALLOW_FAKE=1 \
   -e ADMIN_API_TOKEN="$ADMIN_API_TOKEN" \
+  -e SMTP_ADDR=:9203 -e SMTP_TLS_CERT_FILE=/tls/cert.pem -e SMTP_TLS_KEY_FILE=/tls/key.pem \
   "$API_IMAGE" >/dev/null
 
 wait_ok "api healthz" "$ENQUEUE/healthz"
@@ -224,6 +364,46 @@ for attempt in first repeated; do
   esac
 done
 wait_for "ui lists the probe as sent by app ops" probe_is_sent
+
+# The SMTP port is never published: the client runs in the UI image on the smoke network.
+smtp() { # mode servername app key mail-from -> prints the client's outcome line
+  docker run --rm -i --network "$NETWORK" --read-only --cap-drop ALL --security-opt no-new-privileges \
+    -e SMTP_HOST="$API" -e SMTP_PORT=9203 -e SMTP_MODE="$1" -e SMTP_SERVERNAME="$2" -e SMTP_CA="$SMTP_CA" \
+    -e SMTP_USER="$3" -e SMTP_KEY="$4" -e SMTP_FROM="$5" -e SMTP_FROM_HEADER="$SMTP_SENDER" \
+    -e SMTP_RCPT="$RCPT_SMTP" -e SMTP_MSGID="smoke-${SUFFIX}@${SMTP_NAME}" \
+    "$UI_IMAGE" node --input-type=module - <"$WORK/smtp-client.mjs"
+}
+
+out="$(smtp plaintext "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp before STARTTLS offers no AUTH and refuses MAIL" "ehlo_auth=no mail=530" "$out"
+out="$(smtp starttls "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp STARTTLS verifies for ${SMTP_NAME}" "starttls=220 verify=ok" "$out"
+out="$(smtp starttls other.smoke.invalid mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp STARTTLS fails verification for another name" \
+  "starttls=220 verify=ERR_TLS_CERT_ALTNAME_INVALID" "$out"
+out="$(smtp submit "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp submission is queued" \
+  "starttls=220 verify=ok ehlo_auth=yes auth=235 mail=250 rcpt=250 data=250" "$out"
+
+smtp_message_listed() {
+  case "$(ui_page '/messages?app=mailer' || true)" in
+    *"$RCPT_SMTP"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+wait_for "ui lists the smtp message for app mailer" smtp_message_listed
+
+out="$(smtp submit "$SMTP_NAME" mailer "wrong-${SMTP_KEY}" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp wrong key is refused" "starttls=220 verify=ok ehlo_auth=yes auth=535" "$out"
+out="$(smtp submit "$SMTP_NAME" mailer "$SMTP_KEY" "$OUTSIDE_SENDER_ADDR" || true)"
+expect_eq "smtp sender outside the app's senders is refused" \
+  "starttls=220 verify=ok ehlo_auth=yes auth=235 mail=550" "$out"
+out="$(smtp submit "$SMTP_NAME" smoke "$APP_KEY" "$SMTP_SENDER_ADDR" || true)"
+expect_eq "smtp refuses a key without smtp_submission" "starttls=220 verify=ok ehlo_auth=yes auth=535" "$out"
+code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$ENQUEUE/v1/messages" \
+  -H 'X-Commsgun-App: mailer' -H "Authorization: Bearer ${SMTP_KEY}" -H 'Idempotency-Key: smoke-smtp-http' \
+  -H 'Content-Type: application/json' -d "$email_body" || true)"
+expect_eq "enqueue refuses the smtp-only key 401" 401 "$code"
 
 # The post-restart process is fresh, so the ceiling applies to the larger of the two readings.
 api_mem_before="$(mem_mib "$API")"
