@@ -187,9 +187,19 @@ const greeting = await reply();
 if (greeting.code !== 220) (out.push(`greeting=${greeting.code}`), done(1));
 let ehlo = await cmd('EHLO client.smoke.invalid');
 
+const plainAuth = Buffer.from(`\0${e.SMTP_USER}\0${e.SMTP_KEY}`).toString('base64');
+// Reply texts of api/internal/submission (fixed, never message data) map to tokens; the text is never printed.
+const reasons = { 'Must issue a STARTTLS command first': 'starttls_first', 'Authentication required': 'auth_required' };
+const status = (r, withReason) => {
+	const m = /^\d{3}[ -](\d\.\d{1,3}\.\d{1,3}) (.*)$/.exec(r.lines[r.lines.length - 1]) || [];
+	const reason = withReason ? `/${reasons[m[2]] || 'other'}` : '';
+	return `${r.code}/${m[1] || 'none'}${reason}`;
+};
+
 if (e.SMTP_MODE === 'plaintext') {
 	out.push(`ehlo_auth=${authOffered(ehlo)}`);
-	out.push(`mail=${(await cmd(`MAIL FROM:<${e.SMTP_FROM}>`)).code}`);
+	out.push(`auth=${status(await cmd(`AUTH PLAIN ${plainAuth}`), false)}`);
+	out.push(`mail=${status(await cmd(`MAIL FROM:<${e.SMTP_FROM}>`), true)}`);
 	await cmd('QUIT');
 	done(0);
 }
@@ -211,7 +221,6 @@ ehlo = await cmd('EHLO client.smoke.invalid');
 if (e.SMTP_MODE === 'starttls') (await cmd('QUIT'), done(0));
 
 out.push(`ehlo_auth=${authOffered(ehlo)}`);
-const plainAuth = Buffer.from(`\0${e.SMTP_USER}\0${e.SMTP_KEY}`).toString('base64');
 const auth = await cmd(`AUTH PLAIN ${plainAuth}`);
 out.push(`auth=${auth.code}`);
 const step = async (name, line) => {
@@ -366,16 +375,19 @@ done
 wait_for "ui lists the probe as sent by app ops" probe_is_sent
 
 # The SMTP port is never published: the client runs in the UI image on the smoke network.
-smtp() { # mode servername app key mail-from -> prints the client's outcome line
-  docker run --rm -i --network "$NETWORK" --read-only --cap-drop ALL --security-opt no-new-privileges \
+smtp() { # mode servername app key mail-from -> prints the client's outcome line, or client_error
+  local line
+  line="$(docker run --rm -i --network "$NETWORK" --read-only --cap-drop ALL --security-opt no-new-privileges \
     -e SMTP_HOST="$API" -e SMTP_PORT=9203 -e SMTP_MODE="$1" -e SMTP_SERVERNAME="$2" -e SMTP_CA="$SMTP_CA" \
     -e SMTP_USER="$3" -e SMTP_KEY="$4" -e SMTP_FROM="$5" -e SMTP_FROM_HEADER="$SMTP_SENDER" \
     -e SMTP_RCPT="$RCPT_SMTP" -e SMTP_MSGID="smoke-${SUFFIX}@${SMTP_NAME}" \
-    "$UI_IMAGE" node --input-type=module - <"$WORK/smtp-client.mjs"
+    "$UI_IMAGE" node --input-type=module - <"$WORK/smtp-client.mjs" 2>"$WORK/smtp-client.err" || true)"
+  echo "${line:-client_error}"
 }
 
 out="$(smtp plaintext "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp before STARTTLS offers no AUTH and refuses MAIL" "ehlo_auth=no mail=530" "$out"
+expect_eq "smtp before STARTTLS refuses AUTH and MAIL" \
+  "ehlo_auth=no auth=523/5.7.10 mail=530/5.7.0/starttls_first" "$out"
 out="$(smtp starttls "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
 expect_eq "smtp STARTTLS verifies for ${SMTP_NAME}" "starttls=220 verify=ok" "$out"
 out="$(smtp starttls other.smoke.invalid mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
