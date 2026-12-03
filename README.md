@@ -110,6 +110,11 @@ docker build -t commsgun-api:dev api && docker build -t commsgun-ui:dev ui
 scripts/smoke.sh commsgun-api:dev commsgun-ui:dev   # runs both together on the fake provider
 ```
 
+Smoke also turns the SMTP submission listener on, with a throwaway CA and certificate (it needs `openssl` on `PATH`),
+and speaks to it from a UI-image container on the smoke network, never a published port: no AUTH or `MAIL` before
+STARTTLS, the certificate verifies for its name only, an `smtp_submission` app's message is queued, and a wrong key,
+a sender outside `senders`, a key without `smtp_submission`, and the SMTP-only key on the enqueue port are refused.
+
 Tests: `cd api && go vet ./... && go test ./... -race` (CI also runs `gofmt -l` and staticcheck; see `CLAUDE.md`);
 `cd ui && pnpm install --frozen-lockfile && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` (the e2e
 run needs OpenSSL 3 on `PATH`: the stub issuer makes its test CA with it).
