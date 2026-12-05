@@ -42,7 +42,7 @@ captures the **non-obvious** patterns of the SvelteKit dashboard that no doc sta
 
 | Candidate | Why suspected | What would confirm it |
 |---|---|---|
-| The login limiter is safe only while 9202 stays bound to 127.0.0.1 behind Caddy (in memory, keyed by XFF) | `ui/src/routes/login/+page.server.ts#limiter` | homelab-edge `roles/tenant/templates/compose.yml.j2#ports` (`127.0.0.1:<host_port>`), `inventories/prod/group_vars/all/tenants.yml#routes.ui` (`commsgun` entry, `host_port: 9202`) |
+| The login limiter is safe only while 9202 stays bound to 127.0.0.1 behind Caddy (in memory, keyed by XFF) | `ui/src/routes/login/+page.server.ts#limiter` | homelab-node-edge `roles/tenant/templates/compose.yml.j2#ports` (`127.0.0.1:<host_port>`), `inventories/prod/group_vars/all/tenants.yml#routes.ui` (`commsgun` entry, `host_port: 9202`) |
 
 ## Pointers
 
