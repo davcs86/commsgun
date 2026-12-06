@@ -118,7 +118,7 @@ a sender outside `senders`, a key without `smtp_submission`, and the SMTP-only k
 Tests: `cd api && go vet ./... && go test ./... -race` (CI also runs `gofmt -l` and staticcheck; see `CLAUDE.md`);
 `cd ui && pnpm install --frozen-lockfile && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` (the e2e
 run needs OpenSSL 3 on `PATH`: the stub issuer makes its test CA with it).
-`scripts/edge-manifest-test.sh` checks `edge-tenant.yml` (needs `pip install pyyaml jsonschema`).
+`scripts/platform-manifest-test.sh` checks `platform-tenant.yml` (needs `pip install pyyaml jsonschema`).
 CI (`.github/workflows/ci.yml`) runs the same, then publishes both images on `main`.
 
 ## Release
@@ -130,8 +130,8 @@ private config repo until they are changed there.
 
 A change is live only after a second PR, in that config repo: the platform's `bump-tenants` workflow opens it (daily, or at
 once from **Actions → bump-tenants → Run workflow** with `tenant` set to `commsgun`), and after it merges the owner
-runs **Actions → deploy** there. The PR also carries `edge-tenant.yml` as it was at the images' commit: that file is
+runs **Actions → deploy** there. The PR also carries `platform-tenant.yml` as it was at the images' commit: that file is
 this app's manifest for the edge (env, ports, secrets, routes), so a change to the contract and the image that
-implements it arrive together. A bump proposes nothing for a commit without the file. `scripts/edge-manifest-test.sh`
-(CI job `edge-manifest`) checks it against the platform's schema and the Dockerfiles' `EXPOSE` lines. Every merge to
+implements it arrive together. A bump proposes nothing for a commit without the file. `scripts/platform-manifest-test.sh`
+(CI job `platform-manifest`) checks it against the platform's schema and the Dockerfiles' `EXPOSE` lines. Every merge to
 `main` publishes new digests, so a docs- or CI-only merge also produces a bump PR that changes nothing on the edge.
