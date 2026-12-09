@@ -13,10 +13,12 @@ const (
 	ChannelSMS   Channel = "sms"
 )
 
-// Channels lists every channel in the order the admin API reports them.
-var Channels = []Channel{ChannelEmail, ChannelSMS}
+var channels = []Channel{ChannelEmail, ChannelSMS}
 
-func (c Channel) Valid() bool { return slices.Contains(Channels, c) }
+// Channels returns a copy of every channel, in the order the admin API reports them.
+func Channels() []Channel { return slices.Clone(channels) }
+
+func (c Channel) Valid() bool { return slices.Contains(channels, c) }
 
 type State string
 
@@ -31,10 +33,12 @@ const (
 	StateExpired    State = "expired"
 )
 
-// States lists every state in the order the admin API reports them.
-var States = []State{StateQueued, StateSending, StateSent, StateDelivered, StateBounced, StateComplained, StateFailed, StateExpired}
+var states = []State{StateQueued, StateSending, StateSent, StateDelivered, StateBounced, StateComplained, StateFailed, StateExpired}
 
-func (s State) Valid() bool { return slices.Contains(States, s) }
+// States returns a copy of every state, in the order the admin API reports them.
+func States() []State { return slices.Clone(states) }
+
+func (s State) Valid() bool { return slices.Contains(states, s) }
 
 type ErrorType string
 

@@ -386,7 +386,7 @@ func TestBuildProvidersOneCheckerPerChannel(t *testing.T) {
 	if len(providers) != 2 {
 		t.Fatalf("%d providers, want one per channel", len(providers))
 	}
-	for _, ch := range model.Channels {
+	for _, ch := range model.Channels() {
 		k := worker.InstanceKey{Channel: ch, ID: "fake"}
 		if p, c := providers[k], checkers[k]; p == nil || c != p.(provider.StatusChecker) {
 			t.Fatalf("%s checker is not that channel's provider instance", ch)
@@ -487,6 +487,7 @@ func TestBuildProvidersUnknownType(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	cfg.Providers[model.ChannelEmail].Name = "resend"
+	cfg.Providers[model.ChannelEmail].ID = "resend"
 	providers, _, err := buildProviders(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -495,5 +496,14 @@ func TestBuildProvidersUnknownType(t *testing.T) {
 		if _, ok := p.(*provider.Resend); !ok {
 			t.Fatalf("got %T, want *provider.Resend", p)
 		}
+	}
+}
+
+func TestBuildProvidersRefusesEmptyInstanceID(t *testing.T) {
+	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
+		model.ChannelEmail: {Name: "fake", PerMinute: 1, PerDay: 1},
+	}}
+	if _, _, err := buildProviders(cfg, nil); err == nil || err.Error() != `providers.email: empty provider instance id` {
+		t.Fatalf("err %v", err)
 	}
 }

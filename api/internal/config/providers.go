@@ -30,7 +30,7 @@ var providerTypes = []ProviderType{
 	},
 	{
 		Name:     "fake",
-		Channels: model.Channels,
+		Channels: model.Channels(),
 		Check: func(c *Config, path string) error {
 			if !c.AllowFake {
 				return fmt.Errorf("COMMSGUN_ALLOW_FAKE: must be 1 when %s.name is %q", path, "fake")

@@ -150,22 +150,22 @@ func (w *Worker) instances() []InstanceKey {
 
 func (w *Worker) dispatch(ctx context.Context, k InstanceKey) error {
 	p, limits := w.providers[k], w.cfg.Providers[k.Channel]
-	ch, name := k.Channel, k.ID
+	ch, id := k.Channel, k.ID
 	for range constants.DispatchBatch {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		w.beat()
 		now := w.clk.Now()
-		if due, err := w.st.HasDue(ctx, now, ch, name); err != nil || !due {
+		if due, err := w.st.HasDue(ctx, now, ch, id); err != nil || !due {
 			return err
 		}
-		ok, _, _, err := w.st.ProviderReserve(ctx, now, ch, name, limits.PerMinute, limits.PerDay)
+		ok, _, _, err := w.st.ProviderReserve(ctx, now, ch, id, limits.PerMinute, limits.PerDay)
 		if err != nil || !ok {
 			return err
 		}
-		release := func() error { return w.st.ProviderRelease(context.WithoutCancel(ctx), now, ch, name) }
-		claimed, err := w.st.ClaimDue(ctx, now, 1, ch, name)
+		release := func() error { return w.st.ProviderRelease(context.WithoutCancel(ctx), now, ch, id) }
+		claimed, err := w.st.ClaimDue(ctx, now, 1, ch, id)
 		if err != nil || len(claimed) == 0 {
 			return errors.Join(err, release())
 		}

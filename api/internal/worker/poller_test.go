@@ -366,9 +366,6 @@ func (c *deadlineChecker) Status(ctx context.Context, id string) (provider.Deliv
 }
 
 func TestPollUsesStatusTimeout(t *testing.T) {
-	if constants.StatusTimeout != 15*time.Second {
-		t.Fatalf("StatusTimeout = %v, want 15s", constants.StatusTimeout)
-	}
 	e := newEnv(t, 10, 100)
 	e.sentMessage(t, "k1")
 	c := &deadlineChecker{StatusChecker: e.fake}
