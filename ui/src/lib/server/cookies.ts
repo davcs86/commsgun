@@ -1,7 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { OIDC_COOKIE, SESSION_COOKIE } from './constants.js';
 
-// The attributes of spec 7.2 and the SSO spec; every route sets and clears these cookies only here.
+// The set attributes of spec 7.2 and the SSO spec; session deletes elsewhere must keep path '/'.
 export function setSessionCookie(cookies: Cookies, token: string, maxAge: number): void {
 	cookies.set(SESSION_COOKIE, token, {
 		path: '/',
