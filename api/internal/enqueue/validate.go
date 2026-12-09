@@ -87,7 +87,7 @@ func parse(raw []byte) (request, [32]byte, *ValidationError) {
 func validateRequest(app *config.App, reqp *request, hash [32]byte, now time.Time) (*store.EnqueueInput, *ValidationError) {
 	req := *reqp
 	ch := model.Channel(req.Channel)
-	if ch != model.ChannelEmail && ch != model.ChannelSMS {
+	if !ch.Valid() {
 		return invalid("invalid_channel", "channel")
 	}
 	in := &store.EnqueueInput{App: app.ID, Channel: ch, BodyHash: hash}

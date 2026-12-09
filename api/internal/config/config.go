@@ -219,7 +219,7 @@ func buildApp(i int, ra rawApp) (App, error) {
 	for name, rc := range ra.Channels {
 		ch := model.Channel(name)
 		cp := fmt.Sprintf("%s.channels.%s", p, name)
-		if ch != model.ChannelEmail && ch != model.ChannelSMS {
+		if !ch.Valid() {
 			return App{}, fmt.Errorf("%s: unknown channel", cp)
 		}
 		cfg, err := buildChannel(cp, ch, rc)
@@ -287,7 +287,7 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 	for name, rp := range raw {
 		ch := model.Channel(name)
 		p := "COMMSGUN_CONFIG providers." + name
-		if ch != model.ChannelEmail && ch != model.ChannelSMS {
+		if !ch.Valid() {
 			return fmt.Errorf("%s: unknown channel", p)
 		}
 		if rp == nil {

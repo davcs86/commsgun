@@ -1,7 +1,10 @@
 // Package model holds the types shared by the store, handlers and worker.
 package model
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type Channel string
 
@@ -9,6 +12,11 @@ const (
 	ChannelEmail Channel = "email"
 	ChannelSMS   Channel = "sms"
 )
+
+// Channels lists every channel in the order the admin API reports them.
+var Channels = []Channel{ChannelEmail, ChannelSMS}
+
+func (c Channel) Valid() bool { return slices.Contains(Channels, c) }
 
 type State string
 
@@ -23,14 +31,10 @@ const (
 	StateExpired    State = "expired"
 )
 
-// Final reports whether the message can no longer change state.
-func (s State) Final() bool {
-	switch s {
-	case StateDelivered, StateBounced, StateComplained, StateFailed, StateExpired:
-		return true
-	}
-	return false
-}
+// States lists every state in the order the admin API reports them.
+var States = []State{StateQueued, StateSending, StateSent, StateDelivered, StateBounced, StateComplained, StateFailed, StateExpired}
+
+func (s State) Valid() bool { return slices.Contains(States, s) }
 
 type ErrorType string
 

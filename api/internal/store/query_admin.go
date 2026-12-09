@@ -507,10 +507,12 @@ func (s *Store) distinct(ctx context.Context, q string) ([]string, error) {
 
 // Facets lists the distinct apps, senders and error types present, each sorted and capped.
 func (s *Store) Facets(ctx context.Context) (Facets, error) {
-	f := Facets{
-		Channels: []string{string(model.ChannelEmail), string(model.ChannelSMS)},
-		States: []string{string(model.StateQueued), string(model.StateSending), string(model.StateSent), string(model.StateDelivered),
-			string(model.StateBounced), string(model.StateComplained), string(model.StateFailed), string(model.StateExpired)},
+	f := Facets{Channels: []string{}, States: []string{}}
+	for _, c := range model.Channels {
+		f.Channels = append(f.Channels, string(c))
+	}
+	for _, st := range model.States {
+		f.States = append(f.States, string(st))
 	}
 	var err error
 	if f.Apps, err = s.distinct(ctx, `SELECT DISTINCT app FROM messages ORDER BY app LIMIT ?`); err != nil {
@@ -568,7 +570,7 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 	}
 	ov.OldestWaitingAt = timePtr(oldest)
 
-	for _, ch := range []model.Channel{model.ChannelEmail, model.ChannelSMS} {
+	for _, ch := range model.Channels {
 		ps := ProviderStatus{Channel: string(ch)}
 		var perMinute, perDay int
 		var name string

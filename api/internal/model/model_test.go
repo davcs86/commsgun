@@ -2,20 +2,37 @@ package model
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestStateFinal(t *testing.T) {
-	want := map[State]bool{
-		StateQueued: false, StateSending: false, StateSent: false,
-		StateDelivered: true, StateBounced: true, StateComplained: true,
-		StateFailed: true, StateExpired: true,
+func TestEnumerations(t *testing.T) {
+	if got := fmt.Sprint(Channels); got != "[email sms]" {
+		t.Fatalf("Channels %s", got)
 	}
-	for s, final := range want {
-		if s.Final() != final {
-			t.Errorf("%s.Final() = %v, want %v", s, !final, final)
+	if got := fmt.Sprint(States); got != "[queued sending sent delivered bounced complained failed expired]" {
+		t.Fatalf("States %s", got)
+	}
+	for _, c := range Channels {
+		if !c.Valid() {
+			t.Errorf("%s invalid", c)
+		}
+	}
+	for _, s := range States {
+		if !s.Valid() {
+			t.Errorf("%s invalid", s)
+		}
+	}
+	for _, c := range []Channel{"", "Email", "push"} {
+		if c.Valid() {
+			t.Errorf("%q valid", c)
+		}
+	}
+	for _, s := range []State{"", "Queued", "held"} {
+		if s.Valid() {
+			t.Errorf("%q valid", s)
 		}
 	}
 }

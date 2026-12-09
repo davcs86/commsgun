@@ -129,10 +129,10 @@ func (h *handler) filter(r *http.Request) (store.Filter, error) {
 	}
 	f.Channel, f.App, f.State = q.Get("channel"), q.Get("app"), q.Get("state")
 	f.ErrorType, f.Recipient, f.Sender = q.Get("error_type"), q.Get("recipient"), q.Get("sender")
-	if c := model.Channel(f.Channel); f.Channel != "" && c != model.ChannelEmail && c != model.ChannelSMS {
+	if f.Channel != "" && !model.Channel(f.Channel).Valid() {
 		return f, bad(errInvalidChannel, "channel")
 	}
-	if f.State != "" && !knownState(model.State(f.State)) {
+	if f.State != "" && !model.State(f.State).Valid() {
 		return f, bad(errInvalidState, "state")
 	}
 	for _, t := range []struct{ field, v string }{{"app", f.App}, {"error_type", f.ErrorType}, {"recipient", f.Recipient}, {"sender", f.Sender}} {
@@ -141,15 +141,6 @@ func (h *handler) filter(r *http.Request) (store.Filter, error) {
 		}
 	}
 	return f, nil
-}
-
-func knownState(s model.State) bool {
-	switch s {
-	case model.StateQueued, model.StateSending, model.StateSent, model.StateDelivered,
-		model.StateBounced, model.StateComplained, model.StateFailed, model.StateExpired:
-		return true
-	}
-	return false
 }
 
 func (h *handler) stats(w http.ResponseWriter, r *http.Request) {

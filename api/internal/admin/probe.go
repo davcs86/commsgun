@@ -17,8 +17,6 @@ const (
 	probeMethods   = "GET, POST"
 )
 
-var probeChannels = []model.Channel{model.ChannelEmail, model.ChannelSMS}
-
 type probeChannel struct {
 	Channel  model.Channel `json:"channel"`
 	Enabled  bool          `json:"enabled"`
@@ -65,7 +63,7 @@ func (h *handler) probeOptions(w http.ResponseWriter) {
 	app, available := h.cfg.Apps[probeApp]
 	channels := []probeChannel{}
 	if available {
-		for _, ch := range probeChannels {
+		for _, ch := range model.Channels {
 			cc, enabled := app.Channels[ch]
 			pc := probeChannel{Channel: ch, Enabled: enabled, Provider: h.providerName(ch)}
 			if cc.DefaultSender != nil {
@@ -96,7 +94,7 @@ func (h *handler) probeSend(w http.ResponseWriter, r *http.Request) (status int,
 		return reject(code, msg, field)
 	}
 	ch := model.Channel(req.Channel)
-	if ch != model.ChannelEmail && ch != model.ChannelSMS {
+	if !ch.Valid() {
 		return reject(http.StatusUnprocessableEntity, "invalid_channel", "channel")
 	}
 	channel = req.Channel
