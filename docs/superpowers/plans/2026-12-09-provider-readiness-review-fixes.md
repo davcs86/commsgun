@@ -29,16 +29,16 @@
 
 ## Review Focus
 
-1. **A message held for `no_provider`, released to an instance whose id ≠ type name.** Expected: `ReleaseHeld` stamps the id, and the worker then claims it. Pinned by the `held release` assertion in `TestInstanceIDDiffersFromTypeName` (Task 4).
+1. **A message held for `no_provider`, released to an instance whose id ≠ type name.** Expected: `ReleaseHeld` stamps the id, and the worker then claims and sends it through that instance. Pinned by the `held release` assertion (stamp) and the `held message dispatch` assertion (`provider:state` is `primary:sent`, and the primary instance's provider has made 2 sends) in `TestInstanceIDDiffersFromTypeName` (Task 4).
 2. **Shutdown mid-send on such an instance.** Expected: the reservation is returned to the id's scope (counts back to 0). Pinned by the `shutdown release` assertion (Task 4).
 3. **A hand-built `ProviderCfg` with no `ID` reaching `buildProviders`.** Expected: startup refuses with `providers.<channel>: empty provider instance id`, and the pinned unknown-type error is still the one reported for an unknown type. Pinned by `TestBuildProvidersRefusesEmptyInstanceID` and the unchanged `TestBuildProvidersUnknownType` (Task 3).
 4. **A caller that writes into the enumeration it was given** (sorting, element write). Expected: validation and admin facet order are unaffected. Pinned by `TestEnumerationsAreCopies` (Task 2).
-5. **Rows stored before this round** (`messages.provider='resend'`, `provider:email:resend`). Expected: unchanged handling under today's config, where ID = Name. Pinned by the existing `TestInstanceScopesByteIdentical` (`api/internal/worker/worker_test.go:775`), which must stay green unedited (Task 5).
+5. **Rows stored before this round** (`messages.provider='resend'`, `provider:email:resend`). Expected: unchanged handling under today's config, where ID = Name. Pinned by the existing `TestInstanceScopesByteIdentical` (`api/internal/worker/worker_test.go:762`), which must stay green unedited (Task 5).
 
 ## Rulings (judgment calls the triage leaves open)
 
 - Ruling: F1's test lives in package `main` (`api/cmd/commsgun-api/instance_test.go`). Why: `buildProviders`, which makes the worker map and checker keys, is in `main`. Worker-package tests cannot reach it. Cost if wrong: the test sits in a different package. Coverage is the same.
-- Ruling: there are 13 ID sites (table in Task 4). These are excluded: the poller's lookup `InstanceKey{m.Channel, *m.Provider}` (`poller.go:72`), which reads the stored value and has no name in reach, though the test's `delivered` assertion still exercises it; `config.go:310` `ID: rp.Name`, the derivation the triage keeps; and `admin/probe.go#providerName` and Overview `ps.Name`, where the wire carries the type name (CG-01; M3 is deferred). Why: none of them selects a key from `ProviderCfg.ID`/`InstanceKey.ID`. Cost if wrong: a missed site stays unguarded until the multi-provider spec.
+- Ruling: there are 13 ID sites (table in Task 4). R4 guards the `dispatch` local `id` (`worker.go:153`) as one site; that one local feeds `HasDue`, `ProviderReserve`, `ClaimDue` and the `release` closure. Two other `k.ID` uses are excluded. The first is the `release` closure at `worker.go:167` reverted on its own: it runs only when `ClaimDue` returns nothing after `HasDue` said due (a race), or when the send deadline passes between `ExpireDue` and the claim (a clock moving mid-tick), so with a fixed fake clock reverting it alone leaves the test green. The second is the `instances()` sort by `ID` at `worker.go:146`, whose order cannot be observed with at most one instance per channel (multi-provider is a non-goal). Cost if wrong: a single-call reversion of the closure, or a wrong sort key, goes unnoticed until the multi-provider spec. Also excluded: the poller's lookup `InstanceKey{m.Channel, *m.Provider}` (`poller.go:72`), which reads the stored value and has no name in reach, though the test's `delivered` assertion still exercises it; `config.go:310` `ID: rp.Name`, the derivation the triage keeps; and `admin/probe.go#providerName` and Overview `ps.Name`, where the wire carries the type name (CG-01; M3 is deferred). Why: none of them selects a key from `ProviderCfg.ID`/`InstanceKey.ID`. Cost if wrong: a missed site stays unguarded until the multi-provider spec.
 - Ruling: the throttle log's `"provider", k.ID` attribute counts as an ID site and is asserted by value. Why: it reads the id, and its line shape is unchanged. Cost if wrong: one assertion to delete.
 - Ruling: F2 keeps the identifiers. `model.Channels()` and `model.States()` become functions returning `slices.Clone` of unexported `channels`/`states`. `LookupProviderType` still returns the table entry's own `Channels` slice. Why: the triage scopes F2 to the model arrays and the fake entry's aliasing. Cost if wrong: a caller writing into a looked-up type's `Channels` changes that table entry, and no caller does that today.
 - Ruling: F3's check lives only in `main.go#buildProviders`, after the type lookup. Its text is `providers.%s: empty provider instance id`, matching the `providers.%s: …` style next to it. It is not in `newWorker`, and not in `config.buildProviders`, whose ID comes from a validated non-empty name. Why: `buildProviders` is the one place an instance is built. Lookup-first keeps the pinned `unknown provider "smtp"` result for the empty-ID fixture. Cost if wrong: a hand-built map passed straight to `worker.New` with an empty id still keys `provider:email:`.
@@ -166,7 +166,7 @@ In `TestBuildProvidersUnknownType`, add `cfg.Providers[model.ChannelEmail].ID = 
 **Interfaces:**
 - Consumes (unchanged APIs): `buildProviders(cfg, wrap)` (`main.go`), `envFor`, `rcptA`, `subject` and `textBody` (`main_test.go`), `worker.New`, `worker.NewPoller`, `(*Worker).Tick`, `(*Poller).Tick`, `worker.InstanceKey`, `enqueue.Submit`, `store.Open`, `(*Store).Overview`, `(*Store).Backlog`, `provider.Fake` (`Script`, `SetStatus`), and `clock.NewFake`/`Set`. Task 1's local `id` is used by reversion R4.
 
-The test passes on the code as it stands, because it guards behaviour #19 already has. Its red evidence is Step 3: every single-site reversion of id→name must fail it with that site's label. The test runs in this order: build the instance with `per_minute: 1`; enqueue one message on `primary` and one held message; run an interrupted tick (shutdown path); run a throttled tick (pause path); advance 11 min and send; advance to 12 min and check Backlog; advance to 13 min and poll.
+The test passes on the code as it stands, because it guards behaviour #19 already has. Its red evidence is Step 3: every single-site reversion of id→name must fail it with that site's label. The test runs in this order: build the instance with `per_minute: 1`; enqueue one message on `primary` and one held message; run an interrupted tick (shutdown path); run a throttled tick (pause path); advance 11 min and send; advance to 12 min, check Backlog, then tick again so the released held message is sent through `primary`; advance to 13 min and poll.
 
 - [ ] **Step 1: Create the test file:**
 
@@ -283,9 +283,11 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	if got := fmt.Sprint(col(`SELECT provider FROM messages`)); got != "[primary]" {
 		t.Fatalf("enqueue (submit.go messages.provider): %s, want [primary]", got)
 	}
-	if _, f := enqueue.Submit(ctx, &config.Config{}, st, clk.Now(), &app, "k2", body, "127.0.0.1"); f != nil {
+	out, f := enqueue.Submit(ctx, &config.Config{}, st, clk.Now(), &app, "k2", body, "127.0.0.1")
+	if f != nil {
 		t.Fatalf("held submit: %+v", f)
 	}
+	heldID := out.Result.MessageIDs[0]
 
 	tctx, cancel := context.WithCancel(ctx)
 	armed.cancel = cancel
@@ -352,6 +354,12 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	if oldest, ok, err := st.Backlog(ctx, clk.Now(), cfg.Providers); err != nil || !ok || !oldest.Equal(t0) {
 		t.Fatalf("Backlog due (query.go Backlog messages.provider): oldest=%v ok=%v err=%v, want %v true", oldest, ok, err, t0)
 	}
+	if err := w.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(col(`SELECT provider||':'||state FROM messages WHERE id=?`, heldID)); got != "[primary:sent]" || len(armed.Sent()) != 2 {
+		t.Fatalf("held message dispatch (worker.go Tick): %s after %d sends, want [primary:sent] after 2", got, len(armed.Sent()))
+	}
 
 	id := sent[0]
 	armed.SetStatus("fake-"+id, provider.Delivered)
@@ -366,7 +374,7 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 ```
 
 - [ ] **Step 2: Run it and commit.** Run `cd api && gofmt -l . && GOTOOLCHAIN=auto go vet ./cmd/... && GOTOOLCHAIN=auto go test ./cmd/commsgun-api/ -run TestInstanceIDDiffersFromTypeName -count=1 -race -v`. Expected: `gofmt` prints nothing, then `--- PASS: TestInstanceIDDiffersFromTypeName` and `ok`. Then commit the file with the message `test(api): an instance id unlike its type name reaches every key` plus the trailers. The commit comes first so that Step 3 can restore files with `git checkout`.
-- [ ] **Step 3: Record every reversion.** For each row, apply exactly the one replacement (the old text occurs once in the file), then run `cd api && GOTOOLCHAIN=auto go test ./cmd/commsgun-api/ -run TestInstanceIDDiffersFromTypeName -count=1`, check for FAIL with the row's text (after `instance_test.go:<line>: `), and restore with `git checkout -- <file>`. Paths are relative to `api/`, and line numbers are at d3a7c33.
+- [ ] **Step 3: Record every reversion.** For each row, apply exactly the one replacement (every row's old text, R7's two-line anchor included, occurs exactly once in its file; checked on the scratch copy), then run `cd api && GOTOOLCHAIN=auto go test ./cmd/commsgun-api/ -run TestInstanceIDDiffersFromTypeName -count=1`, check for FAIL with the row's text (after `instance_test.go:<line>: `), and restore with `git checkout -- <file>`. Paths are relative to `api/`, and line numbers are at d3a7c33.
 
 | # | Site (file:line) | Replace | With | Expected failure text |
 |---|---|---|---|---|
@@ -376,7 +384,7 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 | R4 | `internal/worker/worker.go:153` (dispatch: HasDue, ProviderReserve, release, ClaimDue) | `ch, id := k.Channel, k.ID` | `ch, id := k.Channel, p.Name()` | `dispatch (worker.go dispatch id): Tick = <nil>, want the interrupted send's context.Canceled` |
 | R5 | `internal/worker/worker.go:123` (ReleaseHeld writes `messages.provider`) | `w.st.ReleaseHeld(ctx, k.Channel, k.ID)` | `w.st.ReleaseHeld(ctx, k.Channel, w.providers[k].Name())` | `held release (worker.go Tick ReleaseHeld): messages.provider [fake primary], want [primary primary]` |
 | R6 | `internal/worker/worker.go:203` (shutdown release, `rate_counters.scope`) | `errors.Join(ctx.Err(), w.st.ProviderRelease(bg, reservedAt, k.Channel, k.ID)` | `errors.Join(ctx.Err(), w.st.ProviderRelease(bg, reservedAt, k.Channel, p.Name())` | `shutdown release (worker.go send): provider:email:primary counts [2], want [0]` |
-| R7 | `internal/worker/worker.go:212` (throttle release, `rate_counters.scope`) | the line `w.st.ProviderRelease(bg, reservedAt, k.Channel, k.ID),` | `w.st.ProviderRelease(bg, reservedAt, k.Channel, p.Name()),` | `throttle release (worker.go send ProviderRelease): provider:email:primary counts [2], want [0]` |
+| R7 | `internal/worker/worker.go:212` (throttle release, `rate_counters.scope`) | the two lines `w.st.ProviderRelease(bg, reservedAt, k.Channel, k.ID),` + newline + three tabs + `w.st.PauseProvider(` (lines 212–213; the first line alone is also a substring of R6's line 203) | `w.st.ProviderRelease(bg, reservedAt, k.Channel, p.Name()),` + newline + three tabs + `w.st.PauseProvider(` | `throttle release (worker.go send ProviderRelease): provider:email:primary counts [2], want [0]` |
 | R8 | `internal/worker/worker.go:213` (`provider_pauses.provider`) | `w.st.PauseProvider(bg, k.Channel, k.ID, until` | `w.st.PauseProvider(bg, k.Channel, p.Name(), until` | `pause (worker.go send PauseProvider): provider_pauses.provider [provider:email:fake], want [provider:email:primary]` |
 | R9 | `internal/worker/worker.go:216` (throttle log attribute) | `"provider", k.ID,` | `"provider", p.Name(),` | `throttle log (worker.go send provider attr): [fake], want [primary]` |
 | R10 | `internal/store/query_admin.go:585` (Overview usage scope) | `providerScope(ch, instance), w.kind` | `providerScope(ch, name), w.kind` | `Overview usage (query_admin.go Overview rate_counters): minute used 0, want 1` |
