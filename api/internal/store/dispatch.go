@@ -130,10 +130,7 @@ func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel mode
 	}
 	if blocked != nil {
 		reason = windowPauseReason(blocked.kind)
-		if _, err = tx.ExecContext(ctx,
-			`INSERT INTO provider_pauses(provider, until, reason) VALUES (?,?,?)
-			 ON CONFLICT(provider) DO UPDATE SET until=excluded.until, reason=excluded.reason`,
-			scope, blocked.reset.UnixMilli(), reason); err != nil {
+		if err = upsertPause(ctx, tx, scope, blocked.reset, reason); err != nil {
 			return false, until, "", err
 		}
 		return false, blocked.reset, reason, tx.Commit()
@@ -175,11 +172,20 @@ func (s *Store) ClearWindowPauses(ctx context.Context) error {
 func windowPauseReason(kind string) string { return "window_" + kind }
 
 func (s *Store) PauseProvider(ctx context.Context, channel model.Channel, instance string, until time.Time, reason string) error {
-	_, err := s.w.ExecContext(ctx,
+	return translate(upsertPause(ctx, s.w, providerScope(channel, instance), until, reason))
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// upsertPause writes the one pause row of scope; ex is the caller's tx or the writer.
+func upsertPause(ctx context.Context, ex execer, scope string, until time.Time, reason string) error {
+	_, err := ex.ExecContext(ctx,
 		`INSERT INTO provider_pauses(provider, until, reason) VALUES (?,?,?)
 		 ON CONFLICT(provider) DO UPDATE SET until=excluded.until, reason=excluded.reason`,
-		providerScope(channel, instance), until.UTC().UnixMilli(), reason)
-	return translate(err)
+		scope, until.UnixMilli(), reason)
+	return err
 }
 
 // RecordAttempt writes the attempt row and applies its transition; the row must be in state sending.

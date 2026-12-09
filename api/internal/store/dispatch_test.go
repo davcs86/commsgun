@@ -481,3 +481,30 @@ func TestExpireDueAtIdempotencySafetyMargin(t *testing.T) {
 		t.Fatal("message not expired at the margin")
 	}
 }
+
+func TestPauseUpsertOverwrites(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	t1, t2 := t0.Add(time.Hour), t0.Add(2*time.Hour)
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t1, "auth"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t2, "rate_limit"); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND until=? AND reason='rate_limit'`, t2.UnixMilli()); n != 1 ||
+		count(t, s, `SELECT COUNT(*) FROM provider_pauses`) != 1 {
+		t.Fatal("second pause did not overwrite the first")
+	}
+	after := t2.Add(time.Second)
+	if ok, _, _, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", 1, 10); err != nil || !ok {
+		t.Fatalf("after pause: ok=%v err=%v", ok, err)
+	}
+	if ok, _, reason, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", 1, 10); err != nil || ok || reason != "window_minute" {
+		t.Fatalf("minute full: ok=%v reason=%q err=%v", ok, reason, err)
+	}
+	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND reason='window_minute'`); n != 1 ||
+		count(t, s, `SELECT COUNT(*) FROM provider_pauses`) != 1 {
+		t.Fatal("window pause did not replace the expired pause")
+	}
+}

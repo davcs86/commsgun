@@ -352,3 +352,29 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 		})
 	}
 }
+
+type deadlineChecker struct {
+	provider.StatusChecker
+	left time.Duration
+}
+
+func (c *deadlineChecker) Status(ctx context.Context, id string) (provider.DeliveryStatus, error) {
+	if d, ok := ctx.Deadline(); ok {
+		c.left = time.Until(d)
+	}
+	return c.StatusChecker.Status(ctx, id)
+}
+
+func TestPollUsesStatusTimeout(t *testing.T) {
+	if constants.StatusTimeout != 15*time.Second {
+		t.Fatalf("StatusTimeout = %v, want 15s", constants.StatusTimeout)
+	}
+	e := newEnv(t, 10, 100)
+	e.sentMessage(t, "k1")
+	c := &deadlineChecker{StatusChecker: e.fake}
+	e.clk.Set(t0.Add(constants.PollSchedule[0]))
+	e.pollTick(t, e.poller(c))
+	if c.left <= constants.StatusTimeout-time.Second || c.left > constants.StatusTimeout {
+		t.Fatalf("status deadline %v away, want about %v", c.left, constants.StatusTimeout)
+	}
+}

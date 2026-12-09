@@ -16,6 +16,7 @@ const (
 	MaxQueueDepth        = 10000
 	LeaseDuration        = 2 * time.Minute
 	SendTimeout          = 15 * time.Second
+	StatusTimeout        = 15 * time.Second
 	WorkerTick           = time.Second
 	DispatchBatch        = 4
 	PollBatch            = 2

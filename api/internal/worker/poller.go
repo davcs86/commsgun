@@ -76,7 +76,7 @@ func (p *Poller) poll(ctx context.Context, m model.Message) error {
 		return p.st.ClearPoll(bg, p.clk.Now(), m.ID)
 	}
 
-	sctx, cancel := context.WithTimeout(ctx, constants.SendTimeout)
+	sctx, cancel := context.WithTimeout(ctx, constants.StatusTimeout)
 	status, err := checker.Status(sctx, *m.ProviderMessageID)
 	cancel()
 	if ctx.Err() != nil {
