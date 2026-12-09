@@ -80,7 +80,7 @@ func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now ti
 	}
 	if found {
 		if prev != hash {
-			return out, &Failure{Status: http.StatusConflict, Code: errIdemConflict}
+			return out, &Failure{Status: http.StatusConflict, Code: CodeIdempotencyConflict}
 		}
 		out.Result = res
 		return out, nil
@@ -96,7 +96,7 @@ func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now ti
 	out.Channel, out.Recipients = in.Channel, len(in.Recipients)
 	cc, enabled := app.Channels[in.Channel]
 	if !enabled {
-		return out, &Failure{Status: http.StatusForbidden, Code: errNotAllowed}
+		return out, &Failure{Status: http.StatusForbidden, Code: CodeChannelNotAllowed}
 	}
 
 	in.IdempotencyKey = key
@@ -118,7 +118,7 @@ func storeFailure(err error) *Failure {
 	var rl *store.RateLimitedError
 	switch {
 	case errors.Is(err, store.ErrIdempotencyConflict):
-		return &Failure{Status: http.StatusConflict, Code: errIdemConflict}
+		return &Failure{Status: http.StatusConflict, Code: CodeIdempotencyConflict}
 	case errors.As(err, &rl):
 		return &Failure{Status: http.StatusTooManyRequests, Code: errRateLimited, Window: rl.Window, RetryAfter: rl.RetryAfter}
 	case errors.Is(err, store.ErrQueueFull), errors.Is(err, store.ErrBusy):

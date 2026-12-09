@@ -21,14 +21,22 @@ import (
 // HeaderIdempotencyKey is the request header carrying the caller's idempotency key on both listeners.
 const HeaderIdempotencyKey = "Idempotency-Key"
 
+// Failure and validation codes that other listeners map; the values are wire contract.
+const (
+	CodeChannelNotAllowed   = "channel_not_allowed"
+	CodeIdempotencyConflict = "idempotency_conflict"
+	CodeSenderNotAllowed    = "sender_not_allowed"
+	CodeInvalidSubject      = "invalid_subject"
+	CodeBodyRequired        = "body_required"
+	CodeInvalidReplyTo      = "invalid_reply_to"
+)
+
 const (
 	headerApp         = "X-Commsgun-App"
 	bearerPrefix      = "bearer "
 	contentTypeJSON   = "application/json"
 	errUnauthorized   = "unauthorized"
 	errUnavailable    = "unavailable"
-	errNotAllowed     = "channel_not_allowed"
-	errIdemConflict   = "idempotency_conflict"
 	errRateLimited    = "rate_limited"
 	errInternal       = "internal"
 	errInvalidKey     = "invalid_idempotency_key"
