@@ -509,7 +509,7 @@ func TestSMTPStoreFailureLogsCauseWithoutText(t *testing.T) {
 	}
 	c.want(221, "2.0.0", "QUIT")
 	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(h2.logs.String(), `"msg":"smtp session"`) && time.Now().Before(deadline) {
+	for !strings.Contains(h2.logs.String(), `"outcome":"authenticated"`) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	out := h2.logs.String()
