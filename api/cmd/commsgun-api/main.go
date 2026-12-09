@@ -215,6 +215,9 @@ func buildProviders(cfg *config.Config, wrap func(provider.Provider) provider.Pr
 		if !ok {
 			return nil, nil, fmt.Errorf("providers.%s: unknown provider %q", ch, pc.Name)
 		}
+		if pc.ID == "" {
+			return nil, nil, fmt.Errorf("providers.%s: empty provider instance id", ch)
+		}
 		p := t.New(cfg, hc)
 		if wrap != nil {
 			p = wrap(p)

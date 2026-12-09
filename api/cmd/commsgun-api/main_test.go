@@ -487,6 +487,7 @@ func TestBuildProvidersUnknownType(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	cfg.Providers[model.ChannelEmail].Name = "resend"
+	cfg.Providers[model.ChannelEmail].ID = "resend"
 	providers, _, err := buildProviders(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -495,5 +496,14 @@ func TestBuildProvidersUnknownType(t *testing.T) {
 		if _, ok := p.(*provider.Resend); !ok {
 			t.Fatalf("got %T, want *provider.Resend", p)
 		}
+	}
+}
+
+func TestBuildProvidersRefusesEmptyInstanceID(t *testing.T) {
+	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
+		model.ChannelEmail: {Name: "fake", PerMinute: 1, PerDay: 1},
+	}}
+	if _, _, err := buildProviders(cfg, nil); err == nil || err.Error() != `providers.email: empty provider instance id` {
+		t.Fatalf("err %v", err)
 	}
 }
