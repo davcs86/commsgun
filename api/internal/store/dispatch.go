@@ -28,20 +28,20 @@ type ClaimedMessage struct {
 const dueWhere = `((state=? AND hold_reason IS NULL AND next_attempt_at<=? AND (locked_until IS NULL OR locked_until<=?))
 	OR (state=? AND locked_until<=?)) AND channel=? AND provider=?`
 
-func dueArgs(nowMS int64, channel model.Channel, provider string) []any {
-	return []any{model.StateQueued, nowMS, nowMS, model.StateSending, nowMS, channel, provider}
+func dueArgs(nowMS int64, channel model.Channel, instance string) []any {
+	return []any{model.StateQueued, nowMS, nowMS, model.StateSending, nowMS, channel, instance}
 }
 
 // HasDue reports, from the read pool, whether ClaimDue would find work; it never writes.
-func (s *Store) HasDue(ctx context.Context, now time.Time, channel model.Channel, provider string) (bool, error) {
+func (s *Store) HasDue(ctx context.Context, now time.Time, channel model.Channel, instance string) (bool, error) {
 	var due bool
 	err := s.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE `+dueWhere+`)`,
-		dueArgs(now.UTC().UnixMilli(), channel, provider)...).Scan(&due)
+		dueArgs(now.UTC().UnixMilli(), channel, instance)...).Scan(&due)
 	return due, translate(err)
 }
 
-// ClaimDue leases up to limit due messages of one channel and provider, oldest next_attempt_at first.
-func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, provider string) (out []ClaimedMessage, err error) {
+// ClaimDue leases up to limit due messages of one channel and provider instance, oldest next_attempt_at first.
+func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, instance string) (out []ClaimedMessage, err error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -59,7 +59,7 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel 
 
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id FROM messages WHERE `+dueWhere+` ORDER BY next_attempt_at, rowid LIMIT ?`,
-		append(dueArgs(nowMS, channel, provider), limit)...)
+		append(dueArgs(nowMS, channel, instance), limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -95,8 +95,8 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel 
 
 // ProviderReserve takes one slot in the channel provider's minute and day windows unless paused or full;
 // a full window is recorded as a pause until it turns over.
-func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, provider string, perMinute, perDay int) (ok bool, until time.Time, reason string, err error) {
-	scope := providerScope(channel, provider)
+func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, perMinute, perDay int) (ok bool, until time.Time, reason string, err error) {
+	scope := providerScope(channel, instance)
 	now = now.UTC()
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
@@ -145,7 +145,7 @@ func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel mode
 }
 
 // ProviderRelease undoes one reservation; now must be the time passed to ProviderReserve.
-func (s *Store) ProviderRelease(ctx context.Context, now time.Time, channel model.Channel, provider string) error {
+func (s *Store) ProviderRelease(ctx context.Context, now time.Time, channel model.Channel, instance string) error {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return translate(err)
@@ -154,12 +154,12 @@ func (s *Store) ProviderRelease(ctx context.Context, now time.Time, channel mode
 	for _, w := range windowsAt(now, 0, 0) {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE rate_counters SET count = count - 1 WHERE scope=? AND window_kind=? AND window_start=? AND count > 0`,
-			providerScope(channel, provider), w.kind, w.start.UnixMilli()); err != nil {
+			providerScope(channel, instance), w.kind, w.start.UnixMilli()); err != nil {
 			return translate(err)
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM provider_pauses WHERE provider=? AND reason IN (?,?)`,
-		providerScope(channel, provider), windowPauseReason(windowMinute), windowPauseReason(windowDay)); err != nil {
+		providerScope(channel, instance), windowPauseReason(windowMinute), windowPauseReason(windowDay)); err != nil {
 		return translate(err)
 	}
 	return translate(tx.Commit())
@@ -174,11 +174,11 @@ func (s *Store) ClearWindowPauses(ctx context.Context) error {
 
 func windowPauseReason(kind string) string { return "window_" + kind }
 
-func (s *Store) PauseProvider(ctx context.Context, channel model.Channel, provider string, until time.Time, reason string) error {
+func (s *Store) PauseProvider(ctx context.Context, channel model.Channel, instance string, until time.Time, reason string) error {
 	_, err := s.w.ExecContext(ctx,
 		`INSERT INTO provider_pauses(provider, until, reason) VALUES (?,?,?)
 		 ON CONFLICT(provider) DO UPDATE SET until=excluded.until, reason=excluded.reason`,
-		providerScope(channel, provider), until.UTC().UnixMilli(), reason)
+		providerScope(channel, instance), until.UTC().UnixMilli(), reason)
 	return translate(err)
 }
 
@@ -303,11 +303,11 @@ func (s *Store) ExpireClaimed(ctx context.Context, now time.Time, id string) err
 	return affectedOne(res, err)
 }
 
-// ReleaseHeld assigns provider to queued messages of channel held for no_provider.
-func (s *Store) ReleaseHeld(ctx context.Context, channel model.Channel, provider string) (int, error) {
+// ReleaseHeld assigns instance to queued messages of channel held for no_provider.
+func (s *Store) ReleaseHeld(ctx context.Context, channel model.Channel, instance string) (int, error) {
 	res, err := s.w.ExecContext(ctx,
 		`UPDATE messages SET provider=?, hold_reason=NULL WHERE state=? AND channel=? AND hold_reason=?`,
-		provider, model.StateQueued, channel, holdNoProv)
+		instance, model.StateQueued, channel, holdNoProv)
 	if err != nil {
 		return 0, translate(err)
 	}
@@ -329,8 +329,8 @@ func affectedOne(res sql.Result, err error) error {
 	return nil
 }
 
-func providerScope(channel model.Channel, name string) string {
-	return fmt.Sprintf("provider:%s:%s", channel, name)
+func providerScope(channel model.Channel, instance string) string {
+	return fmt.Sprintf("provider:%s:%s", channel, instance)
 }
 
 type rowScanner interface{ Scan(dest ...any) error }

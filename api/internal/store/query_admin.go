@@ -573,16 +573,16 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 	for _, ch := range model.Channels {
 		ps := ProviderStatus{Channel: string(ch)}
 		var perMinute, perDay int
-		var name string
+		var name, instance string
 		if p := cfg.Providers[ch]; p != nil {
-			name, perMinute, perDay = p.Name, p.PerMinute, p.PerDay
+			name, instance, perMinute, perDay = p.Name, p.ID, p.PerMinute, p.PerDay
 			ps.Name = &name
 		}
 		for _, w := range windowsAt(now, perMinute, perDay) {
 			used := 0
 			if ps.Name != nil {
 				err := tx.QueryRowContext(ctx, `SELECT count FROM rate_counters WHERE scope=? AND window_kind=? AND window_start=?`,
-					providerScope(ch, name), w.kind, w.start.UnixMilli()).Scan(&used)
+					providerScope(ch, instance), w.kind, w.start.UnixMilli()).Scan(&used)
 				if err != nil && !errors.Is(err, sql.ErrNoRows) {
 					return ov, translate(err)
 				}
@@ -597,7 +597,7 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 			var until int64
 			var reason string
 			err := tx.QueryRowContext(ctx, `SELECT until, reason FROM provider_pauses WHERE provider=? AND until>?`,
-				providerScope(ch, name), now.UnixMilli()).Scan(&until, &reason)
+				providerScope(ch, instance), now.UnixMilli()).Scan(&until, &reason)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return ov, translate(err)
 			}

@@ -373,8 +373,8 @@ func TestGracefulShutdown(t *testing.T) {
 
 func TestBuildProvidersOneCheckerPerChannel(t *testing.T) {
 	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "fake", PerMinute: 1, PerDay: 1},
-		model.ChannelSMS:   {Name: "fake", PerMinute: 1, PerDay: 1},
+		model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 1, PerDay: 1},
+		model.ChannelSMS:   {ID: "fake", Name: "fake", PerMinute: 1, PerDay: 1},
 	}}
 	providers, checkers, err := buildProviders(cfg, nil)
 	if err != nil {
@@ -383,8 +383,12 @@ func TestBuildProvidersOneCheckerPerChannel(t *testing.T) {
 	if len(checkers) != len(providers) {
 		t.Fatalf("%d checkers for %d channels sharing a provider name", len(checkers), len(providers))
 	}
-	for ch, p := range providers {
-		if c := checkers[worker.CheckerKey{Channel: ch, Provider: "fake"}]; c != p.(provider.StatusChecker) {
+	if len(providers) != 2 {
+		t.Fatalf("%d providers, want one per channel", len(providers))
+	}
+	for _, ch := range model.Channels {
+		k := worker.InstanceKey{Channel: ch, ID: "fake"}
+		if p, c := providers[k], checkers[k]; p == nil || c != p.(provider.StatusChecker) {
 			t.Fatalf("%s checker is not that channel's provider instance", ch)
 		}
 	}

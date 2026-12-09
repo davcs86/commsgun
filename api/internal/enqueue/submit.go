@@ -101,7 +101,7 @@ func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now ti
 	in.SourceIP = sourceIP
 	in.PerMinute, in.PerDay = cc.PerMinute, cc.PerDay
 	if p := cfg.Providers[in.Channel]; p != nil {
-		in.Provider = p.Name
+		in.Provider = p.ID
 	} else {
 		in.Held = true
 	}

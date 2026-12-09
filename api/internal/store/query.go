@@ -30,7 +30,7 @@ func (s *Store) Backlog(ctx context.Context, now time.Time, providers map[model.
 	}
 	defer tx.Rollback()
 	for ch, p := range providers {
-		scope := providerScope(ch, p.Name)
+		scope := providerScope(ch, p.ID)
 		var paused int
 		if err = tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM provider_pauses WHERE provider=? AND until>?`, scope, nowMS).Scan(&paused); err != nil {
@@ -59,7 +59,7 @@ func (s *Store) Backlog(ctx context.Context, now time.Time, providers map[model.
 		if err = tx.QueryRowContext(ctx,
 			`SELECT MIN(next_attempt_at) FROM messages
 			 WHERE state=? AND hold_reason IS NULL AND next_attempt_at<=? AND channel=? AND provider=?`,
-			model.StateQueued, nowMS, ch, p.Name).Scan(&due); err != nil {
+			model.StateQueued, nowMS, ch, p.ID).Scan(&due); err != nil {
 			return time.Time{}, false, translate(err)
 		}
 		if due.Valid {

@@ -46,8 +46,10 @@ type App struct {
 	SendWindow     time.Duration
 }
 
+// ProviderCfg is one provider instance: ID keys its scopes, pauses and messages.provider; Name is its type.
+// ID equals Name while each channel has one provider.
 type ProviderCfg struct {
-	Name              string
+	ID, Name          string
 	PerMinute, PerDay int
 }
 
@@ -305,7 +307,7 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 		if rp.PerDay <= 0 {
 			return fmt.Errorf("%s.per_day: must be positive", p)
 		}
-		c.Providers[ch] = &ProviderCfg{Name: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
+		c.Providers[ch] = &ProviderCfg{ID: rp.Name, Name: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
 	}
 	return nil
 }

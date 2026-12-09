@@ -42,7 +42,7 @@ func probeConfig(withSMS bool) *config.Config {
 		AdminAPIToken: token,
 		AuthMode:      config.AuthLocal,
 		Apps:          map[string]config.App{"ops": {ID: "ops", Key: strings.Repeat("k", 32), Channels: chs}},
-		Providers:     map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "resend", PerMinute: 60, PerDay: 100}},
+		Providers:     map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 60, PerDay: 100}},
 	}
 }
 

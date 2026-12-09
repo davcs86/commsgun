@@ -32,7 +32,7 @@ func setup(t *testing.T) (http.Handler, *store.Store) {
 	}
 	t.Cleanup(func() { st.Close() })
 	cfg := &config.Config{AdminAPIToken: token, AuthMode: config.AuthLocal, Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "resend", PerMinute: 60, PerDay: 100},
+		model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 60, PerDay: 100},
 	}}
 	return withSession(t, NewHandler(st, cfg, clock.NewFake(now), slog.New(slog.NewJSONHandler(io.Discard, nil)), &fakeHasher{})), st
 }

@@ -103,7 +103,7 @@ func srvConfig() *config.Config {
 		{ID: "pd1", Key: pd1Key, SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1)},
 	}
 	c := &config.Config{Apps: map[string]config.App{},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "fake", PerMinute: 100, PerDay: 1000}}}
+		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 100, PerDay: 1000}}}
 	for _, a := range apps {
 		c.Apps[a.ID] = a
 	}

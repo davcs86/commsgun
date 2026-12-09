@@ -19,21 +19,27 @@ import (
 )
 
 type dispatchStore interface {
-	HasDue(ctx context.Context, now time.Time, channel model.Channel, provider string) (bool, error)
-	ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, provider string) ([]store.ClaimedMessage, error)
-	ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, provider string, perMinute, perDay int) (bool, time.Time, string, error)
-	ProviderRelease(ctx context.Context, now time.Time, channel model.Channel, provider string) error
-	PauseProvider(ctx context.Context, channel model.Channel, provider string, until time.Time, reason string) error
+	HasDue(ctx context.Context, now time.Time, channel model.Channel, instance string) (bool, error)
+	ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, instance string) ([]store.ClaimedMessage, error)
+	ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, perMinute, perDay int) (bool, time.Time, string, error)
+	ProviderRelease(ctx context.Context, now time.Time, channel model.Channel, instance string) error
+	PauseProvider(ctx context.Context, channel model.Channel, instance string, until time.Time, reason string) error
 	RecordAttempt(ctx context.Context, now time.Time, id string, r provider.SendResult, started time.Time, backoff time.Duration, firstPoll time.Time) error
 	Unclaim(ctx context.Context, now time.Time, id string) error
 	ExpireDue(ctx context.Context, now time.Time) (int, error)
 	ExpireClaimed(ctx context.Context, now time.Time, id string) error
-	ReleaseHeld(ctx context.Context, channel model.Channel, provider string) (int, error)
+	ReleaseHeld(ctx context.Context, channel model.Channel, instance string) (int, error)
+}
+
+// InstanceKey names one provider instance; an ID is unique only within its channel.
+type InstanceKey struct {
+	Channel model.Channel
+	ID      string
 }
 
 type Worker struct {
 	st        dispatchStore
-	providers map[model.Channel]provider.Provider
+	providers map[InstanceKey]provider.Provider
 	cfg       *config.Config
 	clk       clock.Clock
 	log       *slog.Logger
@@ -43,21 +49,23 @@ type Worker struct {
 	lastTick time.Time
 }
 
-// New fails if a provider has no config entry for its channel or its name differs from that entry.
-func New(st *store.Store, providers map[model.Channel]provider.Provider, cfg *config.Config, clk clock.Clock, log *slog.Logger, rnd func() float64) (*Worker, error) {
+// New fails if a provider has no config entry for its channel, or its id or name differs from that entry.
+func New(st *store.Store, providers map[InstanceKey]provider.Provider, cfg *config.Config, clk clock.Clock, log *slog.Logger, rnd func() float64) (*Worker, error) {
 	return newWorker(st, providers, cfg, clk, log, rnd)
 }
 
-func newWorker(st dispatchStore, providers map[model.Channel]provider.Provider, cfg *config.Config, clk clock.Clock, log *slog.Logger, rnd func() float64) (*Worker, error) {
-	for ch, p := range providers {
-		pc := cfg.Providers[ch]
+func newWorker(st dispatchStore, providers map[InstanceKey]provider.Provider, cfg *config.Config, clk clock.Clock, log *slog.Logger, rnd func() float64) (*Worker, error) {
+	for k, p := range providers {
+		pc := cfg.Providers[k.Channel]
 		switch {
 		case p == nil:
-			return nil, fmt.Errorf("worker: nil provider for channel %s", ch)
+			return nil, fmt.Errorf("worker: nil provider for channel %s", k.Channel)
 		case pc == nil:
-			return nil, fmt.Errorf("worker: provider for channel %s has no config entry", ch)
+			return nil, fmt.Errorf("worker: provider for channel %s has no config entry", k.Channel)
+		case pc.ID != k.ID:
+			return nil, fmt.Errorf("worker: channel %s instance %q does not match configured %q", k.Channel, k.ID, pc.ID)
 		case pc.Name != p.Name():
-			return nil, fmt.Errorf("worker: channel %s provider %q does not match configured %q", ch, p.Name(), pc.Name)
+			return nil, fmt.Errorf("worker: channel %s provider %q does not match configured %q", k.Channel, p.Name(), pc.Name)
 		}
 	}
 	return &Worker{st: st, providers: providers, cfg: cfg, clk: clk, log: log, rnd: rnd}, nil
@@ -111,13 +119,13 @@ func (w *Worker) Tick(ctx context.Context) error {
 	} else if n > 0 {
 		w.log.Info("messages expired", "count", n)
 	}
-	for _, ch := range w.channels() {
-		if _, err := w.st.ReleaseHeld(ctx, ch, w.providers[ch].Name()); err != nil {
+	for _, k := range w.instances() {
+		if _, err := w.st.ReleaseHeld(ctx, k.Channel, k.ID); err != nil {
 			return err
 		}
 	}
-	for _, ch := range w.channels() {
-		if err := w.dispatch(ctx, ch); err != nil {
+	for _, k := range w.instances() {
+		if err := w.dispatch(ctx, k); err != nil {
 			return err
 		}
 	}
@@ -125,19 +133,24 @@ func (w *Worker) Tick(ctx context.Context) error {
 	return nil
 }
 
-// channels lists the configured channels in a stable order.
-func (w *Worker) channels() []model.Channel {
-	var out []model.Channel
-	for ch := range w.providers {
-		out = append(out, ch)
+// instances lists the configured instances by channel, then id.
+func (w *Worker) instances() []InstanceKey {
+	var out []InstanceKey
+	for k := range w.providers {
+		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Channel != out[j].Channel {
+			return out[i].Channel < out[j].Channel
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
-func (w *Worker) dispatch(ctx context.Context, ch model.Channel) error {
-	p, limits := w.providers[ch], w.cfg.Providers[ch]
-	name := p.Name()
+func (w *Worker) dispatch(ctx context.Context, k InstanceKey) error {
+	p, limits := w.providers[k], w.cfg.Providers[k.Channel]
+	ch, name := k.Channel, k.ID
 	for range constants.DispatchBatch {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -167,7 +180,7 @@ func (w *Worker) dispatch(ctx context.Context, ch model.Channel) error {
 			}
 			continue
 		}
-		stop, err := w.send(ctx, now, ch, p, m)
+		stop, err := w.send(ctx, now, k, p, m)
 		if err != nil || stop {
 			return err
 		}
@@ -176,7 +189,7 @@ func (w *Worker) dispatch(ctx context.Context, ch model.Channel) error {
 }
 
 // send delivers one claimed message; stop reports that this provider is done for the tick.
-func (w *Worker) send(ctx context.Context, reservedAt time.Time, ch model.Channel, p provider.Provider, m store.ClaimedMessage) (stop bool, err error) {
+func (w *Worker) send(ctx context.Context, reservedAt time.Time, k InstanceKey, p provider.Provider, m store.ClaimedMessage) (stop bool, err error) {
 	sctx, cancel := context.WithTimeout(ctx, constants.SendTimeout)
 	started := w.clk.Now()
 	res := p.Send(sctx, m.Message, m.Body)
@@ -187,7 +200,7 @@ func (w *Worker) send(ctx context.Context, reservedAt time.Time, ch model.Channe
 	now := w.clk.Now()
 	if ctx.Err() != nil && res.Outcome != provider.Accepted {
 		w.log.Info("send interrupted by shutdown", "message_id", m.ID)
-		return true, errors.Join(ctx.Err(), w.st.ProviderRelease(bg, reservedAt, ch, p.Name()), w.st.Unclaim(bg, now, m.ID))
+		return true, errors.Join(ctx.Err(), w.st.ProviderRelease(bg, reservedAt, k.Channel, k.ID), w.st.Unclaim(bg, now, m.ID))
 	}
 
 	if res.Outcome == provider.Throttled {
@@ -196,11 +209,11 @@ func (w *Worker) send(ctx context.Context, reservedAt time.Time, ch model.Channe
 			until = time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 		}
 		err := errors.Join(
-			w.st.ProviderRelease(bg, reservedAt, ch, p.Name()),
-			w.st.PauseProvider(bg, ch, p.Name(), until, res.PauseReason),
+			w.st.ProviderRelease(bg, reservedAt, k.Channel, k.ID),
+			w.st.PauseProvider(bg, k.Channel, k.ID, until, res.PauseReason),
 			w.st.Unclaim(bg, now, m.ID),
 		)
-		w.log.Warn("provider throttled", "message_id", m.ID, "provider", p.Name(), "reason", res.PauseReason, "until", until)
+		w.log.Warn("provider throttled", "message_id", m.ID, "provider", k.ID, "reason", res.PauseReason, "until", until)
 		return true, err
 	}
 

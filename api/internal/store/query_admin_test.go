@@ -446,7 +446,7 @@ func TestOverviewShowsWindowPause(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "resend", PerMinute: 1, PerDay: 100},
+		model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 1, PerDay: 100},
 	}}
 	for i, want := range []bool{true, false} {
 		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", 1, 100); err != nil || ok != want {
@@ -471,7 +471,7 @@ func TestOverview(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "resend", PerMinute: 60, PerDay: 100},
+		model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 60, PerDay: 100},
 	}}
 	if _, err := s.Enqueue(ctx, t0, input("app1", "k1", "b", "a@x.com", "b@x.com")); err != nil {
 		t.Fatal(err)

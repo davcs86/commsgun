@@ -109,7 +109,7 @@ func TestSweepDropsStaleCountersAndPauses(t *testing.T) {
 
 func TestBacklog(t *testing.T) {
 	ctx := context.Background()
-	providers := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "resend", PerMinute: 100, PerDay: 1000}}
+	providers := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 100, PerDay: 1000}}
 
 	t.Run("oldest due dispatchable", func(t *testing.T) {
 		s := newStore(t)
@@ -161,7 +161,7 @@ func TestBacklog(t *testing.T) {
 	t.Run("window full", func(t *testing.T) {
 		s := newStore(t)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
-		tight := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "resend", PerMinute: 1, PerDay: 1000}}
+		tight := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 1, PerDay: 1000}}
 		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", 1, 1000); err != nil || !ok {
 			t.Fatalf("reserve: %v %v", ok, err)
 		}

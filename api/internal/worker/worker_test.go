@@ -19,6 +19,7 @@ import (
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
+	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/health"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/provider"
@@ -54,16 +55,16 @@ func newEnv(t *testing.T, perMinute, perDay int) *env {
 	}
 	t.Cleanup(func() { db.Close() })
 	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "fake", PerMinute: perMinute, PerDay: perDay},
+		model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: perMinute, PerDay: perDay},
 	}}
 	return &env{st: st, db: db, clk: clock.NewFake(t0), fake: provider.NewFake(), cfg: cfg, logs: &bytes.Buffer{}}
 }
 
 func (e *env) worker() *Worker {
-	return e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: e.fake})
+	return e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: e.fake})
 }
 
-func (e *env) workerWith(providers map[model.Channel]provider.Provider) *Worker {
+func (e *env) workerWith(providers map[InstanceKey]provider.Provider) *Worker {
 	w, err := New(e.st, providers, e.cfg, e.clk, e.logger(), half)
 	if err != nil {
 		panic(err)
@@ -368,7 +369,7 @@ func TestNoSendAfterDeadline(t *testing.T) {
 	}
 	e.clk.Advance(constants.LeaseDuration)
 	rec := &recordingProvider{Provider: e.fake}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: rec})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec})
 	e.tick(t, w)
 	if len(rec.ids) != 0 {
 		t.Fatal("message past its deadline was handed to the provider")
@@ -421,8 +422,8 @@ func TestHeldSMSReleasedWhenProviderConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 	sms := provider.NewFake()
-	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{Name: "fake", PerMinute: 10, PerDay: 10}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelSMS: sms})
+	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{ID: "fake", Name: "fake", PerMinute: 10, PerDay: 10}
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelSMS, "fake"}: sms})
 	e.tick(t, w)
 	if st, _ := e.state(t, res.MessageIDs[0]); st != "sent" || len(sms.Sent()) != 1 {
 		t.Fatalf("released sms: state=%s sends=%d", st, len(sms.Sent()))
@@ -446,7 +447,7 @@ func TestCrashBetweenSendAndRecord(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.enqueue(t, "k1", time.Hour)
 	rec := &recordingProvider{Provider: e.fake}
-	providers := map[model.Channel]provider.Provider{model.ChannelEmail: rec}
+	providers := map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec}
 	dying, err := newWorker(&failOnceStore{Store: e.st}, providers, e.cfg, e.clk, e.logger(), half)
 	if err != nil {
 		t.Fatal(err)
@@ -485,7 +486,7 @@ func TestShutdownUnclaimsWithoutAttempt(t *testing.T) {
 	id := e.enqueue(t, "k1", time.Hour)
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &cancellingProvider{cancel: cancel, res: provider.SendResult{Outcome: provider.Retryable, ErrorType: model.ErrTimeout}}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: p})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: p})
 	if err := w.Tick(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Tick error = %v, want context.Canceled", err)
 	}
@@ -523,7 +524,7 @@ func TestShutdownStillRecordsAccepted(t *testing.T) {
 	id := e.enqueue(t, "k1", time.Hour)
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &cancellingProvider{cancel: cancel, res: provider.SendResult{Outcome: provider.Accepted, ProviderID: "p-1"}}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: p})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: p})
 	if err := w.Tick(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Tick error = %v, want context.Canceled", err)
 	}
@@ -543,7 +544,7 @@ func TestThrottleCleanupSurvivesShutdown(t *testing.T) {
 	id := e.enqueue(t, "k1", time.Hour)
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &cancellingProvider{cancel: cancel, res: provider.SendResult{Outcome: provider.Throttled, PauseFor: time.Minute, PauseReason: provider.PauseRateLimit}}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: p})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: p})
 	if err := w.Tick(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Tick error = %v, want context.Canceled", err)
 	}
@@ -557,18 +558,18 @@ func TestThrottleCleanupSurvivesShutdown(t *testing.T) {
 
 func TestNewRejectsMismatchedProviders(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	if _, err := New(e.st, map[model.Channel]provider.Provider{model.ChannelSMS: e.fake}, e.cfg, e.clk, e.logger(), half); err == nil {
+	if _, err := New(e.st, map[InstanceKey]provider.Provider{{model.ChannelSMS, "fake"}: e.fake}, e.cfg, e.clk, e.logger(), half); err == nil {
 		t.Error("channel without a config entry accepted")
 	}
 	e.cfg.Providers[model.ChannelEmail].Name = "resend"
-	if _, err := New(e.st, map[model.Channel]provider.Provider{model.ChannelEmail: e.fake}, e.cfg, e.clk, e.logger(), half); err == nil {
+	if _, err := New(e.st, map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: e.fake}, e.cfg, e.clk, e.logger(), half); err == nil {
 		t.Error("provider name differing from config accepted")
 	}
 }
 
 func TestSameProviderNameOnTwoChannels(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{Name: "fake", PerMinute: 10, PerDay: 100}
+	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}
 	mail := e.enqueue(t, "k1", time.Hour)
 	res, err := e.st.Enqueue(context.Background(), t0, store.EnqueueInput{
 		App: "a", Channel: model.ChannelSMS, IdempotencyKey: "k2", BodyHash: sha256.Sum256([]byte("k2")),
@@ -579,7 +580,7 @@ func TestSameProviderNameOnTwoChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	sms := provider.NewFake()
-	e.tick(t, e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: e.fake, model.ChannelSMS: sms}))
+	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: e.fake, {model.ChannelSMS, "fake"}: sms}))
 	if got := e.fake.Sent(); len(got) != 1 || got[0].ID != mail {
 		t.Fatalf("email provider sent %+v", got)
 	}
@@ -623,7 +624,7 @@ func (s *slowProvider) Send(ctx context.Context, m model.Message, b provider.Bod
 func TestHealthStaysOkWhileSlowSendsProgress(t *testing.T) {
 	e := newEnv(t, 100, 1000)
 	sp := &slowProvider{Fake: e.fake, clk: e.clk}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: sp})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: sp})
 	sp.health = health.Handler(e.st, w.LastTick, e.clk, e.cfg.Providers)
 	e.tick(t, w)
 	for i := range constants.DispatchBatch {
@@ -663,7 +664,7 @@ func TestSendStopsAtIdempotencySafetyMargin(t *testing.T) {
 			id := e.enqueue(t, "k1", constants.MaxSendWindow)
 			rec := &recordingProvider{Provider: e.fake}
 			e.clk.Set(c.at)
-			e.tick(t, e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: rec}))
+			e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec}))
 			if st, _ := e.state(t, id); st != c.state || len(rec.ids) != c.calls {
 				t.Fatalf("state=%s calls=%d, want %s %d", st, len(rec.ids), c.state, c.calls)
 			}
@@ -680,7 +681,7 @@ func TestClaimedMessageExpiredAtIdempotencySafetyMargin(t *testing.T) {
 	id := e.enqueue(t, "k1", constants.MaxSendWindow)
 	e.clk.Set(t0.Add(constants.MaxSendWindow - constants.IdempotencySafetyMargin))
 	rec := &recordingProvider{Provider: e.fake}
-	w, err := newWorker(noExpireStore{e.st}, map[model.Channel]provider.Provider{model.ChannelEmail: rec}, e.cfg, e.clk, e.logger(), half)
+	w, err := newWorker(noExpireStore{e.st}, map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec}, e.cfg, e.clk, e.logger(), half)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,14 +699,14 @@ func TestClaimedMessageExpiredAtIdempotencySafetyMargin(t *testing.T) {
 
 func TestProviderAuthFailurePausesWithoutFailing(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	e.cfg.Providers[model.ChannelEmail].Name = "resend"
+	e.cfg.Providers[model.ChannelEmail].ID, e.cfg.Providers[model.ChannelEmail].Name = "resend", "resend"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		fmt.Fprint(w, `{"statusCode":401,"name":"missing_api_key","message":"Missing API key"}`)
 	}))
 	t.Cleanup(srv.Close)
 	ids := []string{e.enqueueVia(t, "k1", time.Hour, "resend"), e.enqueueVia(t, "k2", time.Hour, "resend")}
-	w := e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: provider.NewResend("k", srv.Client(), srv.URL)})
+	w := e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "resend"}: provider.NewResend("k", srv.Client(), srv.URL)})
 	e.tick(t, w)
 	if n := e.count(t, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND until=? AND reason='auth'`,
 		t0.Add(constants.AuthPause).UnixMilli()); n != 1 {
@@ -754,5 +755,67 @@ func TestIdleTickWritesNothing(t *testing.T) {
 	e.tick(t, w)
 	if after := version(); after != before {
 		t.Fatalf("tick with nothing due committed a write: data_version %d -> %d", before, after)
+	}
+}
+
+// Verification §2: under today's config shape every stored key equals what the provider name produced.
+func TestInstanceScopesByteIdentical(t *testing.T) {
+	e := newEnv(t, 10, 100)
+	appKey := strings.Repeat("k", constants.MinSecretLen)
+	doc := `{"apps":[{"id":"app1","key":"` + appKey + `","channels":{"email":{"per_minute":10,"per_day":100,"senders":["S <s@example.com>"]}}}],
+		"providers":{"email":{"name":"resend","per_minute":10,"per_day":100}}}`
+	getenv := map[string]string{"COMMSGUN_CONFIG": doc, "RESEND_API_KEY": "re_test", "ADMIN_API_TOKEN": strings.Repeat("a", constants.MinSecretLen)}
+	cfg, err := config.Load(func(k string) string { return getenv[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id := cfg.Providers[model.ChannelEmail].ID; id != "resend" {
+		t.Fatalf("instance id %q, want resend", id)
+	}
+	e.cfg = cfg
+	app := cfg.Apps["app1"]
+	body := `{"channel":"email","to":["` + rcpt + `"],"from":"S <s@example.com>","subject":"s","text":"t"}`
+	if _, f := enqueue.Submit(context.Background(), cfg, e.st, e.clk.Now(), &app, "k1", []byte(body), "127.0.0.1"); f != nil {
+		t.Fatalf("submit: %+v", f)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		fmt.Fprint(w, `{"statusCode":429,"name":"rate_limit_exceeded","message":"Too many requests"}`)
+	}))
+	t.Cleanup(srv.Close)
+	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "resend"}: provider.NewResend("k", srv.Client(), srv.URL)}))
+
+	str := func(q string) []string {
+		t.Helper()
+		rows, err := e.db.Query(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, v)
+		}
+		return out
+	}
+	for q, want := range map[string]string{
+		`SELECT provider FROM messages`:                                          "[resend]",
+		`SELECT DISTINCT scope FROM rate_counters WHERE scope LIKE 'provider:%'`: "[provider:email:resend]",
+		`SELECT provider FROM provider_pauses`:                                   "[provider:email:resend]",
+	} {
+		if got := fmt.Sprint(str(q)); got != want {
+			t.Errorf("%s = %s, want %s", q, got, want)
+		}
+	}
+}
+
+func TestNewRejectsInstanceIDMismatch(t *testing.T) {
+	e := newEnv(t, 10, 100)
+	if _, err := New(e.st, map[InstanceKey]provider.Provider{{model.ChannelEmail, "other"}: e.fake}, e.cfg, e.clk, e.logger(), half); err == nil {
+		t.Error("instance id differing from config accepted")
 	}
 }

@@ -40,7 +40,7 @@ func testConfig() *config.Config {
 	a := testApp()
 	return &config.Config{
 		Apps:      map[string]config.App{a.ID: *a},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "fake", PerMinute: 10, PerDay: 100}},
+		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
 	}
 }
 
