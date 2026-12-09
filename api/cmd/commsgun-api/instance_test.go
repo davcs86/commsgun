@@ -17,6 +17,7 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
+	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/provider"
@@ -24,10 +25,12 @@ import (
 	"github.com/davcs86/commsgun/api/internal/worker"
 )
 
-// armedFake cancels the tick's context on its next send, as a shutdown mid-send would.
+// armedFake cancels the tick's context on its next send, as a shutdown mid-send would,
+// and runs advance once after a send, as a clock moving mid-tick would.
 type armedFake struct {
 	*provider.Fake
-	cancel context.CancelFunc
+	cancel  context.CancelFunc
+	advance func()
 }
 
 func (a *armedFake) Send(ctx context.Context, m model.Message, b provider.Body) provider.SendResult {
@@ -36,7 +39,12 @@ func (a *armedFake) Send(ctx context.Context, m model.Message, b provider.Body) 
 		a.cancel = nil
 		return provider.SendResult{Outcome: provider.Retryable, ErrorType: model.ErrTimeout}
 	}
-	return a.Fake.Send(ctx, m, b)
+	res := a.Fake.Send(ctx, m, b)
+	if a.advance != nil {
+		a.advance()
+		a.advance = nil
+	}
+	return res
 }
 
 // An instance id unlike its type name must reach every key; config.Load still derives ID = Name.
@@ -196,5 +204,23 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	}
 	if got := fmt.Sprint(col(`SELECT state FROM messages WHERE id=?`, id)); got != "[delivered]" {
 		t.Fatalf("poller checker key (main.go buildProviders checkers): state %s, want [delivered]", got)
+	}
+
+	for _, idem := range []string{"k3", "k4"} {
+		if out, f = enqueue.Submit(ctx, cfg, st, clk.Now(), &app, idem, body, "127.0.0.1"); f != nil {
+			t.Fatalf("submit %s: %+v", idem, f)
+		}
+	}
+	lateID := out.Result.MessageIDs[0]
+	armed.advance = func() { clk.Set(clk.Now().Add(constants.MaxSendWindow)) }
+	if err := w.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	later := clk.Now()
+	day := time.Date(later.Year(), later.Month(), later.Day(), 0, 0, 0, 0, time.UTC)
+	state := fmt.Sprint(col(`SELECT state FROM messages WHERE id=?`, lateID))
+	counts := fmt.Sprint(col(`SELECT COALESCE(SUM(count),0) FROM rate_counters WHERE scope='provider:email:primary' AND window_start>=?`, day.UnixMilli()))
+	if state != "[expired]" || counts != "[0]" {
+		t.Fatalf("expire release (worker.go dispatch release): %s, provider:email:primary counts %s after the deadline, want [expired] [0]", state, counts)
 	}
 }
