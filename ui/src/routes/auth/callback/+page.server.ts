@@ -1,6 +1,7 @@
 import { createApi } from '#lib/server/api.js';
 import { getEnv } from '#lib/server/env.js';
-import { OIDC_COOKIE, SESSION_COOKIE } from '#lib/server/constants.js';
+import { OIDC_COOKIE } from '#lib/server/constants.js';
+import { deleteOidcCookie, setOidcCookie, setSessionCookie } from '#lib/server/cookies.js';
 import { completeAuth, logSsoNotConfigured, type OidcEnv } from '#lib/server/oidc.js';
 import { openTransaction, sealTransaction, type Transaction } from '#lib/server/oidc-cookie.js';
 import type { Cookies } from '@sveltejs/kit';
@@ -29,7 +30,7 @@ async function linkCallback(
 ) {
 	const auth = await completeAuth(oidc, tx, url);
 	if (!auth.ok) {
-		cookies.delete(OIDC_COOKIE, { path: '/auth' });
+		deleteOidcCookie(cookies);
 		if (auth.reason === 'state') return linkRefused('state', EXPIRED, auth.detail);
 		if (auth.reason === 'unavailable') {
 			return linkRefused('unavailable', 'SSO is unavailable. Try again later.', auth.detail);
@@ -39,16 +40,10 @@ async function linkCallback(
 	const { iss, sub, preferredUsername } = auth;
 	const maxAge = Math.floor((tx.exp - Date.now()) / 1000);
 	if (!(maxAge > 0)) {
-		cookies.delete(OIDC_COOKIE, { path: '/auth' });
+		deleteOidcCookie(cookies);
 		return linkRefused('state', EXPIRED);
 	}
-	cookies.set(OIDC_COOKIE, sealTransaction(key, { ...tx, iss, sub, preferredUsername }), {
-		path: '/auth',
-		httpOnly: true,
-		secure: true,
-		sameSite: 'lax',
-		maxAge
-	});
+	setOidcCookie(cookies, sealTransaction(key, { ...tx, iss, sub, preferredUsername }), maxAge);
 	return {
 		next: null,
 		message: null,
@@ -65,7 +60,7 @@ export const load: PageServerLoad = async ({ url, cookies, fetch }) => {
 	if (tx?.purpose === 'link' && env.oidc) {
 		return linkCallback({ ...env.oidc, origin: env.origin }, env.oidcKey, tx, url, cookies);
 	}
-	cookies.delete(OIDC_COOKIE, { path: '/auth' });
+	deleteOidcCookie(cookies);
 	if (!tx || tx.purpose !== 'login') return refused('state', EXPIRED);
 	if (!env.oidc) {
 		logSsoNotConfigured();
@@ -93,13 +88,7 @@ export const load: PageServerLoad = async ({ url, cookies, fetch }) => {
 	}
 	const maxAge = Math.floor((Date.parse(r.data.expires_at) - Date.now()) / 1000);
 	if (!(maxAge > 0)) return { next: null, message: 'The delivery API returned an error' };
-	cookies.set(SESSION_COOKIE, r.data.token, {
-		path: '/',
-		httpOnly: true,
-		secure: true,
-		sameSite: 'strict',
-		maxAge
-	});
+	setSessionCookie(cookies, r.data.token, maxAge);
 	// A 200, never a redirect: the next step is same-site, so it carries the Strict cookie.
 	return { next: tx.next, message: null };
 };

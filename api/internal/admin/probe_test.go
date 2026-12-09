@@ -3,10 +3,12 @@ package admin
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,7 +44,7 @@ func probeConfig(withSMS bool) *config.Config {
 		AdminAPIToken: token,
 		AuthMode:      config.AuthLocal,
 		Apps:          map[string]config.App{"ops": {ID: "ops", Key: strings.Repeat("k", 32), Channels: chs}},
-		Providers:     map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "resend", PerMinute: 60, PerDay: 100}},
+		Providers:     map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 60, PerDay: 100}},
 	}
 }
 
@@ -294,5 +296,32 @@ func TestProbeMethods(t *testing.T) {
 	}
 	if rec := do(e.h, http.MethodGet, probePath+"/x", "Bearer "+token); rec.Code != 404 {
 		t.Errorf("subpath = %d", rec.Code)
+	}
+}
+
+func TestProbeStoreFailureLogsCauseWithoutText(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	buf := &bytes.Buffer{}
+	e := probeEnv{withSession(t, NewHandler(st, probeConfig(true), clock.NewFake(now), slog.New(slog.NewJSONHandler(buf, nil)), &fakeHasher{})), st, buf}
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "commsgun.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.Exec(`ALTER TABLE requests RENAME TO requests_gone`); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.send(http.MethodPost, "k1", probeEmail)
+	if rec.Code != 500 || rec.Body.String() != `{"error":"internal"}`+"\n" {
+		t.Fatalf("%d %q", rec.Code, rec.Body)
+	}
+	out := buf.String()
+	if !strings.Contains(out, `"cause":"*sqlite.Error"`) || strings.Contains(out, "me@example.com") || strings.Contains(out, "requests") {
+		t.Fatalf("log %s", out)
 	}
 }

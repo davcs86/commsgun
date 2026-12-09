@@ -324,3 +324,42 @@ func TestSafeMessageRedactsUnicodeAddresses(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestResendStatusBodyIsCapped(t *testing.T) {
+	head := `{"last_event":"delivered"}`
+	r, _ := serve(t, 200, head+strings.Repeat(" ", constants.ProviderResponseMaxBytes+1-len(head)), nil)
+	if s, err := r.Status(context.Background(), "pid"); err == nil || s != Pending {
+		t.Fatalf("oversized body must not parse: %v %v", s, err)
+	}
+	r, _ = serve(t, 200, head+strings.Repeat(" ", constants.ProviderResponseMaxBytes-len(head)), nil)
+	if s, err := r.Status(context.Background(), "pid"); err != nil || s != Delivered {
+		t.Fatalf("body at the cap must parse: %v %v", s, err)
+	}
+}
+
+// Resend exposes no stable codes for these; the prose match is pinned to today's results.
+func TestResendProseClassificationContract(t *testing.T) {
+	cases := []struct {
+		status        int
+		name, message string
+		et            model.ErrorType
+	}{
+		{403, "validation_error", "The example.org domain is not verified. Please, add and verify your domain on https://resend.com/domains", model.ErrSenderNotVerified},
+		{403, "validation_error", "THE EXAMPLE.ORG DOMAIN IS NOT VERIFIED.", model.ErrSenderNotVerified},
+		{403, "validation_error", "You can only send testing emails to your own email address", model.ErrUnknown},
+		{403, "forbidden", "The example.org domain is not verified.", model.ErrUnknown},
+		{422, "validation_error", "Invalid `to` field. The email address needs to follow the `email@example.com` format.", model.ErrInvalidRecipient},
+		{422, "validation_error", "Invalid 'to' field", model.ErrInvalidRecipient},
+		{422, "validation_error", `"to" must be a valid email`, model.ErrInvalidRecipient},
+		{400, "validation_error", "The TO FIELD is required", model.ErrInvalidRecipient},
+		{422, "validation_error", "Invalid `from` field.", model.ErrProviderRejected},
+		{400, "missing_required_field", "Missing `subject` field.", model.ErrProviderRejected},
+	}
+	for _, c := range cases {
+		r, _ := serve(t, c.status, errBody(c.status, c.name, c.message), nil)
+		res := r.Send(context.Background(), msg, Body{})
+		if res.Outcome != Permanent || res.ErrorType != c.et {
+			t.Errorf("%d %s %q: got %v %s, want permanent %s", c.status, c.name, c.message, res.Outcome, res.ErrorType, c.et)
+		}
+	}
+}

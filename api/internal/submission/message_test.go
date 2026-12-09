@@ -40,7 +40,7 @@ func testConfig() *config.Config {
 	a := testApp()
 	return &config.Config{
 		Apps:      map[string]config.App{a.ID: *a},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "fake", PerMinute: 10, PerDay: 100}},
+		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
 	}
 }
 
@@ -413,5 +413,39 @@ func TestDuplicateMessageID(t *testing.T) {
 	}
 	if _, rep = s.submit(t, t0.Add(30*time.Minute), msg("other content", base()...)); rep != replyContent {
 		t.Fatalf("same Message-ID, other content: %+v", rep)
+	}
+}
+
+// Every code ReplyFor maps must be one enqueue produces; a code without a producer here fails.
+func TestReplyForCodesAreProducedByEnqueue(t *testing.T) {
+	email := func(extra string) string {
+		return `{"channel":"email","to":["` + rcpt + `"]` + extra + `}`
+	}
+	producers := map[string][]string{
+		enqueue.CodeChannelNotAllowed:   {`{"channel":"sms","to":["+15551234567"],"body":"x"}`},
+		enqueue.CodeSenderNotAllowed:    {email(`,"from":"Other <other@example.com>","subject":"s","text":"t"`)},
+		enqueue.CodeInvalidSubject:      {email(`,"text":"t"`)},
+		enqueue.CodeBodyRequired:        {email(`,"subject":"s"`)},
+		enqueue.CodeInvalidReplyTo:      {email(`,"subject":"s","text":"t","reply_to":"not an address"`)},
+		enqueue.CodeIdempotencyConflict: {email(`,"subject":"s","text":"t"`), email(`,"subject":"s2","text":"t"`)},
+	}
+	for list, want := range map[*[]string]Reply{&notAllowedCodes: replyNotAllowed, &contentCodes: replyContent} {
+		for _, code := range *list {
+			bodies, ok := producers[code]
+			if !ok {
+				t.Fatalf("no enqueue input produces %q", code)
+			}
+			s := openStore(t)
+			var f *enqueue.Failure
+			for _, b := range bodies {
+				_, f = enqueue.SubmitWindowed(context.Background(), testConfig(), s.st, t0, testApp(), Namespace, "k1", []byte(b), "10.0.0.2", time.Hour)
+			}
+			if f == nil || f.Code != code {
+				t.Fatalf("%s: enqueue returned %+v", code, f)
+			}
+			if got := ReplyFor(f); got != want {
+				t.Fatalf("%s: ReplyFor = %+v, want %+v", code, got, want)
+			}
+		}
 	}
 }

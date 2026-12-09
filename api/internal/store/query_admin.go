@@ -507,10 +507,12 @@ func (s *Store) distinct(ctx context.Context, q string) ([]string, error) {
 
 // Facets lists the distinct apps, senders and error types present, each sorted and capped.
 func (s *Store) Facets(ctx context.Context) (Facets, error) {
-	f := Facets{
-		Channels: []string{string(model.ChannelEmail), string(model.ChannelSMS)},
-		States: []string{string(model.StateQueued), string(model.StateSending), string(model.StateSent), string(model.StateDelivered),
-			string(model.StateBounced), string(model.StateComplained), string(model.StateFailed), string(model.StateExpired)},
+	f := Facets{Channels: []string{}, States: []string{}}
+	for _, c := range model.Channels {
+		f.Channels = append(f.Channels, string(c))
+	}
+	for _, st := range model.States {
+		f.States = append(f.States, string(st))
 	}
 	var err error
 	if f.Apps, err = s.distinct(ctx, `SELECT DISTINCT app FROM messages ORDER BY app LIMIT ?`); err != nil {
@@ -568,19 +570,19 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 	}
 	ov.OldestWaitingAt = timePtr(oldest)
 
-	for _, ch := range []model.Channel{model.ChannelEmail, model.ChannelSMS} {
+	for _, ch := range model.Channels {
 		ps := ProviderStatus{Channel: string(ch)}
 		var perMinute, perDay int
-		var name string
+		var name, instance string
 		if p := cfg.Providers[ch]; p != nil {
-			name, perMinute, perDay = p.Name, p.PerMinute, p.PerDay
+			name, instance, perMinute, perDay = p.Name, p.ID, p.PerMinute, p.PerDay
 			ps.Name = &name
 		}
 		for _, w := range windowsAt(now, perMinute, perDay) {
 			used := 0
 			if ps.Name != nil {
 				err := tx.QueryRowContext(ctx, `SELECT count FROM rate_counters WHERE scope=? AND window_kind=? AND window_start=?`,
-					providerScope(ch, name), w.kind, w.start.UnixMilli()).Scan(&used)
+					providerScope(ch, instance), w.kind, w.start.UnixMilli()).Scan(&used)
 				if err != nil && !errors.Is(err, sql.ErrNoRows) {
 					return ov, translate(err)
 				}
@@ -595,7 +597,7 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 			var until int64
 			var reason string
 			err := tx.QueryRowContext(ctx, `SELECT until, reason FROM provider_pauses WHERE provider=? AND until>?`,
-				providerScope(ch, name), now.UnixMilli()).Scan(&until, &reason)
+				providerScope(ch, instance), now.UnixMilli()).Scan(&until, &reason)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return ov, translate(err)
 			}

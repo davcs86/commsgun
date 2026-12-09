@@ -46,7 +46,7 @@ func testConfig() *config.Config {
 			"nodefault": mk("nodefault", map[model.Channel]config.ChannelCfg{model.ChannelEmail: noDefault}),
 			"tiny":      mk("tiny", map[model.Channel]config.ChannelCfg{model.ChannelEmail: tiny}),
 		},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {Name: "fake", PerMinute: 10, PerDay: 100}},
+		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
 	}
 }
 

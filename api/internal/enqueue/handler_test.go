@@ -448,3 +448,17 @@ func TestSMTPAppRefusedOnHTTP(t *testing.T) {
 		t.Fatal("store reached")
 	}
 }
+
+func TestStoreFailureLogsCauseWithoutText(t *testing.T) {
+	var buf bytes.Buffer
+	st := okStore()
+	st.err = errors.New("disk full for bob@example.com")
+	w := do(NewHandler(testConfig(), st, fakeClock(), newLogger(&buf)), newReq(testBody))
+	if w.Code != 500 || w.Body.String() != `{"error":"internal"}`+"\n" {
+		t.Fatalf("%d %q", w.Code, w.Body)
+	}
+	out := buf.String()
+	if !strings.Contains(out, `"cause":"*errors.errorString"`) || strings.Contains(out, "bob@") || strings.Contains(out, "disk full") {
+		t.Fatalf("log %s", out)
+	}
+}

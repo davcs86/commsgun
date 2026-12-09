@@ -13,6 +13,7 @@ import (
 	"mime/quotedprintable"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -40,16 +41,20 @@ var (
 	replyDefect      = Reply{451, [3]int{4, 3, 0}, "Temporary failure"}
 )
 
+var (
+	notAllowedCodes = []string{enqueue.CodeChannelNotAllowed, enqueue.CodeSenderNotAllowed}
+	contentCodes    = []string{enqueue.CodeInvalidSubject, enqueue.CodeBodyRequired, enqueue.CodeInvalidReplyTo, enqueue.CodeIdempotencyConflict}
+)
+
 // ReplyFor maps an enqueue outcome to the DATA reply of spec 12.8; nil is queued or a duplicate.
 func ReplyFor(f *enqueue.Failure) Reply {
 	if f == nil {
 		return replyOK
 	}
 	switch {
-	case f.Code == "channel_not_allowed", f.Code == "sender_not_allowed":
+	case slices.Contains(notAllowedCodes, f.Code):
 		return replyNotAllowed
-	case f.Code == "invalid_subject", f.Code == "body_required", f.Code == "invalid_reply_to",
-		f.Code == "idempotency_conflict":
+	case slices.Contains(contentCodes, f.Code):
 		return replyContent
 	case f.Status == http.StatusTooManyRequests:
 		return replyRateLimited

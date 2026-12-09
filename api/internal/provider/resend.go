@@ -195,9 +195,12 @@ func (r *Resend) Status(ctx context.Context, providerID string) (DeliveryStatus,
 		return Pending, errors.New("status request failed")
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, constants.ProviderResponseMaxBytes))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, constants.ProviderResponseMaxBytes+1))
 	if err != nil {
 		return Pending, errors.New("status response unreadable")
+	}
+	if len(raw) > constants.ProviderResponseMaxBytes {
+		raw = nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var ae apiError

@@ -87,7 +87,7 @@ func parse(raw []byte) (request, [32]byte, *ValidationError) {
 func validateRequest(app *config.App, reqp *request, hash [32]byte, now time.Time) (*store.EnqueueInput, *ValidationError) {
 	req := *reqp
 	ch := model.Channel(req.Channel)
-	if ch != model.ChannelEmail && ch != model.ChannelSMS {
+	if !ch.Valid() {
 		return invalid("invalid_channel", "channel")
 	}
 	in := &store.EnqueueInput{App: app.ID, Channel: ch, BodyHash: hash}
@@ -169,19 +169,19 @@ func expiry(raw *string, now time.Time) (time.Time, *ValidationError) {
 func emailContent(in *store.EnqueueInput, req *request, cfg config.ChannelCfg, enabled bool) *ValidationError {
 	if req.Subject == "" || strings.ContainsAny(req.Subject, crlf) ||
 		utf8.RuneCountInString(req.Subject) > constants.SubjectMaxLen {
-		return &ValidationError{Message: "invalid_subject", Field: "subject"}
+		return &ValidationError{Message: CodeInvalidSubject, Field: "subject"}
 	}
 	if req.Text == "" && req.HTML == "" {
-		return &ValidationError{Message: "body_required", Field: "text"}
+		return &ValidationError{Message: CodeBodyRequired, Field: "text"}
 	}
 	in.Subject, in.Text, in.HTML = req.Subject, req.Text, req.HTML
 
 	if req.ReplyTo != nil {
 		if strings.ContainsAny(*req.ReplyTo, crlf) {
-			return &ValidationError{Message: "invalid_reply_to", Field: "reply_to"}
+			return &ValidationError{Message: CodeInvalidReplyTo, Field: "reply_to"}
 		}
 		if _, err := mail.ParseAddress(*req.ReplyTo); err != nil {
-			return &ValidationError{Message: "invalid_reply_to", Field: "reply_to"}
+			return &ValidationError{Message: CodeInvalidReplyTo, Field: "reply_to"}
 		}
 		in.ReplyTo = *req.ReplyTo
 	}
@@ -197,11 +197,11 @@ func emailContent(in *store.EnqueueInput, req *request, cfg config.ChannelCfg, e
 		return nil
 	}
 	if strings.ContainsAny(*req.From, crlf) {
-		return &ValidationError{Message: "sender_not_allowed", Field: "from"}
+		return &ValidationError{Message: CodeSenderNotAllowed, Field: "from"}
 	}
 	a, err := mail.ParseAddress(*req.From)
 	if err != nil {
-		return &ValidationError{Message: "sender_not_allowed", Field: "from"}
+		return &ValidationError{Message: CodeSenderNotAllowed, Field: "from"}
 	}
 	addr := strings.ToLower(a.Address)
 	for _, s := range cfg.Senders {
@@ -210,5 +210,5 @@ func emailContent(in *store.EnqueueInput, req *request, cfg config.ChannelCfg, e
 			return nil
 		}
 	}
-	return &ValidationError{Message: "sender_not_allowed", Field: "from"}
+	return &ValidationError{Message: CodeSenderNotAllowed, Field: "from"}
 }

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/mail"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,8 +21,6 @@ const (
 	defaultDataDir     = "/data"
 	defaultEnqueueAddr = ":9200"
 	defaultAdminAddr   = ":9201"
-	providerResend     = "resend"
-	providerFake       = "fake"
 )
 
 var appIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -47,8 +46,10 @@ type App struct {
 	SendWindow     time.Duration
 }
 
+// ProviderCfg is one provider instance: ID keys its scopes, pauses and messages.provider; Name is its type.
+// ID equals Name while each channel has one provider.
 type ProviderCfg struct {
-	Name              string
+	ID, Name          string
 	PerMinute, PerDay int
 }
 
@@ -219,7 +220,7 @@ func buildApp(i int, ra rawApp) (App, error) {
 	for name, rc := range ra.Channels {
 		ch := model.Channel(name)
 		cp := fmt.Sprintf("%s.channels.%s", p, name)
-		if ch != model.ChannelEmail && ch != model.ChannelSMS {
+		if !ch.Valid() {
 			return App{}, fmt.Errorf("%s: unknown channel", cp)
 		}
 		cfg, err := buildChannel(cp, ch, rc)
@@ -287,23 +288,18 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 	for name, rp := range raw {
 		ch := model.Channel(name)
 		p := "COMMSGUN_CONFIG providers." + name
-		if ch != model.ChannelEmail && ch != model.ChannelSMS {
+		if !ch.Valid() {
 			return fmt.Errorf("%s: unknown channel", p)
 		}
 		if rp == nil {
 			continue
 		}
-		switch {
-		case rp.Name == providerResend && ch == model.ChannelEmail:
-			if c.ResendAPIKey == "" {
-				return fmt.Errorf("RESEND_API_KEY: required when %s.name is %q", p, providerResend)
-			}
-		case rp.Name == providerFake:
-			if !c.AllowFake {
-				return fmt.Errorf("COMMSGUN_ALLOW_FAKE: must be 1 when %s.name is %q", p, providerFake)
-			}
-		default:
+		t, ok := LookupProviderType(rp.Name)
+		if !ok || !slices.Contains(t.Channels, ch) {
 			return fmt.Errorf("%s.name: unknown provider for this channel", p)
+		}
+		if err := t.Check(c, p); err != nil {
+			return err
 		}
 		if rp.PerMinute <= 0 {
 			return fmt.Errorf("%s.per_minute: must be positive", p)
@@ -311,7 +307,7 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 		if rp.PerDay <= 0 {
 			return fmt.Errorf("%s.per_day: must be positive", p)
 		}
-		c.Providers[ch] = &ProviderCfg{Name: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
+		c.Providers[ch] = &ProviderCfg{ID: rp.Name, Name: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
 	}
 	return nil
 }

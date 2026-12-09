@@ -33,7 +33,7 @@ func (c *countingChecker) Status(ctx context.Context, id string) (provider.Deliv
 }
 
 func (e *env) poller(c provider.StatusChecker) *Poller {
-	return NewPoller(e.st, map[CheckerKey]provider.StatusChecker{{model.ChannelEmail, "fake"}: c}, e.clk, e.logger())
+	return NewPoller(e.st, map[InstanceKey]provider.StatusChecker{{model.ChannelEmail, "fake"}: c}, e.clk, e.logger())
 }
 
 // sentMessage enqueues and dispatches one message; it is sent at the fake clock's current time.
@@ -158,7 +158,7 @@ func TestPollErrorKeepsSchedule(t *testing.T) {
 
 func TestSMSIsNeverPolled(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{Name: "fake", PerMinute: 10, PerDay: 100}
+	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}
 	res, err := e.st.Enqueue(context.Background(), e.clk.Now(), store.EnqueueInput{
 		App: "a", Channel: model.ChannelSMS, IdempotencyKey: "sms", BodyHash: sha256.Sum256([]byte("sms")),
 		Recipients: []string{"+15550100"}, Sender: "S", SMSBody: "code 123",
@@ -169,7 +169,7 @@ func TestSMSIsNeverPolled(t *testing.T) {
 	}
 	id := res.MessageIDs[0]
 	rec := &recordingProvider{Provider: e.fake}
-	e.tick(t, e.workerWith(map[model.Channel]provider.Provider{model.ChannelSMS: rec}))
+	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelSMS, "fake"}: rec}))
 	if st, _ := e.state(t, id); st != "sent" {
 		t.Fatalf("state = %s, want sent", st)
 	}
@@ -197,7 +197,7 @@ func TestEmailWithoutStatusCheckerIsNotScheduled(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.enqueue(t, "k1", time.Hour)
 	rec := &recordingProvider{Provider: e.fake}
-	e.tick(t, e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: rec}))
+	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec}))
 	if _, _, _, next, _ := e.pollRow(t, id); next != nil {
 		t.Fatalf("next_poll_at = %d, want NULL", *next)
 	}
@@ -253,7 +253,7 @@ func TestPollClearsRowWithoutChecker(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.sentMessage(t, "k1")
 	e.clk.Advance(constants.PollSchedule[0])
-	e.pollTick(t, NewPoller(e.st, map[CheckerKey]provider.StatusChecker{}, e.clk, e.logger()))
+	e.pollTick(t, NewPoller(e.st, map[InstanceKey]provider.StatusChecker{}, e.clk, e.logger()))
 	state, _, _, next, polls := e.pollRow(t, id)
 	if state != "sent" || next != nil || polls != 0 {
 		t.Fatalf("state=%s next=%v polls=%d, want sent NULL 0", state, next, polls)
@@ -326,7 +326,7 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 	} {
 		t.Run(c.errName, func(t *testing.T) {
 			e := newEnv(t, 10, 100)
-			e.cfg.Providers[model.ChannelEmail].Name = "resend"
+			e.cfg.Providers[model.ChannelEmail].ID, e.cfg.Providers[model.ChannelEmail].Name = "resend", "resend"
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPost {
 					fmt.Fprint(w, `{"id":"pid-1"}`)
@@ -338,10 +338,10 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 			t.Cleanup(srv.Close)
 			rs := provider.NewResend("k", srv.Client(), srv.URL)
 			id := e.enqueueVia(t, "k1", time.Hour, "resend")
-			e.tick(t, e.workerWith(map[model.Channel]provider.Provider{model.ChannelEmail: rs}))
+			e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "resend"}: rs}))
 			e.clk.Advance(constants.PollSchedule[0])
 			e.logs.Reset()
-			e.pollTick(t, NewPoller(e.st, map[CheckerKey]provider.StatusChecker{{model.ChannelEmail, "resend"}: rs}, e.clk, e.logger()))
+			e.pollTick(t, NewPoller(e.st, map[InstanceKey]provider.StatusChecker{{model.ChannelEmail, "resend"}: rs}, e.clk, e.logger()))
 			logs := e.logs.String()
 			if !strings.Contains(logs, "status poll failed") || !strings.Contains(logs, id) || !strings.Contains(logs, c.want) {
 				t.Fatalf("poll failure log lacks id or %s: %s", c.want, logs)
@@ -350,5 +350,31 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 				t.Fatalf("poll failure log carries an address: %s", logs)
 			}
 		})
+	}
+}
+
+type deadlineChecker struct {
+	provider.StatusChecker
+	left time.Duration
+}
+
+func (c *deadlineChecker) Status(ctx context.Context, id string) (provider.DeliveryStatus, error) {
+	if d, ok := ctx.Deadline(); ok {
+		c.left = time.Until(d)
+	}
+	return c.StatusChecker.Status(ctx, id)
+}
+
+func TestPollUsesStatusTimeout(t *testing.T) {
+	if constants.StatusTimeout != 15*time.Second {
+		t.Fatalf("StatusTimeout = %v, want 15s", constants.StatusTimeout)
+	}
+	e := newEnv(t, 10, 100)
+	e.sentMessage(t, "k1")
+	c := &deadlineChecker{StatusChecker: e.fake}
+	e.clk.Set(t0.Add(constants.PollSchedule[0]))
+	e.pollTick(t, e.poller(c))
+	if c.left <= constants.StatusTimeout-time.Second || c.left > constants.StatusTimeout {
+		t.Fatalf("status deadline %v away, want about %v", c.left, constants.StatusTimeout)
 	}
 }

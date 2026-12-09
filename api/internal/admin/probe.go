@@ -17,8 +17,6 @@ const (
 	probeMethods   = "GET, POST"
 )
 
-var probeChannels = []model.Channel{model.ChannelEmail, model.ChannelSMS}
-
 type probeChannel struct {
 	Channel  model.Channel `json:"channel"`
 	Enabled  bool          `json:"enabled"`
@@ -46,7 +44,10 @@ func (h *handler) probes(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		h.probeOptions(w)
 	case http.MethodPost:
-		status, channel, requestID := h.probeSend(w, r)
+		status, channel, requestID, cause := h.probeSend(w, r)
+		if cause != "" {
+			h.log.Error("probe store failure", "cause", cause, "request_id", requestID)
+		}
 		h.log.Info("probe", "status", status, "channel", channel, "request_id", requestID)
 	default:
 		w.Header().Set("Allow", probeMethods)
@@ -65,7 +66,7 @@ func (h *handler) probeOptions(w http.ResponseWriter) {
 	app, available := h.cfg.Apps[probeApp]
 	channels := []probeChannel{}
 	if available {
-		for _, ch := range probeChannels {
+		for _, ch := range model.Channels {
 			cc, enabled := app.Channels[ch]
 			pc := probeChannel{Channel: ch, Enabled: enabled, Provider: h.providerName(ch)}
 			if cc.DefaultSender != nil {
@@ -77,26 +78,26 @@ func (h *handler) probeOptions(w http.ResponseWriter) {
 	writeJSON(w, http.StatusOK, map[string]any{"app": probeApp, "available": available, "channels": channels})
 }
 
-// probeSend returns only what may be logged: the status, the channel name and the request id.
-func (h *handler) probeSend(w http.ResponseWriter, r *http.Request) (status int, channel, requestID string) {
-	reject := func(code int, msg, field string) (int, string, string) {
+// probeSend returns only what may be logged: the status, the channel name, the request id and a 500's cause class.
+func (h *handler) probeSend(w http.ResponseWriter, r *http.Request) (status int, channel, requestID, cause string) {
+	reject := func(code int, msg, field string) (int, string, string, string) {
 		body := map[string]string{"error": msg}
 		if code == http.StatusUnprocessableEntity {
 			body["field"] = field
 		}
 		writeJSON(w, code, body)
-		return code, channel, ""
+		return code, channel, "", ""
 	}
 	var req probeRequest
 	if code, msg, field := decodeStrict(r, constants.ProbeMaxBodyBytes, &req); code != 0 {
 		if code == http.StatusRequestEntityTooLarge {
 			w.WriteHeader(code)
-			return code, "", ""
+			return code, "", "", ""
 		}
 		return reject(code, msg, field)
 	}
 	ch := model.Channel(req.Channel)
-	if ch != model.ChannelEmail && ch != model.ChannelSMS {
+	if !ch.Valid() {
 		return reject(http.StatusUnprocessableEntity, "invalid_channel", "channel")
 	}
 	channel = req.Channel
@@ -129,7 +130,7 @@ func (h *handler) probeSend(w http.ResponseWriter, r *http.Request) (status int,
 		r.Header.Get(enqueue.HeaderIdempotencyKey), body, enqueue.SourceIP(r))
 	if fail != nil {
 		enqueue.WriteFailure(w, fail)
-		return fail.Status, channel, ""
+		return fail.Status, channel, "", fail.Cause
 	}
 	status = http.StatusAccepted
 	if out.Result.Duplicate {
@@ -142,5 +143,5 @@ func (h *handler) probeSend(w http.ResponseWriter, r *http.Request) (status int,
 	writeJSON(w, status, map[string]any{
 		"request_id": out.Result.RequestID, "message_ids": ids, "duplicate": out.Result.Duplicate, "held": out.Held,
 	})
-	return status, channel, out.Result.RequestID
+	return status, channel, out.Result.RequestID, ""
 }

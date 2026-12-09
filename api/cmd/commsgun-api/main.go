@@ -25,7 +25,6 @@ import (
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/health"
-	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/password"
 	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/store"
@@ -206,27 +205,24 @@ func listen(addr string, h http.Handler) (*http.Server, net.Listener, error) {
 	}, ln, nil
 }
 
-// buildProviders makes one instance per configured channel and shares it between worker and poller.
-func buildProviders(cfg *config.Config, wrap func(provider.Provider) provider.Provider) (map[model.Channel]provider.Provider, map[worker.CheckerKey]provider.StatusChecker, error) {
+// buildProviders makes one instance per configured provider and shares it between worker and poller.
+func buildProviders(cfg *config.Config, wrap func(provider.Provider) provider.Provider) (map[worker.InstanceKey]provider.Provider, map[worker.InstanceKey]provider.StatusChecker, error) {
 	hc := &http.Client{Timeout: constants.HTTPClientTimeout}
-	providers := map[model.Channel]provider.Provider{}
-	checkers := map[worker.CheckerKey]provider.StatusChecker{}
+	providers := map[worker.InstanceKey]provider.Provider{}
+	checkers := map[worker.InstanceKey]provider.StatusChecker{}
 	for ch, pc := range cfg.Providers {
-		var p provider.Provider
-		switch pc.Name {
-		case "resend":
-			p = provider.NewResend(cfg.ResendAPIKey, hc, "")
-		case "fake":
-			p = provider.NewFake()
-		default:
+		t, ok := config.LookupProviderType(pc.Name)
+		if !ok {
 			return nil, nil, fmt.Errorf("providers.%s: unknown provider %q", ch, pc.Name)
 		}
+		p := t.New(cfg, hc)
 		if wrap != nil {
 			p = wrap(p)
 		}
-		providers[ch] = p
+		k := worker.InstanceKey{Channel: ch, ID: pc.ID}
+		providers[k] = p
 		if sc, ok := p.(provider.StatusChecker); ok {
-			checkers[worker.CheckerKey{Channel: ch, Provider: pc.Name}] = sc
+			checkers[k] = sc
 		}
 	}
 	return providers, checkers, nil
