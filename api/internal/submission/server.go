@@ -80,6 +80,7 @@ type session struct {
 	rcpts                              []string
 	mails, recipients, queued, refused int
 	defects, lastReply                 int
+	cause                              string
 }
 
 // reply records r for the session log line and returns it as the command's SMTP reply.
@@ -173,6 +174,8 @@ func (s *session) Data(r io.Reader) error {
 	rep := ReplyFor(f)
 	if f == nil {
 		s.queued++
+	} else if f.Cause != "" {
+		s.cause = f.Cause
 	}
 	return s.reply(rep)
 }
@@ -203,6 +206,9 @@ func (s *session) Logout() error {
 			"queued", s.queued, "refused", s.refused, "defects", s.defects, "last_reply", s.lastReply}
 		if s.app != nil {
 			attrs = append(attrs, "app", s.app.ID)
+		}
+		if s.cause != "" {
+			attrs = append(attrs, "cause", s.cause)
 		}
 		level := slog.LevelInfo
 		if s.defects > 0 {

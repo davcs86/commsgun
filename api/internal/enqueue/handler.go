@@ -117,7 +117,7 @@ func (h *handler) serve(w *statusWriter, r *http.Request, now time.Time, info *l
 	info.channel, info.recipients, info.requestID = string(out.Channel), out.Recipients, out.Result.RequestID
 	if fail != nil {
 		if fail.Status == http.StatusInternalServerError {
-			h.log.Error("enqueue store failure")
+			h.log.Error("enqueue store failure", "cause", fail.Cause, "request_id", info.requestID)
 		}
 		WriteFailure(w, fail)
 		return

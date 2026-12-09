@@ -3,6 +3,7 @@ package enqueue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -61,11 +62,31 @@ func TestSubmitFailures(t *testing.T) {
 			Failure{Status: 429, Code: "rate_limited", Window: "day", RetryAfter: 90 * time.Second}},
 		{"queue full", testApp, "k", testBody, &fakeStore{err: store.ErrQueueFull}, Failure{Status: 503, Code: "unavailable", RetryAfter: time.Second}},
 		{"other body", testApp, "k", testBody, conflict, Failure{Status: 409, Code: "idempotency_conflict"}},
-		{"store broken", testApp, "k", testBody, &fakeStore{err: errors.New("boom")}, Failure{Status: 500, Code: "internal"}},
+		{"store broken", testApp, "k", testBody, &fakeStore{err: errors.New("boom")}, Failure{Status: 500, Code: "internal", Cause: "*errors.errorString"}},
 	} {
 		_, fail := submit(testConfig(), tc.st, tc.app, tc.key, tc.body)
 		if fail == nil || *fail != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.name, fail, tc.want)
+		}
+	}
+}
+
+type addrErr struct{ s string }
+
+func (e *addrErr) Error() string { return e.s }
+
+func TestCauseClass(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("a: %w", context.Canceled), "context_canceled"},
+		{context.DeadlineExceeded, "context_deadline_exceeded"},
+		{fmt.Errorf("a: %w", &addrErr{"bob@example.com"}), "*enqueue.addrErr"},
+		{errors.New("bob@example.com"), "*errors.errorString"},
+	} {
+		if got := causeClass(c.err); got != c.want {
+			t.Errorf("causeClass(%v) = %q, want %q", c.err, got, c.want)
 		}
 	}
 }

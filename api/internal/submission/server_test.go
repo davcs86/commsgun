@@ -2,6 +2,7 @@ package submission
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -10,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -22,7 +24,9 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
+	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/store"
 )
 
 const (
@@ -119,9 +123,18 @@ type harness struct {
 
 func startServer(t *testing.T) *harness {
 	t.Helper()
+	return startServerWith(t, nil)
+}
+
+// startServerWith serves st, or the harness's real store when st is nil.
+func startServerWith(t *testing.T, st enqueue.Enqueuer) *harness {
+	t.Helper()
 	h := &harness{pki: newPKI(t), logs: &lockedBuf{}, st: openStore(t)}
+	if st == nil {
+		st = h.st.st
+	}
 	log := slog.New(slog.NewJSONHandler(h.logs, nil))
-	srv := NewServer(srvConfig(), h.st.st, clock.NewFake(t0), log, &tls.Config{Certificates: []tls.Certificate{h.pki.server}})
+	srv := NewServer(srvConfig(), st, clock.NewFake(t0), log, &tls.Config{Certificates: []tls.Certificate{h.pki.server}})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -475,5 +488,32 @@ func TestSMTPLogsCarryNoSecrets(t *testing.T) {
 		if strings.Contains(logs, secret) {
 			t.Errorf("log contains %s:\n%s", name, logs)
 		}
+	}
+}
+
+type failingEnqueuer struct{}
+
+func (failingEnqueuer) LookupRequest(context.Context, string, string) ([32]byte, store.EnqueueResult, bool, error) {
+	return [32]byte{}, store.EnqueueResult{}, false, nil
+}
+
+func (failingEnqueuer) Enqueue(context.Context, time.Time, store.EnqueueInput) (store.EnqueueResult, error) {
+	return store.EnqueueResult{}, errors.New("disk full for bob@example.com")
+}
+
+func TestSMTPStoreFailureLogsCauseWithoutText(t *testing.T) {
+	h2 := startServerWith(t, failingEnqueuer{})
+	c := h2.authed(t, "authelia", appKey)
+	if code, msg := c.send(envFrom, []string{rcpt}, message(msgID, "Reset")); code != 451 || !strings.HasPrefix(msg, "4.3.0 ") {
+		t.Fatalf("DATA: %d %q", code, msg)
+	}
+	c.want(221, "2.0.0", "QUIT")
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(h2.logs.String(), `"msg":"smtp session"`) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	out := h2.logs.String()
+	if !strings.Contains(out, `"cause":"*errors.errorString"`) || strings.Contains(out, "bob@") || strings.Contains(out, "disk full") {
+		t.Fatalf("log %s", out)
 	}
 }
