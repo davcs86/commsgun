@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/mail"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,8 +21,6 @@ const (
 	defaultDataDir     = "/data"
 	defaultEnqueueAddr = ":9200"
 	defaultAdminAddr   = ":9201"
-	providerResend     = "resend"
-	providerFake       = "fake"
 )
 
 var appIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -293,17 +292,12 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 		if rp == nil {
 			continue
 		}
-		switch {
-		case rp.Name == providerResend && ch == model.ChannelEmail:
-			if c.ResendAPIKey == "" {
-				return fmt.Errorf("RESEND_API_KEY: required when %s.name is %q", p, providerResend)
-			}
-		case rp.Name == providerFake:
-			if !c.AllowFake {
-				return fmt.Errorf("COMMSGUN_ALLOW_FAKE: must be 1 when %s.name is %q", p, providerFake)
-			}
-		default:
+		t, ok := LookupProviderType(rp.Name)
+		if !ok || !slices.Contains(t.Channels, ch) {
 			return fmt.Errorf("%s.name: unknown provider for this channel", p)
+		}
+		if err := t.Check(c, p); err != nil {
+			return err
 		}
 		if rp.PerMinute <= 0 {
 			return fmt.Errorf("%s.per_minute: must be positive", p)

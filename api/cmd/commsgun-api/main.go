@@ -212,15 +212,11 @@ func buildProviders(cfg *config.Config, wrap func(provider.Provider) provider.Pr
 	providers := map[model.Channel]provider.Provider{}
 	checkers := map[worker.CheckerKey]provider.StatusChecker{}
 	for ch, pc := range cfg.Providers {
-		var p provider.Provider
-		switch pc.Name {
-		case "resend":
-			p = provider.NewResend(cfg.ResendAPIKey, hc, "")
-		case "fake":
-			p = provider.NewFake()
-		default:
+		t, ok := config.LookupProviderType(pc.Name)
+		if !ok {
 			return nil, nil, fmt.Errorf("providers.%s: unknown provider %q", ch, pc.Name)
 		}
+		p := t.New(cfg, hc)
 		if wrap != nil {
 			p = wrap(p)
 		}

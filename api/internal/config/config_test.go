@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -344,5 +345,50 @@ func TestListenerAddressConfig(t *testing.T) {
 		if _, err := load(t, validDoc(), e); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err %v, want one naming %s", name, err, tc.want)
 		}
+	}
+}
+
+func TestProviderErrorTextPinned(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(d doc, e env)
+		want   string
+	}{
+		{"unknown type", func(d doc, e env) { prov(d, "email")["name"] = "smtp" },
+			`COMMSGUN_CONFIG providers.email.name: unknown provider for this channel`},
+		{"resend for sms", func(d doc, e env) {
+			d["providers"].(doc)["sms"] = doc{"name": "resend", "per_minute": 1, "per_day": 1}
+		}, `COMMSGUN_CONFIG providers.sms.name: unknown provider for this channel`},
+		{"resend without key", func(d doc, e env) { delete(e, "RESEND_API_KEY") },
+			`RESEND_API_KEY: required when COMMSGUN_CONFIG providers.email.name is "resend"`},
+		{"fake without flag", func(d doc, e env) { prov(d, "email")["name"] = "fake" },
+			`COMMSGUN_ALLOW_FAKE: must be 1 when COMMSGUN_CONFIG providers.email.name is "fake"`},
+		{"unknown channel", func(d doc, e env) {
+			d["providers"].(doc)["push"] = doc{"name": "fake", "per_minute": 1, "per_day": 1}
+		}, `COMMSGUN_CONFIG providers.push: unknown channel`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d, e := validDoc(), baseEnv()
+			tc.mutate(d, e)
+			_, err := load(t, d, e)
+			if err == nil || err.Error() != tc.want {
+				t.Fatalf("got %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestProviderTypes(t *testing.T) {
+	r, ok := LookupProviderType("resend")
+	if !ok || fmt.Sprint(r.Channels) != "[email]" {
+		t.Fatalf("resend %v %v", ok, r.Channels)
+	}
+	f, ok := LookupProviderType("fake")
+	if !ok || fmt.Sprint(f.Channels) != "[email sms]" {
+		t.Fatalf("fake %v %v", ok, f.Channels)
+	}
+	if _, ok := LookupProviderType("smtp"); ok {
+		t.Fatal("smtp found")
 	}
 }

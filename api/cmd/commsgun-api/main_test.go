@@ -474,3 +474,22 @@ func TestSMTPOnWithCertificate(t *testing.T) {
 		t.Errorf("bound a port despite an unreadable certificate:\n%s", out.String())
 	}
 }
+
+func TestBuildProvidersUnknownType(t *testing.T) {
+	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
+		model.ChannelEmail: {Name: "smtp", PerMinute: 1, PerDay: 1},
+	}}
+	if _, _, err := buildProviders(cfg, nil); err == nil || err.Error() != `providers.email: unknown provider "smtp"` {
+		t.Fatalf("err %v", err)
+	}
+	cfg.Providers[model.ChannelEmail].Name = "resend"
+	providers, _, err := buildProviders(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range providers {
+		if _, ok := p.(*provider.Resend); !ok {
+			t.Fatalf("got %T, want *provider.Resend", p)
+		}
+	}
+}
