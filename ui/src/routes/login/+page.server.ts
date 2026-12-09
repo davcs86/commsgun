@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { createApi } from '#lib/server/api.js';
 import { getEnv } from '#lib/server/env.js';
-import { SESSION_COOKIE } from '#lib/server/constants.js';
+import { setSessionCookie } from '#lib/server/cookies.js';
 import { passwordLimiter } from '#lib/server/limiter.js';
 import { logSsoNotConfigured } from '#lib/server/oidc.js';
 import { loginOptions } from '#lib/login.js';
@@ -57,13 +57,7 @@ export const actions: Actions = {
 		}
 		const maxAge = Math.floor((Date.parse(r.data.expires_at) - Date.now()) / 1000);
 		if (!(maxAge > 0)) return fail(502, { message: 'The delivery API returned an error' });
-		cookies.set(SESSION_COOKIE, r.data.token, {
-			path: '/',
-			httpOnly: true,
-			secure: true,
-			sameSite: 'strict',
-			maxAge
-		});
+		setSessionCookie(cookies, r.data.token, maxAge);
 		redirect(303, safeNext(url.searchParams.get('next')));
 	}
 };

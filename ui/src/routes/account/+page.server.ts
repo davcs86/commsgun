@@ -1,7 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { createApi } from '#lib/server/api.js';
 import { getEnv } from '#lib/server/env.js';
-import { OIDC_COOKIE, OIDC_TX_TTL_MS, SESSION_COOKIE } from '#lib/server/constants.js';
+import { OIDC_TX_TTL_MS, SESSION_COOKIE } from '#lib/server/constants.js';
+import { setOidcCookie } from '#lib/server/cookies.js';
 import { passwordLimiter } from '#lib/server/limiter.js';
 import { beginAuth, logSsoNotConfigured } from '#lib/server/oidc.js';
 import { bindingOf, sealTransaction } from '#lib/server/oidc-cookie.js';
@@ -89,13 +90,7 @@ export const actions: Actions = {
 			console.error(JSON.stringify({ level: 'error', msg: 'sso link start failed' }));
 			return fail(503, { message: 'SSO is unavailable. Try again later.' });
 		}
-		cookies.set(OIDC_COOKIE, sealTransaction(env.oidcKey, started.tx), {
-			path: '/auth',
-			httpOnly: true,
-			secure: true,
-			sameSite: 'lax',
-			maxAge: OIDC_TX_TTL_MS / 1000
-		});
+		setOidcCookie(cookies, sealTransaction(env.oidcKey, started.tx), OIDC_TX_TTL_MS / 1000);
 		redirect(303, started.url.href, { external: true });
 	}
 };

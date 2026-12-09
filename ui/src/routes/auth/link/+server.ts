@@ -2,6 +2,7 @@ import { redirect, text } from '@sveltejs/kit';
 import { createApi } from '#lib/server/api.js';
 import { getEnv } from '#lib/server/env.js';
 import { OIDC_COOKIE } from '#lib/server/constants.js';
+import { deleteOidcCookie } from '#lib/server/cookies.js';
 import { bindingMatches, openTransaction } from '#lib/server/oidc-cookie.js';
 import type { RequestHandler } from './$types';
 
@@ -26,7 +27,7 @@ export const POST: RequestHandler = async ({ request, cookies, fetch, locals }) 
 		return text('Bad origin', { status: 403, headers: { 'cache-control': 'no-store' } });
 	}
 	const tx = openTransaction(env.oidcKey, cookies.get(OIDC_COOKIE), Date.now());
-	cookies.delete(OIDC_COOKIE, { path: '/auth' });
+	deleteOidcCookie(cookies);
 	const decision = await decide(request);
 	if (decision === 'cancel') redirect(303, '/account?link=cancelled');
 
