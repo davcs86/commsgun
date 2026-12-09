@@ -66,7 +66,7 @@ func (h *handler) probeOptions(w http.ResponseWriter) {
 	app, available := h.cfg.Apps[probeApp]
 	channels := []probeChannel{}
 	if available {
-		for _, ch := range model.Channels {
+		for _, ch := range model.Channels() {
 			cc, enabled := app.Channels[ch]
 			pc := probeChannel{Channel: ch, Enabled: enabled, Provider: h.providerName(ch)}
 			if cc.DefaultSender != nil {

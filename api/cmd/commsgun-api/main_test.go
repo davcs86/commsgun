@@ -386,7 +386,7 @@ func TestBuildProvidersOneCheckerPerChannel(t *testing.T) {
 	if len(providers) != 2 {
 		t.Fatalf("%d providers, want one per channel", len(providers))
 	}
-	for _, ch := range model.Channels {
+	for _, ch := range model.Channels() {
 		k := worker.InstanceKey{Channel: ch, ID: "fake"}
 		if p, c := providers[k], checkers[k]; p == nil || c != p.(provider.StatusChecker) {
 			t.Fatalf("%s checker is not that channel's provider instance", ch)
