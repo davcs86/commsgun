@@ -9,9 +9,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -21,146 +22,150 @@ import (
 	"sync"
 	"time"
 
-	"github.com/emersion/go-smtp"
-
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
-	"github.com/davcs86/commsgun/api/internal/enqueue"
-	"github.com/davcs86/commsgun/api/internal/health"
+	"github.com/davcs86/commsgun/api/internal/listeners"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/provider"
+	"github.com/davcs86/commsgun/api/internal/service"
+	"github.com/davcs86/commsgun/api/internal/service/servicetest"
 	"github.com/davcs86/commsgun/api/internal/store"
-	"github.com/davcs86/commsgun/api/internal/submission"
 	"github.com/davcs86/commsgun/api/internal/worker"
 )
 
-// Options lets the replay test in package main serve its own notFound instead of NotFoundReplica.
-type Options struct {
-	NotFound http.HandlerFunc
-}
+// Options are a replay's; none yet: every case runs on serve's own listeners.
+type Options struct{}
 
-// NotFoundReplica is main.go's notFound (cmd/commsgun-api/main.go:35,189-193), which package main does not export.
-func NotFoundReplica(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotFound)
-	_, _ = io.WriteString(w, `{"error":"not_found"}`+"\n")
-}
-
-// harness is one case's process: a fresh store under a temp dir, the fake clock at T0, the enqueue listener wired
-// as main.go:92-97, the SMTP listener as main.go:121, and a worker whose Resend client points at a stand-in.
+// harness is one case's process as serve builds it: the kit's store under a temp dir, migrated; the service opened
+// with the fake clock at T0, fixed jitter and a Resend client pointing at a stand-in; and the enqueue and SMTP listeners
+// that listeners.List returns, each serving on its own socket.
 type harness struct {
-	dir       string
-	clk       *clock.Fake
-	st        *store.Store
-	stClosed  bool
-	w         *worker.Worker
-	enqAddr   string
-	smtpAddr  string
-	roots     *x509.CertPool
-	resend    *resendStub
-	httpSrv   *http.Server
-	smtpSrv   *smtp.Server
-	held      []net.Conn
-	serveDone sync.WaitGroup
+	dir      string
+	clk      *clock.Fake
+	opened   *servicetest.Opened
+	dbClosed bool
+	st       *store.Store
+	w        *worker.Worker
+	enqAddr  string
+	smtpAddr string
+	roots    *x509.CertPool
+	resend   *resendStub
+	held     []net.Conn
+	stop     context.CancelFunc
+	served   sync.WaitGroup
+	serveErr []error
+	mu       sync.Mutex
 }
 
-func start(opts Options) (h *harness, err error) {
+func start(Options) (h *harness, err error) {
 	h = &harness{clk: clock.NewFake(T0)}
 	defer func() {
 		if err != nil {
-			h.close()
+			_ = h.close()
 		}
 	}()
 	if h.dir, err = os.MkdirTemp("", "commsgun-golden-"); err != nil {
 		return h, err
 	}
-	cfg, err := config.Load(env)
-	if err != nil {
-		return h, err
-	}
-	if h.st, err = store.Open(h.dir); err != nil {
-		return h, err
-	}
-	if err = h.st.ClearWindowPauses(context.Background()); err != nil {
-		return h, err
-	}
-	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
-
-	h.resend = newResendStub()
-	hc := &http.Client{Timeout: constants.HTTPClientTimeout}
-	email := cfg.Providers[model.ChannelEmail]
-	providers := map[worker.InstanceKey]provider.Provider{
-		{Channel: model.ChannelEmail, ID: email.ID}: provider.NewResend(cfg.ResendAPIKey, hc, h.resend.srv.URL),
-	}
-	// Backoff's jitter draws from rnd; a fixed 0.5 is no jitter.
-	if h.w, err = worker.New(h.st, providers, cfg, h.clk, log, func() float64 { return 0.5 }); err != nil {
-		return h, err
-	}
-
-	notFound := opts.NotFound
-	if notFound == nil {
-		notFound = NotFoundReplica
-	}
-	hh := health.Handler(h.st, h.w.LastTick, h.clk, cfg.Providers)
-	mux := http.NewServeMux()
-	mux.Handle("/v1/messages", enqueue.NewHandler(cfg, h.st, h.clk, log))
-	mux.Handle("/healthz", hh)
-	mux.Handle("/healthz/backlog", hh)
-	mux.HandleFunc("/", notFound)
-	h.httpSrv = &http.Server{
-		Handler:           mux,
-		ReadHeaderTimeout: constants.ReadHeaderTimeout,
-		ReadTimeout:       constants.ReadTimeout,
-		WriteTimeout:      constants.WriteTimeout,
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return h, err
-	}
-	h.enqAddr = ln.Addr().String()
-	h.serveDone.Add(1)
-	go func() { defer h.serveDone.Done(); _ = h.httpSrv.Serve(ln) }()
-
 	cert, roots, err := newPKI()
 	if err != nil {
 		return h, err
 	}
 	h.roots = roots
-	h.smtpSrv = submission.NewServer(cfg, h.st, h.clk, log, &tls.Config{Certificates: []tls.Certificate{cert}})
-	sln, err := net.Listen("tcp", "127.0.0.1:0")
+	certFile, keyFile, err := writePKI(h.dir, cert)
 	if err != nil {
 		return h, err
 	}
-	h.smtpAddr = sln.Addr().String()
-	h.serveDone.Add(1)
-	go func() { defer h.serveDone.Done(); _ = h.smtpSrv.Serve(sln) }()
+	h.resend = newResendStub()
+	hc := &http.Client{Timeout: constants.HTTPClientTimeout}
+	cfg, err := config.Load(env)
+	if err != nil {
+		return h, err
+	}
+	email := cfg.Providers[model.ChannelEmail]
+	opts := service.Options{
+		Clock: h.clk,
+		// Backoff's jitter draws from Rand; a fixed 0.5 is no jitter.
+		Rand: func() float64 { return 0.5 },
+		Providers: map[worker.InstanceKey]provider.Provider{
+			{Channel: model.ChannelEmail, ID: email.ID}: provider.NewResend(cfg.ResendAPIKey, hc, h.resend.srv.URL),
+		},
+	}
+	getenv := func(k string) string {
+		switch k {
+		case "SMTP_ADDR":
+			return "127.0.0.1:9203"
+		case "SMTP_TLS_CERT_FILE":
+			return certFile
+		case "SMTP_TLS_KEY_FILE":
+			return keyFile
+		}
+		return env(k)
+	}
+	if h.opened, err = servicetest.Open(filepath.Join(h.dir, "data"), getenv, nil, opts); err != nil {
+		return h, err
+	}
+	rt := h.opened.Service.Runtime()
+	h.st, h.w = rt.Store, rt.Worker
+	ls, err := listeners.List(h.opened.Service, h.opened.Deps)
+	if err != nil {
+		return h, err
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	h.stop = stop
+	for _, l := range ls {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return h, err
+		}
+		switch l.Name {
+		case "enqueue":
+			h.enqAddr = ln.Addr().String()
+		case "smtp":
+			h.smtpAddr = ln.Addr().String()
+		}
+		h.served.Add(1)
+		go func() {
+			defer h.served.Done()
+			if err := l.Serve(ctx, ln); err != nil {
+				h.mu.Lock()
+				h.serveErr = append(h.serveErr, fmt.Errorf("listener %s: %w", l.Name, err))
+				h.mu.Unlock()
+			}
+		}()
+	}
 	return h, nil
 }
 
-func (h *harness) close() {
+// close stops the listeners and returns what any of them failed with.
+func (h *harness) close() error {
 	for _, c := range h.held {
 		c.Close()
 	}
-	if h.httpSrv != nil {
-		h.httpSrv.Close()
+	if h.stop != nil {
+		h.stop()
 	}
-	if h.smtpSrv != nil {
-		h.smtpSrv.Close()
-	}
-	h.serveDone.Wait()
+	h.served.Wait()
 	if h.resend != nil {
 		h.resend.srv.Close()
 	}
-	if h.st != nil && !h.stClosed {
-		h.st.Close()
+	if h.opened != nil && !h.dbClosed {
+		h.opened.Close()
 	}
 	if h.dir != "" {
 		os.RemoveAll(h.dir)
 	}
+	return errors.Join(h.serveErr...)
 }
 
-func (h *harness) dbPath() string { return filepath.Join(h.dir, "commsgun.db") }
+// closeDB closes the kit's store, which the service borrows: the store's next query fails as a lost database would.
+func (h *harness) closeDB() error {
+	h.dbClosed = true
+	return h.opened.Close()
+}
+
+func (h *harness) dbPath() string { return filepath.Join(h.dir, "data", "commsgun.db") }
 
 // fillQueue queues n messages (a multiple of 10) through the store as an app the config does not name.
 func (h *harness) fillQueue(n int) error {
@@ -265,4 +270,17 @@ func newPKI() (tls.Certificate, *x509.CertPool, error) {
 	roots := x509.NewCertPool()
 	roots.AddCert(caCert)
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, roots, nil
+}
+
+// writePKI writes cert to dir as the PEM files SMTP_TLS_CERT_FILE and SMTP_TLS_KEY_FILE name.
+func writePKI(dir string, cert tls.Certificate) (certFile, keyFile string, err error) {
+	keyDER, err := x509.MarshalECPrivateKey(cert.PrivateKey.(*ecdsa.PrivateKey))
+	if err != nil {
+		return "", "", err
+	}
+	certFile, keyFile = filepath.Join(dir, "smtp.crt"), filepath.Join(dir, "smtp.key")
+	if err := os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o600); err != nil {
+		return "", "", err
+	}
+	return certFile, keyFile, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600)
 }

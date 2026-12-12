@@ -7,22 +7,44 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+
+	aclfiles "github.com/davcs86/commsgun/api/acl"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
 )
 
 const (
-	key1  = "k1-0123456789abcdef0123456789abcdef"
-	key2  = "k2-0123456789abcdef0123456789abcdef"
-	admin = "admin-0123456789abcdef0123456789ab"
+	key1 = "k1-0123456789abcdef0123456789abcdef"
+	key2 = "k2-0123456789abcdef0123456789abcdef"
 )
+
+// useKitKeys gives c serve's KeyAuth over SERVICE_KEYS (name to {key, class}) and commsgun's roles.yaml.
+func useKitKeys(t *testing.T, c *Config, keys map[string][2]string) {
+	t.Helper()
+	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := map[string]map[string]string{}
+	for name, kc := range keys {
+		raw[name] = map[string]string{"key": kc[0], "class": kc[1]}
+	}
+	b, _ := json.Marshal(raw)
+	sk, err := rpc.ParseServiceKeys(string(b), roles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.UseKeys(KitKeys(sk, acl.NewAuthorizer(nil, roles)))
+}
 
 type doc = map[string]any
 
 func validDoc() doc {
 	return doc{
 		"apps": []any{doc{
-			"id": "a", "key": key1,
+			"id": "a",
 			"channels": doc{
 				"email": doc{"per_minute": 10, "per_day": 80,
 					"senders":        []any{"Alerts <Alerts@Example.com>"},
@@ -45,7 +67,7 @@ func prov(d doc, ch string) doc {
 type env map[string]string
 
 func baseEnv() env {
-	return env{"RESEND_API_KEY": "re_secret_value_123", "ADMIN_API_TOKEN": admin}
+	return env{"RESEND_API_KEY": "re_secret_value_123"}
 }
 
 func load(t *testing.T, d any, e env) (*Config, error) {
@@ -70,13 +92,15 @@ func TestLoadRejects(t *testing.T) {
 		field  string // text the error must contain
 	}{
 		{"duplicate app id", func(d doc, e env) {
-			second := doc{"id": "a", "key": key2, "channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}}
+			second := doc{"id": "a", "channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}}
 			d["apps"] = append(d["apps"].([]any), second)
 		}, "", "apps[1].id"},
 		{"app id bad pattern", func(d doc, e env) { app0(d)["id"] = "Bad_ID" }, "", "apps[0].id"},
 		{"app id empty", func(d doc, e env) { app0(d)["id"] = "" }, "", "apps[0].id"},
 		{"app id too long", func(d doc, e env) { app0(d)["id"] = strings.Repeat("a", 33) }, "", "apps[0].id"},
-		{"key of 31 chars", func(d doc, e env) { app0(d)["key"] = key1[:31] }, "", "apps[0].key"},
+		{"app id not a service name", func(d doc, e env) { app0(d)["id"] = "1ops" }, "", "apps[0].id"},
+		{"a key left in the config", func(d doc, e env) { app0(d)["key"] = key1 }, "", "apps[0] (a).key"},
+		{"an empty key left in the config", func(d doc, e env) { app0(d)["key"] = "" }, "", "apps[0] (a).key"},
 		{"default sender not in senders", func(d doc, e env) {
 			email(d)["default_sender"] = "Other <other@example.com>"
 		}, "", "default_sender"},
@@ -107,8 +131,6 @@ func TestLoadRejects(t *testing.T) {
 			prov(d, "email")["name"] = "fake"
 			e["COMMSGUN_ALLOW_FAKE"] = "true"
 		}, "", "COMMSGUN_ALLOW_FAKE"},
-		{"ADMIN_API_TOKEN of 31 chars", func(d doc, e env) { e["ADMIN_API_TOKEN"] = admin[:31] }, "", "ADMIN_API_TOKEN"},
-		{"ADMIN_API_TOKEN missing", func(d doc, e env) { delete(e, "ADMIN_API_TOKEN") }, "", "ADMIN_API_TOKEN"},
 		{"no apps", func(d doc, e env) { d["apps"] = []any{} }, "", "apps"},
 		{"invalid JSON", nil, `{"apps": [`, "COMMSGUN_CONFIG"},
 		{"empty config", nil, ``, "COMMSGUN_CONFIG"},
@@ -133,7 +155,7 @@ func TestLoadRejects(t *testing.T) {
 			if !strings.Contains(msg, tc.field) {
 				t.Errorf("error %q does not name %q", msg, tc.field)
 			}
-			for _, secret := range []string{key1, key2, admin, "re_secret_value_123", key1[:31], admin[:31]} {
+			for _, secret := range []string{key1, key2, "re_secret_value_123", key1[:31]} {
 				if strings.Contains(msg, secret) {
 					t.Errorf("error leaks a secret value: %q", msg)
 				}
@@ -147,16 +169,13 @@ func TestLoadValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DataDir != "/data" {
-		t.Errorf("DataDir = %q, want /data", c.DataDir)
-	}
 	if c.Providers[model.ChannelSMS] != nil {
 		t.Errorf("sms provider = %+v, want nil", c.Providers[model.ChannelSMS])
 	}
 	if p := c.Providers[model.ChannelEmail]; p == nil || p.Name != "resend" || p.PerMinute != 60 || p.PerDay != 100 {
 		t.Errorf("email provider = %+v", p)
 	}
-	if c.ResendAPIKey != "re_secret_value_123" || c.AdminAPIToken != admin || c.AllowFake {
+	if c.ResendAPIKey != "re_secret_value_123" || c.AllowFake {
 		t.Errorf("env fields wrong: %+v", c)
 	}
 	a := c.Apps["a"]
@@ -176,28 +195,35 @@ func TestLoadValid(t *testing.T) {
 	}
 }
 
-func TestLoadDataDirAndFake(t *testing.T) {
+func TestLoadFake(t *testing.T) {
 	d := validDoc()
 	prov(d, "email")["name"] = "fake"
 	d["providers"].(doc)["sms"] = doc{"name": "fake", "per_minute": 1, "per_day": 1}
-	e := env{"ADMIN_API_TOKEN": admin, "COMMSGUN_ALLOW_FAKE": "1", "DATA_DIR": "/tmp/x"}
+	e := env{"COMMSGUN_ALLOW_FAKE": "1"}
 	c, err := load(t, d, e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.AllowFake || c.DataDir != "/tmp/x" || c.Providers[model.ChannelSMS].Name != "fake" {
+	if !c.AllowFake || c.Providers[model.ChannelSMS].Name != "fake" {
 		t.Errorf("config = %+v", c)
 	}
 }
 
+// TestAuthenticate: the enqueue listener accepts an app's SERVICE_KEYS key with class app, and nothing else.
 func TestAuthenticate(t *testing.T) {
 	d := validDoc()
-	d["apps"] = append(d["apps"].([]any), doc{"id": "b", "key": key2,
-		"channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}})
+	d["apps"] = append(d["apps"].([]any), doc{"id": "b",
+		"channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}},
+		doc{"id": "s", "smtp_submission": true, "channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}})
 	c, err := load(t, d, baseEnv())
 	if err != nil {
 		t.Fatal(err)
 	}
+	if a, ok := c.Authenticate("a", key1); ok || a != nil {
+		t.Errorf("before UseKeys: authenticated (%v, %v)", a, ok)
+	}
+	key3 := "k3-0123456789abcdef0123456789abcdef"
+	useKitKeys(t, c, map[string][2]string{"a": {key1, "app"}, "b": {key2, "app"}, "s": {key3, "smtp"}})
 	if a, ok := c.Authenticate("a", key1); !ok || a == nil || a.ID != "a" {
 		t.Errorf("right key: got %v %v", a, ok)
 	}
@@ -213,41 +239,10 @@ func TestAuthenticate(t *testing.T) {
 		"prefix of key":     {"a", key1[:31]},
 		"key with suffix":   {"a", key1 + "x"},
 		"unknown and empty": {"zzz", ""},
+		"class smtp":        {"s", key3},
 	} {
 		if a, ok := c.Authenticate(tc[0], tc[1]); ok || a != nil {
 			t.Errorf("%s: authenticated (%v, %v)", name, a, ok)
-		}
-	}
-}
-
-// unset → local; "oidc","both" accepted; "OIDC", "sso" → Load error naming AUTH_MODE
-func TestAuthModeConfig(t *testing.T) {
-	for _, c := range []struct {
-		env  string
-		want AuthMode
-	}{{"", AuthLocal}, {"local", AuthLocal}, {"oidc", AuthOIDC}, {"both", AuthBoth}} {
-		e := baseEnv()
-		if c.env != "" {
-			e["AUTH_MODE"] = c.env
-		}
-		cfg, err := load(t, validDoc(), e)
-		if err != nil {
-			t.Errorf("AUTH_MODE=%q: %v", c.env, err)
-		} else if cfg.AuthMode != c.want {
-			t.Errorf("AUTH_MODE=%q: mode %q, want %q", c.env, cfg.AuthMode, c.want)
-		}
-	}
-	for _, v := range []string{"OIDC", "sso", " local"} {
-		e := baseEnv()
-		e["AUTH_MODE"] = v
-		if _, err := load(t, validDoc(), e); err == nil || !strings.Contains(err.Error(), "AUTH_MODE") {
-			t.Errorf("AUTH_MODE=%q: err %v, want one naming AUTH_MODE", v, err)
-		}
-	}
-	allows := map[AuthMode][2]bool{AuthLocal: {true, false}, AuthOIDC: {false, true}, AuthBoth: {true, true}}
-	for m, want := range allows {
-		if m.Allows(model.KindLocal) != want[0] || m.Allows(model.KindOIDC) != want[1] {
-			t.Errorf("%s.Allows: local %v oidc %v, want %v", m, m.Allows(model.KindLocal), m.Allows(model.KindOIDC), want)
 		}
 	}
 }
@@ -282,15 +277,16 @@ func TestSMTPAppConfig(t *testing.T) {
 	}
 }
 
-// smtp app + key → ok; non-smtp app with its key → false; unknown app → false
+// TestAuthenticateSMTP: the SMTP listener accepts an smtp_submission app's key with class smtp, and nothing else.
 func TestAuthenticateSMTP(t *testing.T) {
 	d := validDoc()
-	d["apps"] = append(d["apps"].([]any), doc{"id": "b", "key": key2, "smtp_submission": true,
+	d["apps"] = append(d["apps"].([]any), doc{"id": "b", "smtp_submission": true,
 		"channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}})
 	c, err := load(t, d, baseEnv())
 	if err != nil {
 		t.Fatal(err)
 	}
+	useKitKeys(t, c, map[string][2]string{"a": {key1, "app"}, "b": {key2, "smtp"}})
 	if a, ok := c.AuthenticateSMTP("b", key2); !ok || a == nil || a.ID != "b" {
 		t.Errorf("smtp app: got %v %v", a, ok)
 	}
@@ -305,38 +301,68 @@ func TestAuthenticateSMTP(t *testing.T) {
 	}
 }
 
-// defaults; SMTP_ADDR without TLS files, TLS files without SMTP_ADDR, "9203" → Load error
-func TestListenerAddressConfig(t *testing.T) {
+// TestCheckServiceClasses: start-up refuses when the apps and SERVICE_KEYS differ or a class disagrees with
+// smtp_submission, naming each app.
+func TestCheckServiceClasses(t *testing.T) {
+	d := validDoc()
+	d["apps"] = append(d["apps"].([]any), doc{"id": "b", "smtp_submission": true,
+		"channels": doc{"sms": doc{"per_minute": 1, "per_day": 1}}})
+	c, err := load(t, d, baseEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.CheckServiceClasses(map[string]string{"a": "app", "b": "smtp"}); err != nil {
+		t.Errorf("matching: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		classes map[string]string
+		want    []string
+	}{
+		"app without a key":  {map[string]string{"b": "smtp"}, []string{`app "a": SERVICE_KEYS has no entry`}},
+		"key without an app": {map[string]string{"a": "app", "b": "smtp", "c": "app"}, []string{`service "c": COMMSGUN_CONFIG lists no such app`}},
+		"smtp app as app":    {map[string]string{"a": "app", "b": "app"}, []string{`app "b": SERVICE_KEYS gives class "app", want "smtp"`}},
+		"app as smtp":        {map[string]string{"a": "smtp", "b": "smtp"}, []string{`app "a": SERVICE_KEYS gives class "smtp", want "app"`}},
+		"both apps missing":  {map[string]string{}, []string{`app "a"`, `app "b"`}},
+	} {
+		err := c.CheckServiceClasses(tc.classes)
+		if err == nil {
+			t.Errorf("%s: accepted", name)
+			continue
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %q does not say %q", name, err, w)
+			}
+		}
+	}
+}
+
+// SMTP is off unless SMTP_ADDR is set, and then needs both TLS files; a TLS file without SMTP_ADDR is refused. The
+// addresses themselves are the kit's (tenantkit.yaml's bind).
+func TestSMTPListenerConfig(t *testing.T) {
 	c, err := load(t, validDoc(), baseEnv())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.EnqueueAddr != ":9200" || c.AdminAddr != ":9201" || c.SMTPAddr != "" ||
-		c.SMTPTLSCertFile != "" || c.SMTPTLSKeyFile != "" {
-		t.Errorf("defaults: %q %q %q %q %q", c.EnqueueAddr, c.AdminAddr, c.SMTPAddr, c.SMTPTLSCertFile, c.SMTPTLSKeyFile)
+	if c.SMTPAddr != "" || c.SMTPTLSCertFile != "" || c.SMTPTLSKeyFile != "" {
+		t.Errorf("defaults: %q %q %q", c.SMTPAddr, c.SMTPTLSCertFile, c.SMTPTLSKeyFile)
 	}
 	e := baseEnv()
-	e["ENQUEUE_ADDR"], e["ADMIN_ADDR"], e["SMTP_ADDR"] = "10.0.0.2:9200", "10.0.0.2:9201", "10.0.1.2:9203"
-	e["SMTP_TLS_CERT_FILE"], e["SMTP_TLS_KEY_FILE"] = "/tls/cert.pem", "/tls/key.pem"
+	e["SMTP_ADDR"], e["SMTP_TLS_CERT_FILE"], e["SMTP_TLS_KEY_FILE"] = "10.0.1.2:9203", "/tls/cert.pem", "/tls/key.pem"
 	if c, err = load(t, validDoc(), e); err != nil {
 		t.Fatal(err)
 	}
-	if c.EnqueueAddr != "10.0.0.2:9200" || c.AdminAddr != "10.0.0.2:9201" || c.SMTPAddr != "10.0.1.2:9203" ||
-		c.SMTPTLSCertFile != "/tls/cert.pem" || c.SMTPTLSKeyFile != "/tls/key.pem" {
+	if c.SMTPAddr != "10.0.1.2:9203" || c.SMTPTLSCertFile != "/tls/cert.pem" || c.SMTPTLSKeyFile != "/tls/key.pem" {
 		t.Errorf("set: %+v", c)
 	}
 	for name, tc := range map[string]struct {
 		env  env
 		want string
 	}{
-		"smtp without cert":   {env{"SMTP_ADDR": ":9203", "SMTP_TLS_KEY_FILE": "/k"}, "SMTP_TLS_CERT_FILE"},
-		"smtp without key":    {env{"SMTP_ADDR": ":9203", "SMTP_TLS_CERT_FILE": "/c"}, "SMTP_TLS_KEY_FILE"},
-		"cert without smtp":   {env{"SMTP_TLS_CERT_FILE": "/c"}, "SMTP_TLS_CERT_FILE"},
-		"key without smtp":    {env{"SMTP_TLS_KEY_FILE": "/k"}, "SMTP_TLS_KEY_FILE"},
-		"enqueue bare port":   {env{"ENQUEUE_ADDR": "9200"}, "ENQUEUE_ADDR"},
-		"admin bare port":     {env{"ADMIN_ADDR": "9201"}, "ADMIN_ADDR"},
-		"smtp bare port":      {env{"SMTP_ADDR": "9203", "SMTP_TLS_CERT_FILE": "/c", "SMTP_TLS_KEY_FILE": "/k"}, "SMTP_ADDR"},
-		"enqueue three parts": {env{"ENQUEUE_ADDR": "a:b:9200"}, "ENQUEUE_ADDR"},
+		"smtp without cert": {env{"SMTP_ADDR": ":9203", "SMTP_TLS_KEY_FILE": "/k"}, "SMTP_TLS_CERT_FILE"},
+		"smtp without key":  {env{"SMTP_ADDR": ":9203", "SMTP_TLS_CERT_FILE": "/c"}, "SMTP_TLS_KEY_FILE"},
+		"cert without smtp": {env{"SMTP_TLS_CERT_FILE": "/c"}, "SMTP_TLS_CERT_FILE"},
+		"key without smtp":  {env{"SMTP_TLS_KEY_FILE": "/k"}, "SMTP_TLS_KEY_FILE"},
 	} {
 		e := baseEnv()
 		for k, v := range tc.env {

@@ -3,8 +3,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,15 +18,9 @@ const (
 	legacyDir  = "../../../testdata/legacy"
 )
 
-// legacyNotFound is the legacy entry point's 404 (e6fd09d main.go:189-193); the not_found goldens hold its bytes.
-func legacyNotFound(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotFound)
-	_, _ = io.WriteString(w, `{"error":"not_found"}`+"\n")
-}
-
-// TestEveryGoldenReproduced replays each golden on a fresh in-process server serving legacyNotFound and
-// requires the recorded file byte for byte after the recorder's normalisation (tools/record-goldens/README.md).
+// TestEveryGoldenReproduced replays each golden on a fresh process as serve builds it, through the enqueue and SMTP
+// listeners listeners.List returns, and requires the recorded file byte for byte after the recorder's normalisation
+// (tools/record-goldens/README.md).
 func TestEveryGoldenReproduced(t *testing.T) {
 	for _, family := range golden.Families {
 		files, err := golden.Files(goldensDir, family)
@@ -46,7 +38,7 @@ func TestEveryGoldenReproduced(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := golden.Run(family, g, golden.Options{NotFound: legacyNotFound})
+				got, err := golden.Run(family, g, golden.Options{})
 				if err != nil {
 					t.Fatal(err)
 				}

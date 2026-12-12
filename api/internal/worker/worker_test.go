@@ -761,10 +761,9 @@ func TestIdleTickWritesNothing(t *testing.T) {
 // Verification §2: under today's config shape every stored key equals what the provider name produced.
 func TestInstanceScopesByteIdentical(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	appKey := strings.Repeat("k", constants.MinSecretLen)
-	doc := `{"apps":[{"id":"app1","key":"` + appKey + `","channels":{"email":{"per_minute":10,"per_day":100,"senders":["S <s@example.com>"]}}}],
+	doc := `{"apps":[{"id":"app1","channels":{"email":{"per_minute":10,"per_day":100,"senders":["S <s@example.com>"]}}}],
 		"providers":{"email":{"name":"resend","per_minute":10,"per_day":100}}}`
-	getenv := map[string]string{"COMMSGUN_CONFIG": doc, "RESEND_API_KEY": "re_test", "ADMIN_API_TOKEN": strings.Repeat("a", constants.MinSecretLen)}
+	getenv := map[string]string{"COMMSGUN_CONFIG": doc, "RESEND_API_KEY": "re_test"}
 	cfg, err := config.Load(func(k string) string { return getenv[k] })
 	if err != nil {
 		t.Fatal(err)

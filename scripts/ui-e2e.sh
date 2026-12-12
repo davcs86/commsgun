@@ -40,6 +40,20 @@ wait_for() {
 }
 
 go build -o "$WORK/api" ./api/cmd/commsgun-api
+# The tenant's own settings that serve needs to start: scripts/smoke-contract.sh's SMOKE_ENV, as the smoke gives them,
+# each exported unless the environment sets it. An entry's value is never printed.
+SMOKE_ENV=()
+if [ -f scripts/smoke-contract.sh ]; then
+  # shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
+  . scripts/smoke-contract.sh
+fi
+for setting in "${SMOKE_ENV[@]}"; do
+  name="${setting%%=*}"
+  case "$name" in
+  "$setting" | "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) echo "SMOKE_ENV in scripts/smoke-contract.sh has an entry that is not NAME=value" >&2; exit 1 ;;
+  esac
+  [ -n "${!name+set}" ] || export "${setting?}"
+done
 # serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless the environment gives its own, a
 # throwaway key of each class, under the class's name. No key is printed.
 if [ -z "${SERVICE_KEYS:-}" ]; then

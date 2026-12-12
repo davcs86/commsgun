@@ -2,31 +2,33 @@
 package config
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"net"
+	"maps"
 	"net/mail"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
 )
 
-const (
-	defaultDataDir     = "/data"
-	defaultEnqueueAddr = ":9200"
-	defaultAdminAddr   = ":9201"
-)
-
 var appIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
-// unknownAppKey is compared against when the app is unknown, so both paths cost one comparison.
-var unknownAppKey = []byte(strings.Repeat("x", constants.MinSecretLen))
+// The permissions a keyed service needs on each listener (api/acl/roles.yaml's service_classes).
+const (
+	PermEnqueue = "message:enqueue"
+	PermSubmit  = "message:submit"
+)
+
+// KeyAuth proves that app's key is its SERVICE_KEYS key and that its class holds permission: the kit's ServiceKeys,
+// then its authorizer. It costs the same for an unknown app.
+type KeyAuth func(app, key, permission string) bool
 
 type Sender struct {
 	Raw     string
@@ -40,7 +42,7 @@ type ChannelCfg struct {
 }
 
 type App struct {
-	ID, Key        string
+	ID             string
 	Channels       map[model.Channel]ChannelCfg
 	SMTPSubmission bool
 	SendWindow     time.Duration
@@ -53,35 +55,15 @@ type ProviderCfg struct {
 	PerMinute, PerDay int
 }
 
-// AuthMode is AUTH_MODE: which session kinds the API creates and accepts.
-type AuthMode string
-
-const (
-	AuthLocal AuthMode = "local"
-	AuthOIDC  AuthMode = "oidc"
-	AuthBoth  AuthMode = "both"
-)
-
-func (m AuthMode) Allows(kind model.SessionKind) bool {
-	switch m {
-	case AuthLocal:
-		return kind == model.KindLocal
-	case AuthOIDC:
-		return kind == model.KindOIDC
-	case AuthBoth:
-		return kind == model.KindLocal || kind == model.KindOIDC
-	}
-	return false
-}
-
+// Config is COMMSGUN_CONFIG and the variables the kit does not read; the kit binds the listeners (tenantkit.yaml's
+// bind), so SMTPAddr says only whether SMTP is on.
 type Config struct {
-	Apps                                 map[string]App
-	Providers                            map[model.Channel]*ProviderCfg
-	ResendAPIKey, AdminAPIToken, DataDir string
-	AllowFake                            bool
-	AuthMode                             AuthMode
-	EnqueueAddr, AdminAddr, SMTPAddr     string
-	SMTPTLSCertFile, SMTPTLSKeyFile      string
+	Apps                                      map[string]App
+	Providers                                 map[model.Channel]*ProviderCfg
+	ResendAPIKey                              string
+	AllowFake                                 bool
+	SMTPAddr, SMTPTLSCertFile, SMTPTLSKeyFile string
+	keyAuth                                   KeyAuth
 }
 
 type rawConfig struct {
@@ -91,7 +73,7 @@ type rawConfig struct {
 
 type rawApp struct {
 	ID                string                `json:"id"`
-	Key               string                `json:"key"`
+	Key               json.RawMessage       `json:"key"`
 	Channels          map[string]rawChannel `json:"channels"`
 	SMTPSubmission    bool                  `json:"smtp_submission"`
 	SendWindowSeconds *int                  `json:"send_window_seconds"`
@@ -110,14 +92,6 @@ type rawProvider struct {
 	PerDay    int    `json:"per_day"`
 }
 
-// DataDir is DATA_DIR, or /data when unset.
-func DataDir(getenv func(string) string) string {
-	if d := getenv("DATA_DIR"); d != "" {
-		return d
-	}
-	return defaultDataDir
-}
-
 // Load validates everything and never puts a key or token value in an error.
 func Load(getenv func(string) string) (*Config, error) {
 	var raw rawConfig
@@ -131,25 +105,12 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 
 	c := &Config{
-		Apps:          map[string]App{},
-		Providers:     map[model.Channel]*ProviderCfg{},
-		ResendAPIKey:  getenv("RESEND_API_KEY"),
-		AdminAPIToken: getenv("ADMIN_API_TOKEN"),
-		DataDir:       DataDir(getenv),
-		AllowFake:     getenv("COMMSGUN_ALLOW_FAKE") == "1",
+		Apps:         map[string]App{},
+		Providers:    map[model.Channel]*ProviderCfg{},
+		ResendAPIKey: getenv("RESEND_API_KEY"),
+		AllowFake:    getenv("COMMSGUN_ALLOW_FAKE") == "1",
 	}
-	if len(c.AdminAPIToken) < constants.MinSecretLen {
-		return nil, fmt.Errorf("ADMIN_API_TOKEN: must be at least %d characters", constants.MinSecretLen)
-	}
-	switch m := AuthMode(getenv("AUTH_MODE")); m {
-	case "":
-		c.AuthMode = AuthLocal
-	case AuthLocal, AuthOIDC, AuthBoth:
-		c.AuthMode = m
-	default:
-		return nil, fmt.Errorf("AUTH_MODE: must be %s, %s or %s", AuthLocal, AuthOIDC, AuthBoth)
-	}
-	if err := c.loadListeners(getenv); err != nil {
+	if err := c.loadSMTP(getenv); err != nil {
 		return nil, err
 	}
 	if len(raw.Apps) == 0 {
@@ -171,24 +132,10 @@ func Load(getenv func(string) string) (*Config, error) {
 	return c, nil
 }
 
-// loadListeners reads the bind addresses; SMTP is off unless SMTP_ADDR is set, and then needs both TLS files.
-func (c *Config) loadListeners(getenv func(string) string) error {
-	c.EnqueueAddr, c.AdminAddr = defaultEnqueueAddr, defaultAdminAddr
-	if v := getenv("ENQUEUE_ADDR"); v != "" {
-		c.EnqueueAddr = v
-	}
-	if v := getenv("ADMIN_ADDR"); v != "" {
-		c.AdminAddr = v
-	}
+// loadSMTP reads whether SMTP is on (SMTP_ADDR set, its value the kit's to check) and its TLS files, which it needs
+// then and refuses otherwise.
+func (c *Config) loadSMTP(getenv func(string) string) error {
 	c.SMTPAddr, c.SMTPTLSCertFile, c.SMTPTLSKeyFile = getenv("SMTP_ADDR"), getenv("SMTP_TLS_CERT_FILE"), getenv("SMTP_TLS_KEY_FILE")
-	for _, a := range [][2]string{{"ENQUEUE_ADDR", c.EnqueueAddr}, {"ADMIN_ADDR", c.AdminAddr}, {"SMTP_ADDR", c.SMTPAddr}} {
-		if a[1] == "" {
-			continue
-		}
-		if _, _, err := net.SplitHostPort(a[1]); err != nil {
-			return fmt.Errorf("%s: must be host:port", a[0])
-		}
-	}
 	for _, f := range [][2]string{{"SMTP_TLS_CERT_FILE", c.SMTPTLSCertFile}, {"SMTP_TLS_KEY_FILE", c.SMTPTLSKeyFile}} {
 		switch {
 		case c.SMTPAddr != "" && f[1] == "":
@@ -205,10 +152,13 @@ func buildApp(i int, ra rawApp) (App, error) {
 	if !appIDPattern.MatchString(ra.ID) {
 		return App{}, fmt.Errorf("%s.id: must match %s", p, appIDPattern)
 	}
-	if len(ra.Key) < constants.MinSecretLen {
-		return App{}, fmt.Errorf("%s.key: must be at least %d characters", p, constants.MinSecretLen)
+	if !acl.IsName(ra.ID) {
+		return App{}, fmt.Errorf("%s.id: %q must also match %s, the service names SERVICE_KEYS takes", p, ra.ID, acl.NamePattern())
 	}
-	app := App{ID: ra.ID, Key: ra.Key, Channels: map[model.Channel]ChannelCfg{},
+	if ra.Key != nil {
+		return App{}, fmt.Errorf("%s (%s).key: refused; the app's key is its SERVICE_KEYS entry", p, ra.ID)
+	}
+	app := App{ID: ra.ID, Channels: map[model.Channel]ChannelCfg{},
 		SMTPSubmission: ra.SMTPSubmission, SendWindow: constants.MaxSendWindow}
 	if ra.SendWindowSeconds != nil {
 		maxSec := int(constants.MaxSendWindow / time.Second)
@@ -312,27 +262,55 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 	return nil
 }
 
-// Authenticate costs one constant-time comparison of SHA-256 digests whether or not the app exists,
-// so neither the key's length nor the app's existence shows in the timing.
-func (c *Config) Authenticate(appID, bearer string) (*App, bool) {
-	app, known := c.Apps[appID]
-	want := unknownAppKey
-	if known {
-		want = []byte(app.Key)
+// UseKeys sets how Authenticate and AuthenticateSMTP prove a key; until it is set, they accept none.
+func (c *Config) UseKeys(auth KeyAuth) { c.keyAuth = auth }
+
+// CheckServiceClasses holds the apps to SERVICE_KEYS (name to class): each app has an entry and each entry an app, an
+// smtp_submission app has class smtp and any other class app. Each refusal names the app, never a key.
+func (c *Config) CheckServiceClasses(classes map[string]string) error {
+	var errs []error
+	for _, id := range slices.Sorted(maps.Keys(c.Apps)) {
+		want := "app"
+		if c.Apps[id].SMTPSubmission {
+			want = "smtp"
+		}
+		switch class, ok := classes[id]; {
+		case !ok:
+			errs = append(errs, fmt.Errorf("COMMSGUN_CONFIG app %q: SERVICE_KEYS has no entry for it", id))
+		case class != want:
+			errs = append(errs, fmt.Errorf("COMMSGUN_CONFIG app %q: SERVICE_KEYS gives class %q, want %q (smtp_submission %t)", id, class, want, c.Apps[id].SMTPSubmission))
+		}
 	}
-	got, exp := sha256.Sum256([]byte(bearer)), sha256.Sum256(want)
-	match := subtle.ConstantTimeCompare(got[:], exp[:]) == 1
-	if !known || !match {
-		return nil, false
+	for _, name := range slices.Sorted(maps.Keys(classes)) {
+		if _, ok := c.Apps[name]; !ok {
+			errs = append(errs, fmt.Errorf("SERVICE_KEYS service %q: COMMSGUN_CONFIG lists no such app", name))
+		}
 	}
-	return &app, true
+	return errors.Join(errs...)
 }
 
-// AuthenticateSMTP is Authenticate, then accepts only an app with smtp_submission; it costs the same.
+// Authenticate is the enqueue listener's: app's key with permission message:enqueue. KeyAuth costs the same for an
+// unknown app, so neither the key's length nor the app's existence shows in the timing.
+func (c *Config) Authenticate(appID, key string) (*App, bool) {
+	return c.authenticate(appID, key, PermEnqueue)
+}
+
+// AuthenticateSMTP is the SMTP listener's: app's key with permission message:submit, an smtp_submission app only.
 func (c *Config) AuthenticateSMTP(appID, key string) (*App, bool) {
-	app, ok := c.Authenticate(appID, key)
+	app, ok := c.authenticate(appID, key, PermSubmit)
 	if !ok || !app.SMTPSubmission {
 		return nil, false
 	}
 	return app, true
+}
+
+func (c *Config) authenticate(appID, key, permission string) (*App, bool) {
+	if c.keyAuth == nil || !c.keyAuth(appID, key, permission) {
+		return nil, false
+	}
+	app, known := c.Apps[appID]
+	if !known {
+		return nil, false
+	}
+	return &app, true
 }

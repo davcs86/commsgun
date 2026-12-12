@@ -24,6 +24,7 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
+	"github.com/davcs86/commsgun/api/internal/config/configtest"
 	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/store"
@@ -101,17 +102,17 @@ func srvConfig() *config.Config {
 			model.ChannelEmail: {PerMinute: pm, PerDay: pd, Senders: []config.Sender{snd}, DefaultSender: &snd}}
 	}
 	apps := []config.App{
-		{ID: "authelia", Key: appKey, SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1000)},
-		{ID: "web", Key: webKey, SendWindow: time.Hour, Channels: email(100, 1000)},
-		{ID: "pm2", Key: pm2Key, SMTPSubmission: true, SendWindow: time.Hour, Channels: email(2, 1000)},
-		{ID: "pd1", Key: pd1Key, SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1)},
+		{ID: "authelia", SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1000)},
+		{ID: "web", SendWindow: time.Hour, Channels: email(100, 1000)},
+		{ID: "pm2", SMTPSubmission: true, SendWindow: time.Hour, Channels: email(2, 1000)},
+		{ID: "pd1", SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1)},
 	}
 	c := &config.Config{Apps: map[string]config.App{},
 		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 100, PerDay: 1000}}}
 	for _, a := range apps {
 		c.Apps[a.ID] = a
 	}
-	return c
+	return configtest.UseKeys(c, map[string]string{"authelia": appKey, "web": webKey, "pm2": pm2Key, "pd1": pd1Key})
 }
 
 type harness struct {

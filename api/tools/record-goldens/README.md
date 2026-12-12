@@ -13,6 +13,7 @@ go run ./tools/record-goldens --self-test   # records twice into a temp dir and 
 ```
 
 It refuses to run when non-test code under `api/internal` or `api/cmd`, or `go.mod`/`go.sum`, differs from `HEAD`.
+Recording again now records the kit listeners, so a re-recorded golden must equal the committed one.
 `testdata/goldens/SOURCE` then names `HEAD`. `api/cmd/commsgun-api/goldens_test.go` replays every golden.
 
 **Why `api/tools/`, not the plan's `tools/record-goldens/`.** Go lets only code under `api/` import `api/internal/...`.
@@ -20,17 +21,19 @@ It refuses to run when non-test code under `api/internal` or `api/cmd`, or `go.m
 
 ## What runs
 
-Each case starts from nothing:
-- a fresh store in a temp dir (`store.Open`, so the schema and migrations are today's);
-- `clock.Fake` at `T0` = `2026-12-12T10:20:30.250Z`;
-- `COMMSGUN_CONFIG` from `golden/config.go`, read by `config.Load`.
+Since Phase 5b Task 6, each case runs as `serve` builds commsgun on the kit, from nothing
+(`internal/service/servicetest`):
+- the kit's sqlite store in a temp dir, migrated (`migrations/0001_commsgun.sql`, schema version 2's tables);
+- `clock.Fake` at `T0` = `2026-12-12T10:20:30.250Z`, through `service.Options`;
+- `COMMSGUN_CONFIG` and `SERVICE_KEYS` from `golden/config.go`, read by `service.Open` (each app's key, class `smtp` for
+  an `smtp_submission` app);
+- a `worker.Worker` with jitter fixed at 0.5. Its Resend client is `provider.NewResend` aimed at an `httptest`
+  stand-in.
 
-It then serves:
-- the enqueue mux as `main.go:92-97`, with `enqueue.NewHandler`, `health.Handler` and `notFound`. The recorder uses
-  `golden.NotFoundReplica`. The replay passes `main.go`'s own `notFound`, and `TestRoutingGoldensReproducedByRun`
-  replays the routing goldens against `run` itself.
-- `submission.NewServer` with a throwaway CA and certificate for `smtp.commsgun.test`;
-- a `worker.Worker` with jitter fixed at 0.5. Its Resend client is `provider.NewResend` aimed at an `httptest` stand-in.
+It then runs the two `Serve` listeners `listeners.List` returns, each on its own socket: enqueue (with
+`listeners.NotFound`) and SMTP submission, whose TLS files are a throwaway CA's certificate for `smtp.commsgun.test`.
+The goldens were recorded from 8298d23 (`testdata/goldens/SOURCE`) with the legacy wiring; the replay holds the kit
+listeners to those bytes.
 
 All addresses are on 127.0.0.1, so `source_ip` is `127.0.0.1` unless `X-Forwarded-For` says otherwise.
 

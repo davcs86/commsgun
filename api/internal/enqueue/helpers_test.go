@@ -13,6 +13,7 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
+	"github.com/davcs86/commsgun/api/internal/config/configtest"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/store"
 )
@@ -33,13 +34,13 @@ func testConfig() *config.Config {
 	email := config.ChannelCfg{PerMinute: 100, PerDay: 1000, Senders: []config.Sender{snd}, DefaultSender: &snd}
 	sms := config.ChannelCfg{PerMinute: 100, PerDay: 1000}
 	mk := func(id string, ch map[model.Channel]config.ChannelCfg) config.App {
-		return config.App{ID: id, Key: testKey, Channels: ch}
+		return config.App{ID: id, Channels: ch}
 	}
 	noDefault := email
 	noDefault.DefaultSender = nil
 	tiny := email
 	tiny.PerMinute = 2
-	return &config.Config{
+	c := &config.Config{
 		Apps: map[string]config.App{
 			testApp:     mk(testApp, map[model.Channel]config.ChannelCfg{model.ChannelEmail: email, model.ChannelSMS: sms}),
 			"emailonly": mk("emailonly", map[model.Channel]config.ChannelCfg{model.ChannelEmail: email}),
@@ -48,6 +49,11 @@ func testConfig() *config.Config {
 		},
 		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
 	}
+	keys := map[string]string{}
+	for id := range c.Apps {
+		keys[id] = testKey
+	}
+	return configtest.UseKeys(c, keys)
 }
 
 type fakeStore struct {

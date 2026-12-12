@@ -19,6 +19,7 @@ import (
 type Service struct {
 	db  *kitstore.DB
 	log *slog.Logger
+	rt  *Runtime
 }
 
 var _ apiv1connect.CommsgunServiceHandler = (*Service)(nil)

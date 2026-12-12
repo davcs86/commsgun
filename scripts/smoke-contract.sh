@@ -17,4 +17,11 @@ SMOKE_MCP_TOOL_ARGS='{}'
 # Settings of your own that serve needs to start, as NAME=value, passed with -e to every docker run of the API image;
 # by default the bind address (tenantkit.yaml's bind) of each of your listeners that starts while its variable is
 # unset: all interfaces, with its port. For example: SMOKE_ENV=(REGION=eu "GREETING=hello there")
-SMOKE_ENV=(ENQUEUE_ADDR=0.0.0.0:9200)
+# commsgun's: COMMSGUN_CONFIG with one app per service class, named as the throwaway SERVICE_KEYS name their keys (app
+# enqueues, smtp submits), and the fake provider, so nothing leaves the host. The Go serve tests read this list too
+# (api/cmd/commsgun-api/settings_test.go).
+SMOKE_ENV=(
+  ENQUEUE_ADDR=0.0.0.0:9200
+  COMMSGUN_ALLOW_FAKE=1
+  'COMMSGUN_CONFIG={"apps":[{"id":"app","channels":{"email":{"per_minute":60,"per_day":1000,"senders":["smoke@commsgun.test"],"default_sender":"smoke@commsgun.test"}}},{"id":"smtp","smtp_submission":true,"channels":{"email":{"per_minute":60,"per_day":1000,"senders":["smoke@commsgun.test"],"default_sender":"smoke@commsgun.test"}}}],"providers":{"email":{"name":"fake","per_minute":60,"per_day":1000},"sms":null}}'
+)
