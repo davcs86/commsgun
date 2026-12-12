@@ -3,6 +3,10 @@
 # contract (EDGE-11); 9201 is never published, only the UI reaches it. Authelia's notifier submits on provides.smtp.
 schema: 1
 name: commsgun
+# The kit cutover's preparatory step (tenant-kit migration spec 7.1): one directory group commsgun-<role> per role, a
+# read-only directory account for the API, and the groups claim. This image reads none of them; the kit's does.
+roles: [admin]
+ldap: true
 images:
   api: {repository: ghcr.io/davcs86/commsgun-api}
   ui: {repository: ghcr.io/davcs86/commsgun-ui}
@@ -10,6 +14,8 @@ secrets:
   # The service's own start-up minimums (api MinSecretLen).
   session_secret: {source: generated, kind: token, length: 48, min_length: 32}
   admin_api_token: {source: generated, kind: token, length: 48, min_length: 32}
+  # The kit's audit hashing key (spec 6.7), generated now so the cutover adds no secret; this image does not read it.
+  audit_key: {source: generated, kind: token, length: 48, min_length: 32}
   resend_api_key: {source: owner, min_length: 1}
   smtp_tls: {source: generated, kind: tls_set, server_name: smtp.commsgun.invalid}
   # Per app id: single-line "address" or "Name <address>" senders and a default; the app checks the default is a sender.
@@ -101,7 +107,7 @@ routes:
   # Equals the enqueue listener's cap.
   enqueue: {service: api, port: 9200, body_limit: 262144}
 oidc:
-  - {client: web, route: ui, redirect_path: /auth/callback}
+  - {client: web, route: ui, redirect_path: /auth/callback, groups: true}
 provides:
   smtp: {service: api, port: 9203}
 services:

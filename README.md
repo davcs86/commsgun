@@ -135,3 +135,6 @@ this app's manifest for the edge (env, ports, secrets, routes), so a change to t
 implements it arrive together. A bump proposes nothing for a commit without the file. `scripts/platform-manifest-test.sh`
 (CI job `platform-manifest`) checks it against the platform's schema and the Dockerfiles' `EXPOSE` lines. Every merge to
 `main` publishes new digests, so a docs- or CI-only merge also produces a bump PR that changes nothing on the edge.
+
+`release/legacy` carries today's code while `main` moves to the tenant kit (the migration's preparatory release and
+any legacy fix until the cutover). CI publishes it the same way, `:<sha>` only: the moving tag `main` follows `main`.
