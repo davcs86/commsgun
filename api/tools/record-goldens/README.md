@@ -53,8 +53,12 @@ Phase 3 goldens.
 - `smtp`: `request.commands[i]` is answered by `response.replies[i]`. A command is written as is, CRLFs included, and
   its reply is every line of one SMTP reply, as sent. These markers are not sent:
   - `<connect>` dials and is answered by the greeting;
-  - `<tls>` handshakes after `STARTTLS` and is answered by `<TLS 1.3>`. Under `<tls1.1>` the client is capped at
-    TLS 1.1, and the answer is `<handshake failed>` if the handshake fails.
+  - `<tls>` handshakes after `STARTTLS` and is answered by `<TLS 1.3>`, or by `<handshake failed>` if the handshake
+    fails.
+
+  The refusal of TLS below 1.2 is not a golden, because the client side would need an insecure TLS configuration
+  (CodeQL `go/insecure-tls`). `api/internal/submission/server_test.go` covers it for this code; the kit rewrite
+  needs its own test.
 
   A reply that ends at a closed connection ends in `<eof>`.
 - `resend`: `setup` enqueues one message. Then one `tick_worker` runs. `request` is what the stand-in received:

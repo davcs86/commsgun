@@ -308,7 +308,6 @@ func smtpCases() []kase {
 		c("eleventh_message_on_connection", join(session("authelia"), eleven,
 			[]string{"MAIL FROM:<" + from0 + ">" + crlf}, quit)),
 		c("session_cap", []string{"<connect>", "EHLO client.example" + crlf, "QUIT" + crlf}, golden.Action{HoldSessions: 8}),
-		c("tls_below_1_2_refused", []string{"<connect>", "EHLO client.example" + crlf, "STARTTLS" + crlf, "<tls1.1>"}),
 	}
 }
 

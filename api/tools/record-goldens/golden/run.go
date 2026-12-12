@@ -170,7 +170,7 @@ func Send(addr string, r *Request) (*Response, error) {
 	return out, nil
 }
 
-// smtp plays r.Commands on one connection; the markers <connect>, <tls> and <tls1.1> and the replies <eof> and
+// smtp plays r.Commands on one connection; the markers <connect> and <tls> and the replies <eof> and
 // <handshake failed> are as tools/record-goldens/README.md describes.
 func (h *harness) smtp(r *Request) ([]string, error) {
 	var conn net.Conn
@@ -195,11 +195,8 @@ func (h *harness) smtp(r *Request) ([]string, error) {
 			_ = conn.SetDeadline(time.Now().Add(ioTimeout))
 			rd = bufio.NewReader(conn)
 			rep = readReply(rd)
-		case "<tls>", "<tls1.1>":
+		case "<tls>":
 			cfg := &tls.Config{ServerName: SMTPServerName, RootCAs: h.roots}
-			if c == "<tls1.1>" {
-				cfg.MinVersion, cfg.MaxVersion = tls.VersionTLS10, tls.VersionTLS11
-			}
 			tc := tls.Client(conn, cfg)
 			if err := tc.Handshake(); err != nil {
 				rep = "<handshake failed>"
