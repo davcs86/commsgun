@@ -1,0 +1,27 @@
+{
+  "setup": [
+    {
+      "close_db": true
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-500",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "content-length": "21",
+      "content-type": "application/json"
+    },
+    "body": "{\"error\":\"internal\"}\n"
+  },
+  "stored": {}
+}

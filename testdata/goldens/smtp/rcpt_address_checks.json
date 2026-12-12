@@ -1,0 +1,33 @@
+{
+  "request": {
+    "commands": [
+      "<connect>",
+      "EHLO client.example\r\n",
+      "STARTTLS\r\n",
+      "<tls>",
+      "EHLO client.example\r\n",
+      "AUTH PLAIN {{plain::authelia:authelia}}\r\n",
+      "MAIL FROM:<authelia@golden.example>\r\n",
+      "RCPT TO:<user@[192.0.2.1]>\r\n",
+      "RCPT TO:<a..b@golden.example>\r\n",
+      "RCPT TO:<user@golden.example.>\r\n",
+      "QUIT\r\n"
+    ]
+  },
+  "response": {
+    "replies": [
+      "220  ESMTP Service Ready\r\n",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-STARTTLS\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "220 2.0.0 Ready to start TLS\r\n",
+      "<TLS 1.3>",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-AUTH PLAIN\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "235 2.0.0 Authentication succeeded\r\n",
+      "250 2.0.0 Roger, accepting mail from <authelia@golden.example>\r\n",
+      "250 2.0.0 I'll make sure <user@[192.0.2.1]> gets this\r\n",
+      "553 5.1.3 Bad recipient address\r\n",
+      "553 5.1.3 Bad recipient address\r\n",
+      "221 2.0.0 Bye\r\n"
+    ]
+  },
+  "stored": {}
+}

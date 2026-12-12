@@ -1,0 +1,71 @@
+{
+  "setup": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:day}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-day-1",
+            "x-commsgun-app": "day"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+        }
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:day}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-day-2",
+            "x-commsgun-app": "day"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:2}}\",\"message_ids\":[\"{{message_id:2}}\"],\"duplicate\":false}\n"
+        }
+      }
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:day}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-day-3",
+      "x-commsgun-app": "day"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "content-length": "40",
+      "content-type": "application/json",
+      "retry-after": "49170"
+    },
+    "body": "{\"error\":\"rate_limited\",\"window\":\"day\"}\n"
+  },
+  "stored": {}
+}

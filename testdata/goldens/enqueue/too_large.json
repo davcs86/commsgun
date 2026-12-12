@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-too-large",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{}{{repeat}}",
+    "repeat": {
+      "unit": " ",
+      "times": 262143
+    }
+  },
+  "response": {
+    "status": 413,
+    "headers": {
+      "content-length": "0"
+    }
+  },
+  "stored": {}
+}

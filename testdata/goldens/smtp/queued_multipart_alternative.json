@@ -1,0 +1,121 @@
+{
+  "request": {
+    "commands": [
+      "<connect>",
+      "EHLO client.example\r\n",
+      "STARTTLS\r\n",
+      "<tls>",
+      "EHLO client.example\r\n",
+      "AUTH PLAIN {{plain::authelia:authelia}}\r\n",
+      "MAIL FROM:<authelia@golden.example>\r\n",
+      "RCPT TO:<user@golden.example>\r\n",
+      "RCPT TO:<other@golden.example>\r\n",
+      "DATA\r\n",
+      "From: Authelia <authelia@golden.example>\r\nTo: user@golden.example\r\nSubject: =?utf-8?q?Gr=C3=BC=C3=9Fe?=\r\nReply-To: Support <support@golden.example>\r\nMessage-ID: <golden-multipart@golden.example>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nGr=C3=BC=C3=9Fe aus dem Golden.\r\n--b1\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\nPHA+R29sZGVuIGh0bWw8L3A+\r\n--b1--\r\n.\r\n",
+      "QUIT\r\n"
+    ]
+  },
+  "response": {
+    "replies": [
+      "220  ESMTP Service Ready\r\n",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-STARTTLS\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "220 2.0.0 Ready to start TLS\r\n",
+      "<TLS 1.3>",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-AUTH PLAIN\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "235 2.0.0 Authentication succeeded\r\n",
+      "250 2.0.0 Roger, accepting mail from <authelia@golden.example>\r\n",
+      "250 2.0.0 I'll make sure <user@golden.example> gets this\r\n",
+      "250 2.0.0 I'll make sure <other@golden.example> gets this\r\n",
+      "354 Go ahead. End your data with <CR><LF>.<CR><LF>\r\n",
+      "250 2.0.0 Message queued\r\n",
+      "221 2.0.0 Bye\r\n"
+    ]
+  },
+  "stored": {
+    "messages": [
+      {
+        "app": "authelia",
+        "attempts": 0,
+        "body_bytes": 48,
+        "body_html": "<p>Golden html</p>",
+        "body_text": "Grüße aus dem Golden.",
+        "channel": "email",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797074430250,
+        "final_at": null,
+        "hold_reason": null,
+        "id": "{{message_id:1}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": null,
+        "poll_count": 0,
+        "provider": "resend",
+        "provider_message_id": null,
+        "recipient": "user@golden.example",
+        "reply_to": "\"Support\" <support@golden.example>",
+        "request_id": "{{request_id:1}}",
+        "sender": "\"Authelia\" <authelia@golden.example>",
+        "sent_at": null,
+        "sms_body": null,
+        "source_ip": "127.0.0.1",
+        "state": "queued",
+        "subject": "Grüße",
+        "updated_at": 1797070830250
+      },
+      {
+        "app": "authelia",
+        "attempts": 0,
+        "body_bytes": 48,
+        "body_html": "<p>Golden html</p>",
+        "body_text": "Grüße aus dem Golden.",
+        "channel": "email",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797074430250,
+        "final_at": null,
+        "hold_reason": null,
+        "id": "{{message_id:2}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": null,
+        "poll_count": 0,
+        "provider": "resend",
+        "provider_message_id": null,
+        "recipient": "other@golden.example",
+        "reply_to": "\"Support\" <support@golden.example>",
+        "request_id": "{{request_id:1}}",
+        "sender": "\"Authelia\" <authelia@golden.example>",
+        "sent_at": null,
+        "sms_body": null,
+        "source_ip": "127.0.0.1",
+        "state": "queued",
+        "subject": "Grüße",
+        "updated_at": 1797070830250
+      }
+    ],
+    "rate_counters": [
+      {
+        "count": 2,
+        "scope": "app:authelia:email",
+        "window_kind": "minute",
+        "window_start": 1797070800000
+      },
+      {
+        "count": 2,
+        "scope": "app:authelia:email",
+        "window_kind": "day",
+        "window_start": 1797033600000
+      }
+    ],
+    "requests": [
+      {
+        "app": "authelia",
+        "body_hash": "hex:4734fba8d51721746c97042ae716704bab2347b05126b2a5783bd35d14128eb9",
+        "created_at": 1797070830250,
+        "id": "{{request_id:1}}",
+        "idempotency_key": "smtp/11d67f46c07a6e3fd9ec74f87a2c2f0fd76582e1940544b98561df4c9fbd7dc7"
+      }
+    ]
+  }
+}
