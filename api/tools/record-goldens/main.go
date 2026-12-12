@@ -93,6 +93,9 @@ func source(rev string) string {
 		"recorded in process by api/tools/record-goldens from this commit's api/internal packages (Phase 5b OQ-1);\n" +
 		"no image, no container. The preparatory commit on release/legacy changes only platform-tenant.yml,\n" +
 		".github/workflows/ci.yml and README.md, so its api/ code is this commit's.\n" +
+		"preparatory commit release/legacy 3f87991ee22a72110b9846a5598a545ed93f3f0e; its images:\n" +
+		"ghcr.io/davcs86/commsgun-api@sha256:26ab6897c9adffa854739c00ca3da957f695f69fe15e65911cab8aa65b4ab9b2\n" +
+		"ghcr.io/davcs86/commsgun-ui@sha256:8bff717647dfc55edf7f850389d9c19b49feb7d045f353df742e63cde09633ad\n" +
 		"T0 " + golden.T0.Format("2006-01-02T15:04:05.000Z07:00") + "\n"
 }
 
