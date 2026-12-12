@@ -1,0 +1,12 @@
+[
+  {
+    "name": "list_items",
+    "description": "List the items the caller may see.",
+    "method": "/commsgun.v1.CommsgunService/ListItems",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    }
+  }
+]

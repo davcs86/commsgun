@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# What scripts/smoke.sh calls of commsgun's own contract. Yours: written once, never rewritten by tenantkit upgrade.
+# The defaults call the generated sample; when your proto replaces it, name your own method, scope and tool here.
+# shellcheck disable=SC2034 # scripts/smoke.sh reads these
+
+# A method the smoke's signed-in person may call (package.v1.Service/Method), and its JSON request. That person holds
+# the role in api/acl/roles.yaml that manages users, or else the first that `commsgun-api admin roles` lists.
+SMOKE_GUARDED_METHOD=commsgun.v1.CommsgunService/ListItems
+SMOKE_GUARDED_BODY='{}'
+
+# With the mcp part: a scope from api/acl/roles.yaml for the person's access token, and a tool the token may call
+# that succeeds with these arguments (a JSON object on one line).
+SMOKE_MCP_SCOPE=items.read
+SMOKE_MCP_TOOL=list_items
+SMOKE_MCP_TOOL_ARGS='{}'
+
+# Settings of your own that serve needs to start, as NAME=value, passed with -e to every docker run of the API image;
+# by default the bind address (tenantkit.yaml's bind) of each of your listeners that starts while its variable is
+# unset: all interfaces, with its port. For example: SMOKE_ENV=(REGION=eu "GREETING=hello there")
+SMOKE_ENV=(ENQUEUE_ADDR=0.0.0.0:9200)

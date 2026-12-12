@@ -1,0 +1,12 @@
+// tenantkit: generated, do not edit
+import { redirect } from '@sveltejs/kit';
+import { server } from '../../../lib/server/api.js';
+import type { RequestHandler } from './$types';
+
+// POST only: a form on /login starts it, so another site cannot.
+export const POST: RequestHandler = async (event) => {
+	const { oidc } = server();
+	const to = oidc ? await oidc.start(event, 'login') : null;
+	if (to === null) redirect(303, '/login?sso=unavailable');
+	redirect(303, to, { external: true });
+};

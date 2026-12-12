@@ -1,0 +1,18 @@
+kit: v1.3.1
+name: commsgun
+repository: github.com/davcs86/commsgun
+image: {registry: ghcr.io/davcs86, repositories: {api: ghcr.io/davcs86/commsgun-api, ui: ghcr.io/davcs86/commsgun-ui}}
+parts: [api, ui]
+store: sqlite
+identity: [local, sso]
+acl: {resource_grants: false}
+service_auth: token
+external_accounts: existing
+exposure: public
+ports: {api: 9201, ui: 9202}
+listeners: {enqueue: 9200, smtp: 9203}
+bind: {api: ADMIN_ADDR, enqueue: ENQUEUE_ADDR, smtp: {env: SMTP_ADDR, when_unset: off}}
+store_options: {secure_delete: true}
+audit: {usernames: hashed}
+directory: {ldap: true}
+ui: {token_screen: false}
