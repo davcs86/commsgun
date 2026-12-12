@@ -1,59 +1,74 @@
 #!/usr/bin/env bash
-# Runs both images together on the fake provider and asserts the public contract end to end.
+# tenantkit: generated, do not edit
+# Runs the API image hardened as the edge runs it and checks health, the admin CLI, signing in and restarts.
+# The method it calls, and settings of the tenant's own, are from scripts/smoke-contract.sh.
+# Needs Linux, bash, curl, openssl and a Docker daemon.
 set -euo pipefail
 
-API_IMAGE="${1:?usage: smoke.sh <api-image> <ui-image>}"
-UI_IMAGE="${2:?usage: smoke.sh <api-image> <ui-image>}"
-
-API_MEM_LIMIT_MIB=60
-UI_MEM_LIMIT_MIB=140
-ENQUEUE_PORT="${SMOKE_ENQUEUE_PORT:-9200}"
-UI_PORT="${SMOKE_UI_PORT:-9202}"
+IMAGE="${1:?usage: smoke.sh <api-image>}"
+CONTRACT="$(dirname "$0")/smoke-contract.sh"
+[ -f "$CONTRACT" ] || { echo "FAIL contract: ${CONTRACT} is missing; it is yours: name your method, scope and tool (the setup-tenant skill)" >&2; exit 1; }
+# A contract written before SMOKE_ENV existed sets none.
+SMOKE_ENV=()
+# shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
+. "$CONTRACT"
+for v in SMOKE_GUARDED_METHOD SMOKE_GUARDED_BODY; do
+  [ -n "${!v:-}" ] || { echo "FAIL contract: ${v} is empty or unset in ${CONTRACT}" >&2; exit 1; }
+done
+# The tenant's own settings, as -e NAME=value for every docker run of the API image; an entry's value is never printed.
+TENANT_ENV=()
+OWN_SERVICE_KEYS=""
+for v in "${SMOKE_ENV[@]}"; do
+  case "${v%%=*}" in
+  "$v" | "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) echo "FAIL contract: SMOKE_ENV in ${CONTRACT} has an entry that is not NAME=value" >&2; exit 1 ;;
+  SERVICE_KEYS) OWN_SERVICE_KEYS=1 ;;
+  esac
+  TENANT_ENV+=(-e "$v")
+done
+PORT="${SMOKE_PORT:-18080}"
 
 SUFFIX="$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-API="commsgun-smoke-api-${SUFFIX}"
-UI="commsgun-smoke-ui-${SUFFIX}"
-NETWORK="commsgun-smoke-${SUFFIX}"
+NAME="commsgun-smoke-${SUFFIX}"
 VOLUME="commsgun-smoke-${SUFFIX}"
-WORK="$(mktemp -d)"
-
-APP_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-OPS_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-ADMIN_API_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-SESSION_SECRET="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-ADMIN_PASSWORD="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-SMTP_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-
-ENQUEUE="http://127.0.0.1:${ENQUEUE_PORT}"
-UI_URL="http://127.0.0.1:${UI_PORT}"
-ORIGIN="http://localhost:${UI_PORT}"
-FORWARDED_HOST="localhost:${UI_PORT}"
-
-RCPT_A="smoke-a@example.com"
-RCPT_B="smoke-b@example.com"
-RCPT_PROBE="smoke-probe@example.com"
-SENDER="Smoke <smoke@example.com>"
-OPS_SENDER="Ops <ops@example.com>"
-SMTP_SENDER_ADDR="mailer@example.com"
-SMTP_SENDER="Mailer <${SMTP_SENDER_ADDR}>"
-RCPT_SMTP="smoke-smtp@example.com"
-OUTSIDE_SENDER_ADDR="smoke@example.com"
-SMTP_NAME="smtp.smoke.invalid"
-
-CONFIG='{"apps":[{"id":"smoke","key":"'"$APP_KEY"'","channels":{
-  "email":{"per_minute":10,"per_day":80,"senders":["'"$SENDER"'"],"default_sender":"'"$SENDER"'"},
-  "sms":{"per_minute":5,"per_day":50}}},
- {"id":"ops","key":"'"$OPS_KEY"'","channels":{
-  "email":{"per_minute":2,"per_day":5,"senders":["'"$OPS_SENDER"'"],"default_sender":"'"$OPS_SENDER"'"}}},
- {"id":"mailer","key":"'"$SMTP_KEY"'","smtp_submission":true,"channels":{
-  "email":{"per_minute":5,"per_day":20,"senders":["'"$SMTP_SENDER"'"],"default_sender":"'"$SMTP_SENDER"'"}}}],
- "providers":{"email":{"name":"fake","per_minute":60,"per_day":100},"sms":null}}'
+LEGACY="$(mktemp -d)"
+IMPORT_VOLUME="commsgun-smoke-import-${SUFFIX}"
+IMPORT_OUT="$(mktemp)"
+TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+# The key of audit lines' username_hmac (tenantkit.yaml's audit: {usernames: hashed}), for every serve.
+AUDIT_ENV=(-e "AUDIT_KEY=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')")
+PERSON="smoke-${SUFFIX}"
+SECRET="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+# Never fetched here: the API only compares the issuer the UI server names with OIDC_ISSUER.
+ISSUER="https://sso-${SUFFIX}.invalid"
+SSO_ENV=(-e "OIDC_ISSUER=${ISSUER}")
+# The limit the edge runs the API at: services.api.mem_limit of platform-tenant.yml.
+MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit api)" ||
+  { echo "FAIL manifest: services.api.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
+HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
+# serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless SMOKE_ENV gives its own, every
+# serve gets a throwaway key of each class, under the class's name. No key is printed.
+SERVICE_ENV=()
+if [ -z "$OWN_SERVICE_KEYS" ]; then
+  CLASSES="$(cd "$(dirname "$0")/.." && go tool tenantkit roles service-classes)" ||
+    { echo "FAIL roles: the service classes could not be read from api/acl/roles.yaml" >&2; exit 1; }
+  KEYS=""
+  for class in $CLASSES; do
+    KEYS+="${KEYS:+,}\"${class}\":{\"key\":\"$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')\",\"class\":\"${class}\"}"
+  done
+  [ -z "$KEYS" ] || SERVICE_ENV=(-e "SERVICE_KEYS={${KEYS}}")
+fi
+DIRECTORY="$(mktemp -d)"
+# The CA of the test directory's certificate, where the API reads it.
+LDAP_ENV=(-e LDAP_URL -e LDAP_BASE_DN -e LDAP_BIND_DN -e LDAP_BIND_PASSWORD -e LDAP_CA_FILE=/etc/ssl/ldap-ca.pem
+  -v "${DIRECTORY}/ca.pem:/etc/ssl/ldap-ca.pem:ro")
+directory() { bash "$(dirname "$0")/directory.sh" "$1" "$DIRECTORY" "${@:2}"; }
 
 cleanup() {
-  docker rm -f "$UI" "$API" >/dev/null 2>&1 || true
-  docker network rm "$NETWORK" >/dev/null 2>&1 || true
-  docker volume rm "$VOLUME" >/dev/null 2>&1 || true
-  rm -rf "$WORK"
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  directory stop || true
+  rm -rf "$DIRECTORY"
+  docker volume rm "$VOLUME" "$IMPORT_VOLUME" >/dev/null 2>&1 || true
+  rm -rf "$LEGACY" "$IMPORT_OUT"
 }
 trap cleanup EXIT
 
@@ -61,386 +76,164 @@ pass() { echo "PASS $1"; }
 
 fail() {
   echo "FAIL $1${2:+: $2}" >&2
-  docker logs "$API" >&2 || true
-  docker logs "$UI" >&2 || true
+  docker logs "$NAME" >&2 || true
   exit 1
 }
 
-expect_eq() { # name expected actual
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "expected $2, got $3"; fi
-}
-
-port_busy() {
-  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
-}
-
-wait_ok() { # name url
+wait_healthy() {
   local _
   for _ in $(seq 1 30); do
-    if curl -fsS "$2" >/dev/null 2>&1; then
+    if curl -fsS "http://127.0.0.1:${PORT}/healthz" >/dev/null 2>&1; then
       pass "$1"
       return 0
     fi
     sleep 1
   done
-  fail "$1" "no 200 from $2 within 30 s"
+  fail "$1" "no 200 from /healthz within 30 s"
 }
 
-# Requests to the UI must carry the proxy headers the server derives its origin from.
-ui_curl() {
-  curl -sS -H 'X-Forwarded-Proto: http' -H "X-Forwarded-Host: ${FORWARDED_HOST}" \
-    -H 'X-Forwarded-For: 203.0.113.9' "$@"
+admin() {
+  docker run -i --rm --network none "${HARDENED[@]}" -v "$VOLUME":/data "${TENANT_ENV[@]}" "$IMAGE" admin "$@"
 }
 
-enqueue() { # idempotency-key key body -> prints "<body>\n<status>"
-  curl -sS -w '\n%{http_code}' -X POST "$ENQUEUE/v1/messages" \
-    -H 'X-Commsgun-App: smoke' -H "Authorization: Bearer $2" \
-    -H "Idempotency-Key: $1" -H 'Content-Type: application/json' -d "$3"
-}
+user="$(docker inspect --format '{{.Config.User}}' "$IMAGE")"
+[ "$user" = "10001:10001" ] || fail "image user" "got ${user}"
+pass "image runs as 10001:10001"
 
-mem_mib() { # container -> resident MiB (integer, rounded up; 99999 when unreadable)
-  { docker stats --no-stream --format '{{.MemUsage}}' "$1" || echo '? ?'; } | awk '{
-    v = $1; u = v; sub(/[0-9.]+/, "", u); sub(/[A-Za-z]+$/, "", v)
-    if (u == "B") v /= 1048576; else if (u == "KiB") v /= 1024
-    else if (u == "GiB") v *= 1024; else if (u != "MiB") v = 99999
-    printf "%d\n", (v == int(v)) ? v : int(v) + 1 }'
-}
+# A SQLite file holding one table, smoke_legacy_rows, and no tenantkit_schema_version (gzip, then base64), mounted
+# read-only as DATA_DIR under the kit's file name: serve refuses before the store opens, naming the file only.
+base64 -d <<<"H4sIAAAAAAACAwsO9MksSVVIyy/KTSxRMGZgYmBkZHBQUGBgYGAEYiYGBADxWdD4hAAjg97Uk7wgBuMyBiAaBWSBCEY2cX19xsSSxKSc1OLc/OzU+JzU9MTkyvii/PJiDAEm5yBXxxBXhRBHJx9XBQxpBY2k/JRKhRDXiBBNUNygxPIoGFEAAACalWsABAAA" |
+  gzip -dc >"${LEGACY}/commsgun.db"
+chmod 755 "$LEGACY"
+chmod 644 "${LEGACY}/commsgun.db"
+if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" \
+  "${AUDIT_ENV[@]}" "${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
+  fail "legacy data" "serve started on a legacy file under the kit's name"
+fi
+grep -q "/data/commsgun.db has tables and no tenantkit_schema_version" <<<"$out" || fail "legacy data" "the refusal does not name the file: ${out}"
+if grep -q smoke_legacy_rows <<<"$out"; then fail "legacy data" "the refusal prints what the file holds"; fi
+pass "a legacy file under the kit's name refuses start"
 
-for p in "$ENQUEUE_PORT" "$UI_PORT"; do
-  if port_busy "$p"; then
-    echo "FAIL port $p is busy; set SMOKE_ENQUEUE_PORT / SMOKE_UI_PORT" >&2
-    exit 1
+# The same file as IMPORT_FROM, mounted read-only: no importer knows it, so the import refuses, with no_importer from
+# the tenant-owned stub or source_unknown from a real importer, and serve stays up answering only /healthz, 503 with
+# the code, on the kit's listeners; both listeners and the one log line name the same code.
+# Directory settings start-up accepts; nothing reaches a directory before the import.
+UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=invalid"
+  -e "LDAP_BIND_DN=uid=smoke,dc=smoke,dc=invalid" -e LDAP_BIND_PASSWORD=unused)
+docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
+  -p "127.0.0.1:${PORT}:9201" -e INTERNAL_API_TOKEN="$TOKEN" \
+  "${AUDIT_ENV[@]}" "${SSO_ENV[@]}" "${UNUSED_LDAP_ENV[@]}" "${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+status=""
+for _ in $(seq 1 30); do
+  status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
+  sleep 1
+done
+code=""
+refused_on() {
+  local port="$1" c found=""
+  status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${port}/healthz")" || fail "import" "no answer on ${port}"
+  [ "$status" = 503 ] || fail "import" "/healthz on ${port} answered ${status}, want 503"
+  for c in no_importer source_unknown; do
+    if printf '{"status":"unavailable","reason":"%s"}\n' "$c" | cmp -s - "$IMPORT_OUT"; then found="$c"; fi
+  done
+  if [ -z "$found" ] || [ "${code:-$found}" != "$found" ]; then
+    fail "import" "/healthz on ${port} answered $(cat "$IMPORT_OUT")${code:+, want ${code}}"
   fi
-done
-
-# Throwaway CA and STARTTLS pair; the key is world-readable because the API runs as uid 10001.
-TLS_DIR="$WORK/tls"
-mkdir -m 0755 "$TLS_DIR"
-printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$SMTP_NAME" >"$WORK/smtp.ext"
-{ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj '/CN=commsgun smoke CA' \
-    -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' \
-    -keyout "$WORK/ca.key" -out "$WORK/ca.pem" &&
-  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=${SMTP_NAME}" \
-    -keyout "$TLS_DIR/key.pem" -out "$WORK/smtp.csr" &&
-  openssl x509 -req -in "$WORK/smtp.csr" -CA "$WORK/ca.pem" -CAkey "$WORK/ca.key" -set_serial 1 -days 1 \
-    -extfile "$WORK/smtp.ext" -out "$TLS_DIR/cert.pem"; } >/dev/null 2>&1 ||
-  { echo "FAIL smtp test certificate: openssl failed" >&2; exit 1; }
-chmod 0644 "$TLS_DIR/key.pem" "$TLS_DIR/cert.pem"
-SMTP_CA="$(cat "$WORK/ca.pem")"
-
-# Prints one line of enumerated SMTP outcomes (reply codes, TLS error codes), never an input value.
-cat >"$WORK/smtp-client.mjs" <<'JS'
-import net from 'node:net';
-import tls from 'node:tls';
-
-const e = process.env;
-const out = [];
-const done = (code) => {
-	process.stdout.write(out.join(' ') + '\n');
-	process.exit(code);
-};
-setTimeout(() => {
-	out.push('timeout');
-	done(1);
-}, 20000);
-
-let sock;
-let buf = Buffer.alloc(0);
-let pending = null;
-const onData = (d) => {
-	buf = Buffer.concat([buf, d]);
-	pump();
-};
-function pump() {
-	if (!pending) return;
-	const text = buf.toString('latin1');
-	for (let at = 0; ; ) {
-		const nl = text.indexOf('\r\n', at);
-		if (nl < 0) return;
-		const line = text.slice(at, nl);
-		at = nl + 2;
-		if (line[3] !== '-') {
-			const lines = text.slice(0, at - 2).split('\r\n');
-			buf = buf.subarray(at);
-			const resolve = pending;
-			pending = null;
-			resolve({ code: Number(line.slice(0, 3)), lines });
-			return;
-		}
-	}
+  code="$found"
+  status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/")"
+  [ "$status" = 404 ] || fail "import" "/ on ${port} answered ${status}, want 404"
 }
-const attach = (s) => {
-	sock = s;
-	s.on('data', onData);
-	s.on('error', () => {
-		out.push('conn_error');
-		done(1);
-	});
-};
-const reply = () => new Promise((resolve) => ((pending = resolve), pump()));
-const cmd = (line) => (sock.write(line + '\r\n'), reply());
-const authOffered = (r) => (r.lines.some((l) => /^250[ -]AUTH\b/i.test(l)) ? 'yes' : 'no');
+refused_on "$PORT"
+[ "$(docker inspect --format '{{.State.Running}}' "$NAME")" = true ] || fail "import" "serve exited"
+refusals="$(docker logs "$NAME" 2>&1 | grep '"msg":"import refused"' || true)"
+if [ "$(grep -c . <<<"$refusals")" != 1 ] || ! grep -q "\"reason\":\"${code}\"" <<<"$refusals"; then
+  fail "import" "not one log line naming the refusal ${code}"
+fi
+docker rm -f "$NAME" >/dev/null
+pass "an import of a source the importer does not know refuses and serves only /healthz"
 
-const plain = net.connect(Number(e.SMTP_PORT), e.SMTP_HOST);
-attach(plain);
-const greeting = await reply();
-if (greeting.code !== 220) (out.push(`greeting=${greeting.code}`), done(1));
-let ehlo = await cmd('EHLO client.smoke.invalid');
-
-if (e.SMTP_MODE === 'plaintext') {
-	out.push(`ehlo_auth=${authOffered(ehlo)}`);
-	out.push(`mail=${(await cmd(`MAIL FROM:<${e.SMTP_FROM}>`)).code}`);
-	await cmd('QUIT');
-	done(0);
-}
-
-const starttls = await cmd('STARTTLS');
-out.push(`starttls=${starttls.code}`);
-if (starttls.code !== 220) done(1);
-plain.removeAllListeners('data');
-plain.removeAllListeners('error');
-const secure = tls.connect({ socket: plain, servername: e.SMTP_SERVERNAME, ca: e.SMTP_CA });
-const verify = await new Promise((resolve) => {
-	secure.once('secureConnect', () => resolve('ok'));
-	secure.once('error', (err) => resolve(err.code || 'error'));
-});
-out.push(`verify=${verify}`);
-if (verify !== 'ok') done(e.SMTP_MODE === 'starttls' ? 0 : 1);
-attach(secure);
-ehlo = await cmd('EHLO client.smoke.invalid');
-if (e.SMTP_MODE === 'starttls') (await cmd('QUIT'), done(0));
-
-out.push(`ehlo_auth=${authOffered(ehlo)}`);
-const plainAuth = Buffer.from(`\0${e.SMTP_USER}\0${e.SMTP_KEY}`).toString('base64');
-const auth = await cmd(`AUTH PLAIN ${plainAuth}`);
-out.push(`auth=${auth.code}`);
-const step = async (name, line) => {
-	const r = await cmd(line);
-	out.push(`${name}=${r.code}`);
-	return r.code;
-};
-if (
-	auth.code === 235 &&
-	(await step('mail', `MAIL FROM:<${e.SMTP_FROM}>`)) === 250 &&
-	(await step('rcpt', `RCPT TO:<${e.SMTP_RCPT}>`)) === 250
-) {
-	const data = await cmd('DATA');
-	if (data.code !== 354) out.push(`data=${data.code}`);
-	else {
-		const msg = [
-			`From: ${e.SMTP_FROM_HEADER}`,
-			`To: <${e.SMTP_RCPT}>`,
-			'Subject: smoke smtp',
-			`Message-ID: <${e.SMTP_MSGID}>`,
-			`Date: ${new Date().toUTCString()}`,
-			'Content-Type: text/plain; charset=us-ascii',
-			'',
-			'smoke'
-		].join('\r\n');
-		await step('data', `${msg}\r\n.`);
-	}
-}
-await cmd('QUIT');
-done(0);
-JS
-
-docker network create "$NETWORK" >/dev/null
 docker volume create "$VOLUME" >/dev/null
+# The directory owns the network namespace and publishes the API's ports; the API joins it and reaches the directory on
+# loopback, as ldaps://localhost:6360.
+directory start commsgun -p "127.0.0.1:${PORT}:9201"
+set -a
+# shellcheck disable=SC1091 # written by directory.sh
+. "$DIRECTORY/directory.env"
+set +a
+pass "the test directory answers"
+docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data --network "container:${DIRECTORY_CONTAINER}" \
+  -e INTERNAL_API_TOKEN="$TOKEN" "${AUDIT_ENV[@]}" "${SSO_ENV[@]}" "${LDAP_ENV[@]}" "${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+wait_healthy "serve answers /healthz on a read-only root"
 
-docker run -d --name "$UI" --network "$NETWORK" \
-  --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m \
-  -p "127.0.0.1:${UI_PORT}:9202" \
-  -e API_BASE_URL="http://${API}:9201" -e ORIGIN="$ORIGIN" \
-  -e ADMIN_API_TOKEN="$ADMIN_API_TOKEN" -e SESSION_SECRET="$SESSION_SECRET" \
-  -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-  "$UI_IMAGE" >/dev/null
+logs="$(docker logs "$NAME" 2>&1)"
+grep -q '^{.*"msg":"listening"' <<<"$logs" || fail "logs" "no JSON line saying listening"
+pass "logs are JSON lines"
+grep -q '^{.*"msg":"listening".*"listener":"enqueue"' <<<"$logs" || fail "logs" "no line saying listener enqueue is listening"
+pass "listener enqueue is listening"
+# smtp starts only while SMTP_ADDR is set (tenantkit.yaml's bind, when_unset: off); its value is never printed.
+if printf '%s\n' "${SMOKE_ENV[@]}" | grep -q '^SMTP_ADDR=.'; then
+  grep -q '^{.*"msg":"listening".*"listener":"smtp"' <<<"$logs" || fail "logs" "no line saying listener smtp is listening"
+  pass "listener smtp is listening"
+else
+  grep -q '^{.*"msg":"listener off: smtp"' <<<"$logs" || fail "logs" "no line saying listener smtp is off"
+  pass "listener smtp is off while SMTP_ADDR is unset"
+fi
 
-# The UI starts first: its healthz must not answer 200 until the API has taken the import.
-healthz_start=$SECONDS
-while [ $((SECONDS - healthz_start)) -le 3 ]; do
-  code="$(ui_curl -o /dev/null -w '%{http_code}' --max-time 1 "$UI_URL/healthz" 2>/dev/null || true)"
-  [ "$code" != 200 ] || fail "ui healthz waits for the import" "healthz answered 200 before the api ran"
-  sleep 0.5
-done
-pass "ui healthz waits for the import"
-
-docker run -d --name "$API" --network "$NETWORK" \
-  --read-only --cap-drop ALL --security-opt no-new-privileges --memory 96m \
-  -v "$VOLUME":/data -p "127.0.0.1:${ENQUEUE_PORT}:9200" -v "$TLS_DIR":/tls:ro \
-  -e COMMSGUN_CONFIG="$CONFIG" -e COMMSGUN_ALLOW_FAKE=1 \
-  -e ADMIN_API_TOKEN="$ADMIN_API_TOKEN" \
-  -e SMTP_ADDR=:9203 -e SMTP_TLS_CERT_FILE=/tls/cert.pem -e SMTP_TLS_KEY_FILE=/tls/key.pem \
-  "$API_IMAGE" >/dev/null
-
-wait_ok "api healthz" "$ENQUEUE/healthz"
-wait_ok "ui healthz" "$UI_URL/healthz"
-
-email_body='{"channel":"email","to":["'"$RCPT_A"'","'"$RCPT_B"'"],"subject":"smoke","text":"smoke"}'
-out="$(enqueue smoke-1 "$APP_KEY" "$email_body" || true)"
-expect_eq "enqueue email 202" 202 "${out##*$'\n'}"
-out="$(enqueue smoke-1 "$APP_KEY" "$email_body" || true)"
-expect_eq "idempotent repeat 200" 200 "${out##*$'\n'}"
-case "$out" in
-  *'"duplicate":true'*) pass "idempotent repeat is a duplicate" ;;
-  *) fail "idempotent repeat is a duplicate" "body lacks \"duplicate\":true" ;;
-esac
-out="$(enqueue smoke-2 "wrong-${APP_KEY}" "$email_body" || true)"
-expect_eq "wrong key 401" 401 "${out##*$'\n'}"
-out="$(enqueue smoke-3 "$APP_KEY" '{"channel":"sms","to":["+15551234567"],"body":"smoke"}' || true)"
-expect_eq "enqueue sms 202" 202 "${out##*$'\n'}"
-
-code="$(ui_curl -o /dev/null -w '%{http_code}' "$UI_URL/" || true)"
-expect_eq "ui unauthenticated GET / is 303" 303 "$code"
-location="$(ui_curl -o /dev/null -w '%{redirect_url}' "$UI_URL/" || true)"
-case "$location" in
-  */login*) pass "ui redirects to /login" ;;
-  *) fail "ui redirects to /login" "Location was $location" ;;
-esac
-
-code="$(curl -sS -o /dev/null -w '%{http_code}' "$ENQUEUE/admin/v1/stats" || true)"
-expect_eq "admin API not on enqueue port" 404 "$code"
-
-ui_curl -D "$WORK/login.headers" -o /dev/null -X POST "$UI_URL/login" \
-  -H "Origin: ${ORIGIN}" --data-urlencode 'username=admin' \
-  --data-urlencode "password=${ADMIN_PASSWORD}" || true
-SESSION="$({ grep -i '^set-cookie: commsgun_session=' "$WORK/login.headers" |
-  sed -E 's/^[^=]*=([^;]*).*/\1/' | tr -d '\r'; } || true)"
-[ -n "$SESSION" ] || fail "ui login" "no commsgun_session cookie in the response"
-pass "ui login"
-
-ui_page() { # path
-  ui_curl -H "Cookie: commsgun_session=${SESSION}" "$UI_URL$1"
+# Lines of `admin list` other than its header and the JSON log lines are users.
+users() {
+  local out
+  out="$(admin list)" || return 1
+  grep -v -e '^{' -e '^USERNAME' <<<"$out" || true
 }
 
-sent_page_lists_both() {
-  local page
-  page="$(ui_page '/messages?state=sent' || true)"
-  case "$page" in
-    *"$RCPT_A"*"$RCPT_B"* | *"$RCPT_B"*"$RCPT_A"*) return 0 ;;
-    *) return 1 ;;
-  esac
+list="$(users)" || fail "admin list" "exit $?"
+[ -z "$list" ] || fail "no user at start" "admin list shows users"
+pass "no user exists until admin create"
+
+# The tenant's own roles.yaml decides the administrator's role: one that manages users, else any.
+roles="$(admin roles | grep -v '^{' | tail -n +2)" || fail "admin roles" "exit $?"
+ROLE="$(awk '$2 ~ /(^|,)tenantkit_users:manage(,|$)/ { print $1; exit }' <<<"$roles")"
+ROLE="${ROLE:-$(awk 'NR == 1 { print $1 }' <<<"$roles")}"
+[ -n "$ROLE" ] || fail "admin roles" "api/acl/roles.yaml declares no role"
+
+# call POSTs stdin as JSON to an RPC (Connect protocol) as the UI server does, with a session if given.
+call() {
+  local headers=(-H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}")
+  [ -z "${2:-}" ] || headers+=(-H "X-Session-Token: $2")
+  curl -fsS -X POST "${headers[@]}" --data-binary @- "http://127.0.0.1:${PORT}/$1"
 }
 
-overview_shows_held() {
-  case "$(ui_page / || true)" in *'1 held'*) return 0 ;; *) return 1 ;; esac
-}
+printf '%s\n' "$SECRET" | admin create "$PERSON" --role "$ROLE" >/dev/null || fail "admin create" "exit $?"
+list="$(users)" || fail "admin list" "exit $?"
+grep -q "^${PERSON} .*${ROLE}" <<<"$list" || fail "admin list" "${PERSON} with role ${ROLE} not listed"
+pass "admin create makes the first administrator"
 
-wait_for() { # name function
-  local _
-  for _ in $(seq 1 30); do
-    if "$2"; then
-      pass "$1"
-      return 0
-    fi
-    sleep 1
-  done
-  fail "$1" "not seen within 30 s"
-}
+answer="$(printf '{"username":"%s","password":"%s","clientAddress":"127.0.0.1"}' "$PERSON" "$SECRET" |
+  call tenantkit.identity.v1.SessionService/SignIn)" || fail "sign in" "exit $?"
+session="$(sed -n 's/.*"sessionToken": *"\([^"]*\)".*/\1/p' <<<"$answer")"
+[ -n "$session" ] || fail "sign in" "no session token in the answer"
+pass "the administrator signs in"
 
-wait_for "ui lists both recipients as sent" sent_page_lists_both
-wait_for "ui overview shows the held sms" overview_shows_held
+# tenantkit.yaml's audit: {usernames: hashed}: a refused sign-in's audit line holds the username's keyed hash, and no
+# log line holds the username.
+AUDITED="audit-${SUFFIX}"
+status="$(printf '{"username":"%s","password":"wrong-%s","clientAddress":"127.0.0.3"}' "$AUDITED" "$SUFFIX" |
+  curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" \
+    --data-binary @- "http://127.0.0.1:${PORT}/tenantkit.identity.v1.SessionService/SignIn")"
+[ "$status" = 401 ] || fail "audit" "a sign-in as an unknown user got ${status}, want 401"
+logs="$(docker logs "$NAME" 2>&1)"
+grep -q '^{.*"msg":"audit".*"username_hmac":"[0-9a-f]\{64\}".*"action":"SignIn"' <<<"$logs" ||
+  fail "audit" "no SignIn audit line holding username_hmac"
+if grep -qi "$AUDITED" <<<"$logs"; then fail "audit" "a log line holds the username tried"; fi
+pass "a refused sign-in's audit line holds the username's keyed hash, never the username"
+printf '%s\n' "$SMOKE_GUARDED_BODY" | call "$SMOKE_GUARDED_METHOD" "$session" >/dev/null || fail "guarded method" "exit $?"
+pass "a guarded method accepts the session"
 
-probe() { # origin -> prints "<body>\n<status>"; the key is fixed, so a repeat must not send again
-  ui_curl -w '\n%{http_code}' -X POST "$UI_URL/probe" \
-    -H "Cookie: commsgun_session=${SESSION}" -H "Origin: $1" -H 'Content-Type: application/json' \
-    -d '{"channel":"email","to":"'"$RCPT_PROBE"'","provider":"fake","key":"smoke-probe-1"}'
-}
+docker restart "$NAME" >/dev/null
+wait_healthy "serve comes back after a restart"
+list="$(users)" || fail "admin list" "exit $?"
+grep -q "^${PERSON} " <<<"$list" || fail "restart" "${PERSON} lost"
+pass "the database survives a restart"
 
-probe_is_sent() {
-  case "$(ui_page '/messages?state=sent&app=ops' || true)" in
-    *"$RCPT_PROBE"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-out="$(probe 'https://evil.example' || true)"
-expect_eq "probe from another origin is 403" 403 "${out##*$'\n'}"
-for attempt in first repeated; do
-  out="$(probe "$ORIGIN" || true)"
-  expect_eq "$attempt probe answers 200" 200 "${out##*$'\n'}"
-  case "$out" in
-    *'"kind":"queued"'*) pass "$attempt probe is queued" ;;
-    *) fail "$attempt probe is queued" "body lacks \"kind\":\"queued\"" ;;
-  esac
-done
-wait_for "ui lists the probe as sent by app ops" probe_is_sent
-
-# The SMTP port is never published: the client runs in the UI image on the smoke network.
-smtp() { # mode servername app key mail-from -> prints the client's outcome line
-  docker run --rm -i --network "$NETWORK" --read-only --cap-drop ALL --security-opt no-new-privileges \
-    -e SMTP_HOST="$API" -e SMTP_PORT=9203 -e SMTP_MODE="$1" -e SMTP_SERVERNAME="$2" -e SMTP_CA="$SMTP_CA" \
-    -e SMTP_USER="$3" -e SMTP_KEY="$4" -e SMTP_FROM="$5" -e SMTP_FROM_HEADER="$SMTP_SENDER" \
-    -e SMTP_RCPT="$RCPT_SMTP" -e SMTP_MSGID="smoke-${SUFFIX}@${SMTP_NAME}" \
-    "$UI_IMAGE" node --input-type=module - <"$WORK/smtp-client.mjs"
-}
-
-out="$(smtp plaintext "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp before STARTTLS offers no AUTH and refuses MAIL" "ehlo_auth=no mail=530" "$out"
-out="$(smtp starttls "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp STARTTLS verifies for ${SMTP_NAME}" "starttls=220 verify=ok" "$out"
-out="$(smtp starttls other.smoke.invalid mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp STARTTLS fails verification for another name" \
-  "starttls=220 verify=ERR_TLS_CERT_ALTNAME_INVALID" "$out"
-out="$(smtp submit "$SMTP_NAME" mailer "$SMTP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp submission is queued" \
-  "starttls=220 verify=ok ehlo_auth=yes auth=235 mail=250 rcpt=250 data=250" "$out"
-
-smtp_message_listed() {
-  case "$(ui_page '/messages?app=mailer' || true)" in
-    *"$RCPT_SMTP"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-wait_for "ui lists the smtp message for app mailer" smtp_message_listed
-
-out="$(smtp submit "$SMTP_NAME" mailer "wrong-${SMTP_KEY}" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp wrong key is refused" "starttls=220 verify=ok ehlo_auth=yes auth=535" "$out"
-out="$(smtp submit "$SMTP_NAME" mailer "$SMTP_KEY" "$OUTSIDE_SENDER_ADDR" || true)"
-expect_eq "smtp sender outside the app's senders is refused" \
-  "starttls=220 verify=ok ehlo_auth=yes auth=235 mail=550" "$out"
-out="$(smtp submit "$SMTP_NAME" smoke "$APP_KEY" "$SMTP_SENDER_ADDR" || true)"
-expect_eq "smtp refuses a key without smtp_submission" "starttls=220 verify=ok ehlo_auth=yes auth=535" "$out"
-code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$ENQUEUE/v1/messages" \
-  -H 'X-Commsgun-App: mailer' -H "Authorization: Bearer ${SMTP_KEY}" -H 'Idempotency-Key: smoke-smtp-http' \
-  -H 'Content-Type: application/json' -d "$email_body" || true)"
-expect_eq "enqueue refuses the smtp-only key 401" 401 "$code"
-
-# The post-restart process is fresh, so the ceiling applies to the larger of the two readings.
-api_mem_before="$(mem_mib "$API")"
-ui_mem_before="$(mem_mib "$UI")"
-
-docker restart "$API" >/dev/null
-wait_ok "api healthz after restart" "$ENQUEUE/healthz"
-wait_for "sent messages persisted across api restart" sent_page_lists_both
-
-for c in "$API" "$UI"; do
-  rd="$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$c" || true)"
-  expect_eq "read-only rootfs $c" true "$rd"
-done
-api_user="$(docker inspect --format '{{.Config.User}}' "$API" || true)"
-expect_eq "api user" 10001:10001 "$api_user"
-ui_uid="$(docker exec "$UI" id -u || true)"
-expect_eq "ui uid" 10001 "$ui_uid"
-
-api_mem_after="$(mem_mib "$API")"
-ui_mem_after="$(mem_mib "$UI")"
-api_mem=$((api_mem_before > api_mem_after ? api_mem_before : api_mem_after))
-ui_mem=$((ui_mem_before > ui_mem_after ? ui_mem_before : ui_mem_after))
-echo "memory api: before restart ${api_mem_before} MiB, after ${api_mem_after} MiB (limit ${API_MEM_LIMIT_MIB})"
-echo "memory ui:  before api restart ${ui_mem_before} MiB, after ${ui_mem_after} MiB (limit ${UI_MEM_LIMIT_MIB})"
-if [ "$api_mem" -le "$API_MEM_LIMIT_MIB" ]; then pass "api memory"; else fail "api memory" "${api_mem} MiB"; fi
-if [ "$ui_mem" -le "$UI_MEM_LIMIT_MIB" ]; then pass "ui memory"; else fail "ui memory" "${ui_mem} MiB"; fi
-
-# The break-glass CLI shares the volume and uid, with no network; a disabled user's session ends at once.
-docker run --rm --network none --read-only --cap-drop ALL --user 10001:10001 -v "$VOLUME":/data \
-  "$API_IMAGE" admin disable admin >/dev/null || fail "cli disable admin" "exit $?"
-pass "cli disable admin exits 0"
-old_cookie=(-H "Cookie: commsgun_session=${SESSION}" -o /dev/null)
-code="$(ui_curl "${old_cookie[@]}" -w '%{http_code}' "$UI_URL/" || true)"
-location="$(ui_curl "${old_cookie[@]}" -w '%{redirect_url}' "$UI_URL/" || true)"
-case "$code $location" in
-  "303 "*/login*) pass "disabling a user ends their session" ;;
-  *) fail "disabling a user ends their session" "got $code to $location" ;;
-esac
-
-echo "smoke: ok"
+[ "$(docker inspect --format '{{.State.OOMKilled}}' "$NAME")" = "false" ] || fail "memory" "OOM-killed"
+pass "within ${MEMORY}"

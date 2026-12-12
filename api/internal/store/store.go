@@ -88,7 +88,7 @@ func (s *Store) Close() error {
 
 // initSchema migrates w from ddl (version 1) through the embedded migrations.
 func initSchema(w *sql.DB, ddl string) error {
-	migrations, err := fs.Sub(migrationFiles, "migrations")
+	migrations, err := fs.Sub(migrationFiles, "legacy")
 	if err != nil {
 		return err
 	}

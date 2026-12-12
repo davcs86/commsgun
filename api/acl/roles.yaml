@@ -1,0 +1,9 @@
+# Roles and the permissions each holds: commsgun's read and probe permissions, and the kit's
+# tenantkit_users:read and tenantkit_users:manage, which open user administration. item:* serves the kit's example
+# items service until the admin RPCs replace it.
+roles:
+  admin: [message:read, probe:send, item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
+# The class each SERVICE_KEYS entry names: app enqueues on 9200; smtp submits on 9203.
+service_classes:
+  app: [message:enqueue]
+  smtp: [message:submit]

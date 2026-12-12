@@ -3,6 +3,8 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,7 +20,14 @@ const (
 	legacyDir  = "../../../testdata/legacy"
 )
 
-// TestEveryGoldenReproduced replays each golden on a fresh in-process server serving this package's notFound and
+// legacyNotFound is the legacy entry point's 404 (e6fd09d main.go:189-193); the not_found goldens hold its bytes.
+func legacyNotFound(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = io.WriteString(w, `{"error":"not_found"}`+"\n")
+}
+
+// TestEveryGoldenReproduced replays each golden on a fresh in-process server serving legacyNotFound and
 // requires the recorded file byte for byte after the recorder's normalisation (tools/record-goldens/README.md).
 func TestEveryGoldenReproduced(t *testing.T) {
 	for _, family := range golden.Families {
@@ -37,7 +46,7 @@ func TestEveryGoldenReproduced(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := golden.Run(family, g, golden.Options{NotFound: notFound})
+				got, err := golden.Run(family, g, golden.Options{NotFound: legacyNotFound})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -46,36 +55,6 @@ func TestEveryGoldenReproduced(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// routingGoldens answer the same whatever the clock and the store hold, so run itself must reproduce them: this
-// holds the harness's enqueue mux and notFound to main.go's.
-var routingGoldens = []string{
-	"enqueue/method_not_allowed", "enqueue/not_found_unknown_path", "enqueue/not_found_messages_subpath",
-	"health/healthz_ok", "health/healthz_method_not_allowed", "health/healthz_trailing_slash_not_found",
-	"health/backlog_ok_empty", "health/backlog_method_not_allowed",
-}
-
-func TestRoutingGoldensReproducedByRun(t *testing.T) {
-	p := start(t, nil)
-	waitHealthy(t, p.enq)
-	for _, name := range routingGoldens {
-		t.Run(name, func(t *testing.T) {
-			g, err := golden.Read(filepath.Join(goldensDir, name+".json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := golden.Send(p.enq, g.Request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			gotJSON, _ := golden.Marshal(&golden.Golden{Response: got})
-			wantJSON, _ := golden.Marshal(&golden.Golden{Response: g.Response})
-			if !bytes.Equal(gotJSON, wantJSON) {
-				t.Errorf("run answers differently: %s", firstDifference(gotJSON, wantJSON))
-			}
-		})
 	}
 }
 

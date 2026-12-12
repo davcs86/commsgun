@@ -1,63 +1,72 @@
-import { fail, redirect } from '@sveltejs/kit';
-import { createApi } from '#lib/server/api.js';
-import { getEnv } from '#lib/server/env.js';
-import { setSessionCookie } from '#lib/server/cookies.js';
-import { passwordLimiter } from '#lib/server/limiter.js';
-import { logSsoNotConfigured } from '#lib/server/oidc.js';
-import { loginOptions } from '#lib/login.js';
-import { safeNext } from '#lib/server/session.js';
+// tenantkit: generated, do not edit
+import { fail, isHttpError, redirect } from '@sveltejs/kit';
+import { auth, sessionCookie } from '@hom3lab/tenant-kit-server';
+import { appName } from '../../lib/app.js';
+import { server } from '../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
 
-const SSO_MESSAGES = new Map([
-	['unavailable', 'SSO is unavailable. Try again later.'],
-	['not_configured', 'SSO is not configured']
-]);
+// Each reason the single sign-on callback sends back here, as the person reads it.
+const SSO_MESSAGES: Record<string, string> = {
+	no_access: 'This account may not sign in here: it holds no role here, or it is disabled.',
+	unavailable: 'Single sign-on is not available right now, try again later',
+	no_groups:
+		'Single sign-on did not say which groups you are in, so you cannot be signed in. Ask an administrator.',
+	session_ended: 'Your session ended, sign in again',
+	retry: 'That sign-in was interrupted or replaced by another one. Sign in again.',
+	failed: 'Single sign-on failed, try again'
+};
 
-// The mode is read from the API on every render (spec 12.2).
-export const load: PageServerLoad = async ({ locals, url, fetch }) => {
-	const next = url.searchParams.get('next');
-	if (locals.authed) redirect(303, safeNext(next));
-	const env = getEnv();
-	const r = await createApi(env, fetch, locals.session?.token).authMode();
-	const options = loginOptions(r.ok ? r.data.mode : null, env.oidc !== null);
-	if (options.sso === 'not_configured') logSsoNotConfigured();
+// A colliding username can be linked only by its owner signing in with the password, or else by an operator.
+const linkRequired = (password: boolean) =>
+	password
+		? 'An account with this username already exists. Sign in with its password, then link single sign-on on your account page.'
+		: 'An account with this username already exists. Ask an administrator to link your single sign-on account to it.';
+
+export const load: PageServerLoad = ({ url }) => {
+	const { offer } = server();
+	const reason = url.searchParams.get('sso');
 	return {
-		options,
-		apiError: r.ok
-			? null
-			: r.error === 'unavailable'
-				? ('unavailable' as const)
-				: ('error' as const),
-		ssoHref: next ? `/login/sso?next=${encodeURIComponent(safeNext(next))}` : '/login/sso',
-		ssoMessage: SSO_MESSAGES.get(url.searchParams.get('sso') ?? '') ?? null
+		offer,
+		message:
+			reason === null
+				? undefined
+				: reason === 'link_required'
+					? linkRequired(offer.password)
+					: (SSO_MESSAGES[reason] ?? SSO_MESSAGES.failed)
 	};
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies, url, getClientAddress, fetch, locals }) => {
-		if (!passwordLimiter.allow(getClientAddress(), Date.now())) {
-			return fail(429, { message: 'Too many attempts. Try again in a minute.' });
+	default: async (event) => {
+		if (!server().offer.password) return fail(403, { message: 'Sign in with single sign-on', username: '' });
+		const form = await event.request.formData();
+		const username = form.get('username');
+		const password = form.get('password');
+		// Without JavaScript the page renders this answer: the username is kept, the password never sent back.
+		if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
+			return fail(400, {
+				message: 'Enter your username and password',
+				username: typeof username === 'string' ? username : ''
+			});
 		}
-		const form = await request.formData();
-		const username = String(form.get('username') ?? '');
-		const password = String(form.get('password') ?? '');
-		const r = await createApi(getEnv(), fetch, locals.session?.token).createLocalSession(
-			username,
-			password
-		);
-		if (!r.ok) {
-			if (r.error === 'invalid_credentials') {
-				return fail(400, { message: 'Incorrect username or password' });
-			}
-			if (r.error === 'mode') return fail(403, { message: 'Password sign-in is turned off' });
-			if (r.error === 'unavailable') {
-				return fail(503, { message: 'The delivery API is not responding' });
-			}
-			return fail(502, { message: 'The delivery API returned an error' });
+		const previous = sessionCookie.read(event.cookies, appName);
+		try {
+			await auth.signIn(event, server().api, { username, password });
+		} catch (err) {
+			if (!isHttpError(err)) throw err;
+			const message =
+				err.status === 401
+					? 'The username or password is not right'
+					: err.body.message;
+			return fail(err.status, { message, username });
 		}
-		const maxAge = Math.floor((Date.parse(r.data.expires_at) - Date.now()) / 1000);
-		if (!(maxAge > 0)) return fail(502, { message: 'The delivery API returned an error' });
-		setSessionCookie(cookies, r.data.token, maxAge);
-		redirect(303, safeNext(url.searchParams.get('next')));
+		// Only a successful sign-in replaces the browser's session; ending the old one is best effort.
+		if (previous !== undefined) {
+			await server()
+				.api.forService(event)
+				.session.signOut({ sessionToken: previous })
+				.catch(() => {});
+		}
+		redirect(303, '/');
 	}
 };

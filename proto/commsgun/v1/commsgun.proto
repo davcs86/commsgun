@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package commsgun.v1;
+
+import "buf/validate/validate.proto";
+import "tenantkit/auth/v1/options.proto";
+
+option go_package = "github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1";
+
+// CommsgunService is commsgun's API. Every method names who may call it.
+service CommsgunService {
+  // Reports that the service is up. Anyone may call.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option (tenantkit.auth.v1.access) = {public: true};
+  }
+
+  // Adds an item.
+  rpc CreateItem(CreateItemRequest) returns (CreateItemResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "item:write"};
+  }
+
+  // Lists the items the caller may see. Also an MCP tool, served when tenantkit.yaml's parts hold mcp.
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {
+    option (tenantkit.auth.v1.access) = {
+      permission: "item:read"
+    };
+    option (tenantkit.auth.v1.mcp_tool) = {description: "List the items the caller may see."};
+  }
+}
+
+message Item {
+  string id = 1;
+  string title = 2;
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool ok = 1;
+}
+
+message CreateItemRequest {
+  string title = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+}
+
+message CreateItemResponse {
+  Item item = 1;
+}
+
+message ListItemsRequest {}
+
+message ListItemsResponse {
+  repeated Item items = 1;
+}

@@ -1,0 +1,20 @@
+# tenantkit: generated, do not edit
+version: v2
+inputs:
+  - directory: proto
+    exclude_paths:
+      - proto/tenantkit
+plugins:
+  - local: protoc-gen-go
+    out: .
+    opt: module=github.com/davcs86/commsgun
+  - local: protoc-gen-connect-go
+    out: .
+    opt: module=github.com/davcs86/commsgun
+  - local: protoc-gen-tenantkit
+    out: .
+    opt: module=github.com/davcs86/commsgun
+  - local: protoc-gen-es
+    out: ui/src/lib/gen
+    opt: [target=ts, import_extension=js]
+    include_imports: true
