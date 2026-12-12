@@ -63,12 +63,7 @@ func (s *Service) Open(ctx context.Context, d app.Deps, o Options) error {
 			return err
 		}
 	}
-	checkers := map[worker.InstanceKey]provider.StatusChecker{}
-	for k, p := range providers {
-		if sc, ok := p.(provider.StatusChecker); ok {
-			checkers[k] = sc
-		}
-	}
+	checkers := statusCheckers(providers)
 	st := store.New(s.db)
 	if err := st.ClearWindowPauses(ctx); err != nil {
 		return err
@@ -99,4 +94,16 @@ func buildProviders(cfg *config.Config) (map[worker.InstanceKey]provider.Provide
 		providers[worker.InstanceKey{Channel: ch, ID: pc.ID}] = t.New(cfg, hc)
 	}
 	return providers, nil
+}
+
+// statusCheckers are the providers that answer delivery status, under the same keys: the poller polls the very
+// instances the worker sends through.
+func statusCheckers(providers map[worker.InstanceKey]provider.Provider) map[worker.InstanceKey]provider.StatusChecker {
+	checkers := map[worker.InstanceKey]provider.StatusChecker{}
+	for k, p := range providers {
+		if sc, ok := p.(provider.StatusChecker); ok {
+			checkers[k] = sc
+		}
+	}
+	return checkers
 }
