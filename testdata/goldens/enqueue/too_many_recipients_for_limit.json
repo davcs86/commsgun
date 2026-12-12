@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:minute}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-422",
+      "x-commsgun-app": "minute"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"r1@golden.example\",\"r2@golden.example\"],\"subject\":\"s\",\"text\":\"t\"}"
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-length": "55",
+      "content-type": "application/json"
+    },
+    "body": "{\"error\":\"too_many_recipients_for_limit\",\"field\":\"to\"}\n"
+  },
+  "stored": {}
+}

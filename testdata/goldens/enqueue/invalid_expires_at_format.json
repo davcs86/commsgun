@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-422",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"s\",\"text\":\"t\",\"expires_at\":\"tomorrow\"}"
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-length": "52",
+      "content-type": "application/json"
+    },
+    "body": "{\"error\":\"invalid_expires_at\",\"field\":\"expires_at\"}\n"
+  },
+  "stored": {}
+}

@@ -1,0 +1,28 @@
+{
+  "setup": [
+    {
+      "fill_queue": 10000
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-503",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-length": "24",
+      "content-type": "application/json",
+      "retry-after": "1"
+    },
+    "body": "{\"error\":\"unavailable\"}\n"
+  },
+  "stored": {}
+}

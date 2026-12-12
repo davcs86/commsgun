@@ -1,0 +1,47 @@
+{
+  "setup": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:golden}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-dup-order",
+            "x-commsgun-app": "golden"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+        }
+      }
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-dup-order",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{ \"text\": \"Golden text\", \"subject\": \"Golden subject\", \"to\": [\"rcpt@golden.example\"], \"channel\": \"email\" }"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-length": "126",
+      "content-type": "application/json"
+    },
+    "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":true}\n"
+  },
+  "stored": {}
+}

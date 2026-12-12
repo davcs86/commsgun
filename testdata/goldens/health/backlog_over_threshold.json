@@ -1,0 +1,42 @@
+{
+  "setup": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:golden}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-backlog",
+            "x-commsgun-app": "golden"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+        }
+      }
+    },
+    {
+      "advance_ms": 901000
+    }
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/healthz/backlog"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-length": "46",
+      "content-type": "application/json"
+    },
+    "body": "{\"oldest_due_seconds\":901,\"status\":\"backlog\"}\n"
+  }
+}
