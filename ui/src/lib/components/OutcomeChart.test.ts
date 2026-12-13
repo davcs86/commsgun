@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { SeriesPoint, Stats } from '../types.js';
+import { withoutComments } from '../testing/html.js';
 import OutcomeChart from './OutcomeChart.svelte';
 
 const zero: Omit<SeriesPoint, 't'> = {
@@ -25,8 +26,7 @@ const stats = (over: Partial<Stats>): Stats => ({
 	...over
 });
 
-const html = (s: Stats) =>
-	render(OutcomeChart, { props: { stats: s } }).body.replace(/<!--.*?-->/g, '');
+const html = (s: Stats) => withoutComments(render(OutcomeChart, { props: { stats: s } }).body);
 
 describe('OutcomeChart', () => {
 	it('draws the stacked outcomes with a summary, a legend of exact totals and the data table', () => {
