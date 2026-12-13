@@ -114,6 +114,18 @@ func TestRoutingGoldensReproducedByRun(t *testing.T) {
 			}
 		})
 	}
+	// The enqueue listener's paths are not served on the kit API's 9201 (legacy TestEndToEndWithFakeProvider's
+	// "enqueue path on admin listener" and "backlog on admin listener").
+	for _, path := range []string{"/v1/messages", "/healthz/backlog"} {
+		res, err := http.Post("http://127.0.0.1:9201"+path, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Errorf("POST 9201%s = %d, want 404", path, res.StatusCode)
+		}
+	}
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatalf("serve: %v", err)

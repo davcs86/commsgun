@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# What scripts/smoke.sh calls of commsgun's own contract. Yours: written once, never rewritten by tenantkit upgrade.
+# What scripts/smoke.sh and scripts/contract-smoke.sh call of commsgun's own contract. Yours: written once, never
+# rewritten by tenantkit upgrade.
 # The defaults call the generated sample; when your proto replaces it, name your own method, scope and tool here.
-# shellcheck disable=SC2034 # scripts/smoke.sh reads these
+# shellcheck disable=SC2034 # scripts/smoke.sh and scripts/contract-smoke.sh read these
 
 # A method the smoke's signed-in person may call (package.v1.Service/Method), and its JSON request. That person holds
 # the role in api/acl/roles.yaml that manages users, or else the first that `commsgun-api admin roles` lists.
@@ -30,3 +31,22 @@ SMOKE_ENV=(
 # Services beyond one per class, as name:class, each given a throwaway key: the probe sends as app ops, and serve
 # refuses a COMMSGUN_CONFIG app without a SERVICE_KEYS entry.
 SMOKE_SERVICES=(ops:app)
+
+# Read by scripts/contract-smoke.sh alone, which runs both images together with the API's listeners.
+# The enqueue method, as METHOD path on ENQUEUE_ADDR's port, with X-Commsgun-App, a Bearer key and an Idempotency-Key.
+SMOKE_ENQUEUE_METHOD='POST /v1/messages'
+# The dummy key of each service class, made fresh for each run under the class's name as the smoke makes it, is the
+# key of the COMMSGUN_CONFIG app of that name: class app enqueues as app app, class smtp submits as app smtp, from
+# SMOKE_SMTP_SENDER, one of app smtp's senders.
+SMOKE_ENQUEUE_APP=app
+SMOKE_SMTP_APP=smtp
+SMOKE_SMTP_SENDER=smoke@commsgun.test
+# The SMTP binds: SMTP_ADDR starts the submission listener (tenantkit.yaml's bind, when_unset: off), with a throwaway
+# TLS pair for SMOKE_SMTP_SERVER_NAME (platform-tenant.yml's smtp_tls server_name) where the manifest mounts it. Not in
+# SMOKE_ENV: scripts/smoke.sh and the end-to-end run start no SMTP listener.
+SMOKE_SMTP_SERVER_NAME=smtp.commsgun.invalid
+SMOKE_SMTP_ENV=(
+  SMTP_ADDR=0.0.0.0:9203
+  SMTP_TLS_CERT_FILE=/smtp-tls/server.crt
+  SMTP_TLS_KEY_FILE=/smtp-tls/server.key
+)

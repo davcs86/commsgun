@@ -295,7 +295,8 @@ func TestEndToEndWithFakeProvider(t *testing.T) {
 }
 
 // TestLogsCarryNoSecretsOrAddresses: the worker's and enqueue's logs under serve hold no key, recipient, sender,
-// subject, body or provider text. The admin token, password and session join in Task 8, with the admin RPCs.
+// subject, body or provider text. The admin token, password and session are the kit's, covered by its
+// identity/sessionsvc TestNoSecretInLogs and identity/adminsvc TestAuditLinesAndNoSecretsInLogs.
 func TestLogsCarryNoSecretsOrAddresses(t *testing.T) {
 	fake := provider.NewFake()
 	fake.Script(provider.SendResult{Outcome: provider.Permanent, ErrorType: model.ErrProviderRejected, Status: 422,

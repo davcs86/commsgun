@@ -219,3 +219,19 @@ func writePKI(t *testing.T, dir string) (certFile, keyFile string, roots *x509.C
 	roots.AddCert(caCert)
 	return certFile, keyFile, roots
 }
+
+// TestSMTPRefusesAnUnreadableCertificate (legacy TestSMTPOnWithCertificate's refusal half): with SMTP_ADDR set, a TLS
+// certificate or key that cannot be read refuses start-up before any listener binds, naming the settings.
+func TestSMTPRefusesAnUnreadableCertificate(t *testing.T) {
+	dir := t.TempDir()
+	certFile, keyFile, _ := writePKI(t, dir)
+	missing := filepath.Join(dir, "absent.pem")
+	for name, files := range map[string][2]string{"certificate": {missing, keyFile}, "key": {certFile, missing}} {
+		t.Run(name, func(t *testing.T) {
+			o := open(t, env(map[string]string{"SMTP_ADDR": "127.0.0.1:9203", "SMTP_TLS_CERT_FILE": files[0], "SMTP_TLS_KEY_FILE": files[1]}))
+			if _, err := listeners.List(o.Service, o.Deps); err == nil || !strings.Contains(err.Error(), "SMTP_TLS_CERT_FILE, SMTP_TLS_KEY_FILE") {
+				t.Fatalf("List = %v, want a refusal naming SMTP_TLS_CERT_FILE and SMTP_TLS_KEY_FILE", err)
+			}
+		})
+	}
+}

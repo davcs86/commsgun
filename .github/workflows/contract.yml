@@ -1,0 +1,27 @@
+# Tenant-owned: commsgun's public contract end to end on both images built from this commit (scripts/contract-smoke.sh).
+name: contract
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The smoke reads the memory limits and the service classes with go tool tenantkit.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: shellcheck scripts/contract-smoke.sh scripts/smoke-contract.sh
+      - run: docker build -f api/Dockerfile -t commsgun-api:contract .
+      - run: docker build -t commsgun-ui:contract ui
+      - run: scripts/contract-smoke.sh commsgun-api:contract commsgun-ui:contract
