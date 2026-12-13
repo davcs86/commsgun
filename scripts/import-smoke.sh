@@ -331,7 +331,7 @@ until_status() { # url status step seconds
     fi
     sleep 0.5
   done
-  fail "$3" "GET $1 never answered $2 within ${4:-30} s (last ${got%% *})"
+  fail "$3" "GET $1 never answered $2 within ${4:-30} s (last: ${got})"
 }
 serve() { # legacy, then docker options: the data volume's mount, any other
   local legacy="$1"
@@ -345,15 +345,29 @@ serve() { # legacy, then docker options: the data volume's mount, any other
     -v "${legacy}:/legacy:ro" "${IMPORT_ENV[@]}" --env-file "${WORK}/serve.env" "${LDAP[@]}" "$@" "$IMAGE" >/dev/null
 }
 log_count() { docker logs "$CURRENT" 2>&1 | grep -c "$1" || true; }
+# until_swept waits for the sweeper's n-th completion line. The start-up sweep ends in one full PRAGMA
+# incremental_vacuum on the store's only writer, and a container stopped during it rolls the vacuum back, so the next
+# start repeats it and the worker's first tick (and with it /healthz) waits behind it.
+until_swept() { # n step seconds
+  local _
+  for _ in $(seq 1 "$3"); do
+    [ "$(log_count '"msg":"sweep"')" -ge "$1" ] && return 0
+    [ "$(log_count '"msg":"sweep failed"')" = 0 ] || fail "$2" "the sweep failed"
+    sleep 1
+  done
+  fail "$2" "no sweep completed within $3 s"
+}
 served="$(volume serve)"
 began=$SECONDS
 serve "$legacy" -v "${served}:/data"
 sample "$CURRENT"
 until_status http://127.0.0.1:9200/healthz 200 "serve import" 900
 took=$((SECONDS - began))
+until_swept 1 "serve import" 900
 [ "$(log_count '"msg":"import complete: marker written"')" = 1 ] || fail "serve import" "not one line: import complete: marker written"
 docker restart "$CURRENT" >/dev/null
 until_status http://127.0.0.1:9200/healthz 200 "restart"
+until_swept 2 "restart" 900
 [ "$(log_count '"msg":"import complete: marker written"')" = 1 ] || fail "restart" "the restart imported again"
 [ "$(log_count '"msg":"import refused"')" = 0 ] || fail "restart" "an import was refused"
 peak "serve import and restart" 1
