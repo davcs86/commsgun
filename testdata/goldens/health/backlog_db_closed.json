@@ -1,0 +1,19 @@
+{
+  "setup": [
+    {
+      "close_db": true
+    }
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/healthz/backlog"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-length": "39",
+      "content-type": "application/json"
+    },
+    "body": "{\"reason\":\"db\",\"status\":\"unavailable\"}\n"
+  }
+}

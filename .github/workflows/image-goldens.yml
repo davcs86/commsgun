@@ -1,0 +1,60 @@
+name: image-goldens
+
+# Phase 5b OQ-1. testdata/goldens were recorded in process from the preparatory commit's packages
+# (api/tools/record-goldens). This replays the same corpus against the API image, as this commit builds it (the
+# same docker build as ci.yml's images job) and as published from the preparatory commit (the digest in
+# testdata/goldens/SOURCE), and fails on any byte difference after the recorder's normalisation.
+on:
+  pull_request:
+    branches: [release/legacy]
+  push:
+    branches: [release/legacy]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-goldens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [built, published]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: api/go.mod
+      - run: shellcheck scripts/image-goldens.sh
+      - name: The image
+        id: image
+        env:
+          WHICH: ${{ matrix.image }}
+        run: |
+          if [ "$WHICH" = built ]; then
+            docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t commsgun-api:ci api
+            ref=commsgun-api:ci
+          else
+            ref="$(grep -o 'ghcr.io/davcs86/commsgun-api@sha256:[0-9a-f]\{64\}' testdata/goldens/SOURCE)"
+            docker pull "$ref"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - name: Replay the goldens against the image
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: scripts/image-goldens.sh "$IMAGE" | tee replay.log
+      - if: always()
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          {
+            echo "### Goldens against \`$IMAGE\`"
+            echo '```'
+            grep -E '^(FAIL|skip|image replay)' replay.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/healthz/backlog"
+  },
+  "response": {
+    "status": 405,
+    "headers": {
+      "allow": "GET",
+      "content-length": "32",
+      "content-type": "application/json"
+    },
+    "body": "{\"status\":\"method_not_allowed\"}\n"
+  }
+}

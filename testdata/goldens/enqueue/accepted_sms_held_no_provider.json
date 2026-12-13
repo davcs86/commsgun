@@ -1,0 +1,78 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-sms",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"sms\",\"to\":[\"+15551234567\"],\"body\":\"Golden SMS\"}"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-length": "127",
+      "content-type": "application/json"
+    },
+    "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+  },
+  "stored": {
+    "messages": [
+      {
+        "app": "golden",
+        "attempts": 0,
+        "body_bytes": 10,
+        "body_html": null,
+        "body_text": null,
+        "channel": "sms",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797157230250,
+        "final_at": null,
+        "hold_reason": "no_provider",
+        "id": "{{message_id:1}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": null,
+        "poll_count": 0,
+        "provider": null,
+        "provider_message_id": null,
+        "recipient": "+15551234567",
+        "reply_to": null,
+        "request_id": "{{request_id:1}}",
+        "sender": "",
+        "sent_at": null,
+        "sms_body": "Golden SMS",
+        "source_ip": "127.0.0.1",
+        "state": "queued",
+        "subject": null,
+        "updated_at": 1797070830250
+      }
+    ],
+    "rate_counters": [
+      {
+        "count": 1,
+        "scope": "app:golden:sms",
+        "window_kind": "minute",
+        "window_start": 1797070800000
+      },
+      {
+        "count": 1,
+        "scope": "app:golden:sms",
+        "window_kind": "day",
+        "window_start": 1797033600000
+      }
+    ],
+    "requests": [
+      {
+        "app": "golden",
+        "body_hash": "hex:edd0fba75374135e77d43287d89708983bb251c29e9102d84ac125c66ab94fd1",
+        "created_at": 1797070830250,
+        "id": "{{request_id:1}}",
+        "idempotency_key": "k-sms"
+      }
+    ]
+  }
+}

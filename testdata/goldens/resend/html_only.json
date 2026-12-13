@@ -1,0 +1,108 @@
+{
+  "setup": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:golden}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-html_only",
+            "x-commsgun-app": "golden"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"html\":\"<p>Golden & html</p>\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+        }
+      }
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/emails",
+    "headers": {
+      "accept-encoding": "gzip",
+      "authorization": "Bearer {{resend_api_key}}",
+      "content-length": "169",
+      "content-type": "application/json",
+      "idempotency-key": "{{message_id:1}}",
+      "user-agent": "Go-http-client/1.1"
+    },
+    "body": "{\"from\":\"Golden Alerts \\u003calerts@golden.example\\u003e\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"html\":\"\\u003cp\\u003eGolden \\u0026 html\\u003c/p\\u003e\"}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"id\":\"re_golden_html_only\"}"
+  },
+  "stored": {
+    "attempts": [
+      {
+        "duration_ms": 0,
+        "error_type": null,
+        "message": "",
+        "message_id": "{{message_id:1}}",
+        "n": 1,
+        "outcome": "accepted",
+        "provider_error": null,
+        "provider_status": 200,
+        "started_at": 1797070830250
+      }
+    ],
+    "messages": [
+      {
+        "app": "golden",
+        "attempts": 1,
+        "body_bytes": 34,
+        "body_html": null,
+        "body_text": null,
+        "channel": "email",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797157230250,
+        "final_at": null,
+        "hold_reason": null,
+        "id": "{{message_id:1}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": 1797070890250,
+        "poll_count": 0,
+        "provider": "resend",
+        "provider_message_id": "re_golden_html_only",
+        "recipient": "rcpt@golden.example",
+        "reply_to": null,
+        "request_id": "{{request_id:1}}",
+        "sender": "Golden Alerts <alerts@golden.example>",
+        "sent_at": 1797070830250,
+        "sms_body": null,
+        "source_ip": "127.0.0.1",
+        "state": "sent",
+        "subject": null,
+        "updated_at": 1797070830250
+      }
+    ],
+    "rate_counters": [
+      {
+        "count": 1,
+        "scope": "provider:email:resend",
+        "window_kind": "minute",
+        "window_start": 1797070800000
+      },
+      {
+        "count": 1,
+        "scope": "provider:email:resend",
+        "window_kind": "day",
+        "window_start": 1797033600000
+      }
+    ]
+  }
+}

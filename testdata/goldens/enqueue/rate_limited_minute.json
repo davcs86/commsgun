@@ -1,0 +1,48 @@
+{
+  "setup": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/messages",
+          "headers": {
+            "authorization": "Bearer {{key:minute}}",
+            "content-type": "application/json",
+            "idempotency-key": "k-minute-1",
+            "x-commsgun-app": "minute"
+          },
+          "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "content-length": "127",
+            "content-type": "application/json"
+          },
+          "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+        }
+      }
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:minute}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-minute-2",
+      "x-commsgun-app": "minute"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "content-length": "43",
+      "content-type": "application/json",
+      "retry-after": "30"
+    },
+    "body": "{\"error\":\"rate_limited\",\"window\":\"minute\"}\n"
+  },
+  "stored": {}
+}

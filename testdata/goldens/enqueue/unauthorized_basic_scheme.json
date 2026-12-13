@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Basic {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-401",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}"
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-length": "25",
+      "content-type": "application/json"
+    },
+    "body": "{\"error\":\"unauthorized\"}\n"
+  },
+  "stored": {}
+}

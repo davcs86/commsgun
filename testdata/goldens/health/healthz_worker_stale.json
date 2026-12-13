@@ -1,0 +1,22 @@
+{
+  "setup": [
+    {
+      "tick_worker": true
+    },
+    {
+      "advance_ms": 30001
+    }
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/healthz"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-length": "43",
+      "content-type": "application/json"
+    },
+    "body": "{\"reason\":\"worker\",\"status\":\"unavailable\"}\n"
+  }
+}

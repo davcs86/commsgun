@@ -1,0 +1,82 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-cap",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"rcpt@golden.example\"],\"subject\":\"Golden subject\",\"text\":\"Golden text\"}{{repeat}}",
+    "repeat": {
+      "unit": " ",
+      "times": 262048
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-length": "127",
+      "content-type": "application/json"
+    },
+    "body": "{\"request_id\":\"{{request_id:1}}\",\"message_ids\":[\"{{message_id:1}}\"],\"duplicate\":false}\n"
+  },
+  "stored": {
+    "messages": [
+      {
+        "app": "golden",
+        "attempts": 0,
+        "body_bytes": 25,
+        "body_html": null,
+        "body_text": "Golden text",
+        "channel": "email",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797157230250,
+        "final_at": null,
+        "hold_reason": null,
+        "id": "{{message_id:1}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": null,
+        "poll_count": 0,
+        "provider": "resend",
+        "provider_message_id": null,
+        "recipient": "rcpt@golden.example",
+        "reply_to": null,
+        "request_id": "{{request_id:1}}",
+        "sender": "Golden Alerts <alerts@golden.example>",
+        "sent_at": null,
+        "sms_body": null,
+        "source_ip": "127.0.0.1",
+        "state": "queued",
+        "subject": "Golden subject",
+        "updated_at": 1797070830250
+      }
+    ],
+    "rate_counters": [
+      {
+        "count": 1,
+        "scope": "app:golden:email",
+        "window_kind": "minute",
+        "window_start": 1797070800000
+      },
+      {
+        "count": 1,
+        "scope": "app:golden:email",
+        "window_kind": "day",
+        "window_start": 1797033600000
+      }
+    ],
+    "requests": [
+      {
+        "app": "golden",
+        "body_hash": "hex:19bb17e7ae342e3d8a1420e92ca0b8f64204d704eb22d1f5a23df4fd819f7893",
+        "created_at": 1797070830250,
+        "id": "{{request_id:1}}",
+        "idempotency_key": "k-cap"
+      }
+    ]
+  }
+}
