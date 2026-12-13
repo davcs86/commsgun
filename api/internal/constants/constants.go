@@ -79,6 +79,9 @@ const (
 	SMTPMaxSessions        = 8
 	SMTPReadTimeout        = 60 * time.Second
 	SMTPMaxMessagesPerConn = 10
+
+	// ImportPeakMaxBytes is 75% of the API's 128m, the most the one-time import may take (spec decision 25).
+	ImportPeakMaxBytes = 96 << 20
 )
 
 // BucketStep maps a stats range up to MaxRange onto a series bucket; the last step has no bound.
