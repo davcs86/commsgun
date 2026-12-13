@@ -43,6 +43,7 @@ go build -o "$WORK/api" ./api/cmd/commsgun-api
 # The tenant's own settings that serve needs to start: scripts/smoke-contract.sh's SMOKE_ENV, as the smoke gives them,
 # each exported unless the environment sets it. An entry's value is never printed.
 SMOKE_ENV=()
+SMOKE_SERVICES=()
 if [ -f scripts/smoke-contract.sh ]; then
   # shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
   . scripts/smoke-contract.sh
@@ -55,13 +56,30 @@ for setting in "${SMOKE_ENV[@]}"; do
   [ -n "${!name+set}" ] || export "${setting?}"
 done
 # serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless the environment gives its own, a
-# throwaway key of each class, under the class's name. No key is printed.
+# throwaway key of each class, under the class's name, and of each service scripts/smoke-contract.sh's SMOKE_SERVICES
+# names (name:class). No key is printed.
 if [ -z "${SERVICE_KEYS:-}" ]; then
   classes="$(go tool tenantkit roles service-classes)" ||
     { echo "the service classes could not be read from api/acl/roles.yaml" >&2; exit 1; }
-  keys=""
+  keys="" named=" "
   for class in $classes; do
     keys+="${keys:+,}\"${class}\":{\"key\":\"$(random 24)\",\"class\":\"${class}\"}"
+    named+="${class} "
+  done
+  for service in "${SMOKE_SERVICES[@]}"; do
+    name="${service%%:*}" class="${service#*:}"
+    valid=1
+    case "$service" in *:*) ;; *) valid="" ;; esac
+    case "$name" in "" | [!a-z]* | *[!a-z0-9_.-]*) valid="" ;; esac
+    [ "${#name}" -le 64 ] || valid=""
+    case " ${classes//$'\n'/ } " in *" ${class} "*) ;; *) valid="" ;; esac
+    case "$named" in *" ${name} "*) valid="" ;; esac
+    if [ -z "$valid" ]; then
+      echo "SMOKE_SERVICES in scripts/smoke-contract.sh has an entry that is not name:class with a service name, a declared class and a name not used before" >&2
+      exit 1
+    fi
+    keys+=",\"${name}\":{\"key\":\"$(random 24)\",\"class\":\"${class}\"}"
+    named+="${name} "
   done
   [ -z "$keys" ] || export SERVICE_KEYS="{${keys}}"
 fi

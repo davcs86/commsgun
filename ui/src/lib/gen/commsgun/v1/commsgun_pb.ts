@@ -5,41 +5,21 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../buf/validate/validate_pb.js";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_tenantkit_auth_v1_options } from "../../tenantkit/auth/v1/options_pb.js";
-import type { Message } from "@bufbuild/protobuf";
+import type { Message as Message$1 } from "@bufbuild/protobuf";
 
 /**
  * Describes the file commsgun/v1/commsgun.proto.
  */
 export const file_commsgun_v1_commsgun: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb21tc2d1bi92MS9jb21tc2d1bi5wcm90bxILY29tbXNndW4udjEiIQoESXRlbRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCSISChBHZXRTdGF0dXNSZXF1ZXN0Ih8KEUdldFN0YXR1c1Jlc3BvbnNlEgoKAm9rGAEgASgIIi4KEUNyZWF0ZUl0ZW1SZXF1ZXN0EhkKBXRpdGxlGAEgASgJQgq6SAdyBRABGMgBIjUKEkNyZWF0ZUl0ZW1SZXNwb25zZRIfCgRpdGVtGAEgASgLMhEuY29tbXNndW4udjEuSXRlbSISChBMaXN0SXRlbXNSZXF1ZXN0IjUKEUxpc3RJdGVtc1Jlc3BvbnNlEiAKBWl0ZW1zGAEgAygLMhEuY29tbXNndW4udjEuSXRlbTLMAgoPQ29tbXNndW5TZXJ2aWNlElIKCUdldFN0YXR1cxIdLmNvbW1zZ3VuLnYxLkdldFN0YXR1c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRTdGF0dXNSZXNwb25zZSIGirUYAhABEl8KCkNyZWF0ZUl0ZW0SHi5jb21tc2d1bi52MS5DcmVhdGVJdGVtUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkNyZWF0ZUl0ZW1SZXNwb25zZSIQirUYDAoKaXRlbTp3cml0ZRKDAQoJTGlzdEl0ZW1zEh0uY29tbXNndW4udjEuTGlzdEl0ZW1zUmVxdWVzdBoeLmNvbW1zZ3VuLnYxLkxpc3RJdGVtc1Jlc3BvbnNlIjeKtRgLCglpdGVtOnJlYWSStRgkCiJMaXN0IHRoZSBpdGVtcyB0aGUgY2FsbGVyIG1heSBzZWUuQjhaNmdpdGh1Yi5jb20vZGF2Y3M4Ni9jb21tc2d1bi9nZW4vY29tbXNndW4vdjE7Y29tbXNndW52MWIGcHJvdG8z", [file_buf_validate_validate, file_tenantkit_auth_v1_options]);
-
-/**
- * @generated from message commsgun.v1.Item
- */
-export type Item = Message<"commsgun.v1.Item"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string title = 2;
-   */
-  title: string;
-};
-
-/**
- * Describes the message commsgun.v1.Item.
- * Use `create(ItemSchema)` to create a new message.
- */
-export const ItemSchema: GenMessage<Item> = /*@__PURE__*/
-  messageDesc(file_commsgun_v1_commsgun, 0);
+  fileDesc("Chpjb21tc2d1bi92MS9jb21tc2d1bi5wcm90bxILY29tbXNndW4udjEiEgoQR2V0U3RhdHVzUmVxdWVzdCIfChFHZXRTdGF0dXNSZXNwb25zZRIKCgJvaxgBIAEoCCLFAQoNTWVzc2FnZUZpbHRlchIoCgRmcm9tGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgJ0bxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hhbm5lbBgDIAEoCRILCgNhcHAYBCABKAkSDQoFc3RhdGUYBSABKAkSEgoKZXJyb3JfdHlwZRgGIAEoCRIRCglyZWNpcGllbnQYByABKAkSDgoGc2VuZGVyGAggASgJIj0KD0dldFN0YXRzUmVxdWVzdBIqCgZmaWx0ZXIYASABKAsyGi5jb21tc2d1bi52MS5NZXNzYWdlRmlsdGVyIqYBCgZUb3RhbHMSEAoIZW5xdWV1ZWQYASABKAMSDAoEc2VudBgCIAEoAxIRCglkZWxpdmVyZWQYAyABKAMSDwoHYm91bmNlZBgEIAEoAxISCgpjb21wbGFpbmVkGAUgASgDEg4KBmZhaWxlZBgGIAEoAxIPCgdleHBpcmVkGAcgASgDEg8KB3JldHJpZXMYCCABKAMSEgoKcXVldWVkX25vdxgJIAEoAyK+AQoLU2VyaWVzUG9pbnQSJQoBdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIZW5xdWV1ZWQYAiABKAMSDAoEc2VudBgDIAEoAxIRCglkZWxpdmVyZWQYBCABKAMSDwoHYm91bmNlZBgFIAEoAxISCgpjb21wbGFpbmVkGAYgASgDEg4KBmZhaWxlZBgHIAEoAxIPCgdleHBpcmVkGAggASgDEg8KB3JldHJpZXMYCSABKAMiIwoFQ291bnQSCwoDa2V5GAEgASgJEg0KBWNvdW50GAIgASgDIsICChBHZXRTdGF0c1Jlc3BvbnNlEigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKAnRvGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5idWNrZXRfc2Vjb25kcxgDIAEoAxIjCgZ0b3RhbHMYBCABKAsyEy5jb21tc2d1bi52MS5Ub3RhbHMSKAoGc2VyaWVzGAUgAygLMhguY29tbXNndW4udjEuU2VyaWVzUG9pbnQSKQoNYnlfZXJyb3JfdHlwZRgGIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiIKBmJ5X2FwcBgHIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiYKCmJ5X2NoYW5uZWwYCCADKAsyEi5jb21tc2d1bi52MS5Db3VudCLSBAoHTWVzc2FnZRIKCgJpZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEgsKA2FwcBgDIAEoCRIPCgdjaGFubmVsGAQgASgJEhEKCXJlY2lwaWVudBgFIAEoCRIOCgZzZW5kZXIYBiABKAkSDQoFc3RhdGUYByABKAkSGAoLaG9sZF9yZWFzb24YCCABKAlIAIgBARIQCghhdHRlbXB0cxgJIAEoAxIXCgplcnJvcl90eXBlGAogASgJSAGIAQESFQoIcHJvdmlkZXIYCyABKAlIAogBARIgChNwcm92aWRlcl9tZXNzYWdlX2lkGAwgASgJSAOIAQESEgoKYm9keV9ieXRlcxgNIAEoAxIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzZW50X2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghmaW5hbF9hdBgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbmV4dF9hdHRlbXB0X2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglzb3VyY2VfaXAYEyABKAlCDgoMX2hvbGRfcmVhc29uQg0KC19lcnJvcl90eXBlQgsKCV9wcm92aWRlckIWChRfcHJvdmlkZXJfbWVzc2FnZV9pZCKFAgoHQXR0ZW1wdBIJCgFuGAEgASgDEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAMgASgDEg8KB291dGNvbWUYBCABKAkSFwoKZXJyb3JfdHlwZRgFIAEoCUgAiAEBEhwKD3Byb3ZpZGVyX3N0YXR1cxgGIAEoA0gBiAEBEhsKDnByb3ZpZGVyX2Vycm9yGAcgASgJSAKIAQESDwoHbWVzc2FnZRgIIAEoCUINCgtfZXJyb3JfdHlwZUISChBfcHJvdmlkZXJfc3RhdHVzQhEKD19wcm92aWRlcl9lcnJvciJbChNMaXN0TWVzc2FnZXNSZXF1ZXN0EioKBmZpbHRlchgBIAEoCzIaLmNvbW1zZ3VuLnYxLk1lc3NhZ2VGaWx0ZXISGAoGY3Vyc29yGAIgASgJQgi6SAVyAxiABCJQChRMaXN0TWVzc2FnZXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULmNvbW1zZ3VuLnYxLk1lc3NhZ2USEwoLbmV4dF9jdXJzb3IYAiABKAkiKwoRR2V0TWVzc2FnZVJlcXVlc3QSFgoCaWQYASABKAlCCrpIB3IFEAEYyAEiYwoSR2V0TWVzc2FnZVJlc3BvbnNlEiUKB21lc3NhZ2UYASABKAsyFC5jb21tc2d1bi52MS5NZXNzYWdlEiYKCGF0dGVtcHRzGAIgAygLMhQuY29tbXNndW4udjEuQXR0ZW1wdCISChBHZXRGYWNldHNSZXF1ZXN0ImkKEUdldEZhY2V0c1Jlc3BvbnNlEgwKBGFwcHMYASADKAkSDwoHc2VuZGVycxgCIAMoCRITCgtlcnJvcl90eXBlcxgDIAMoCRIQCghjaGFubmVscxgEIAMoCRIOCgZzdGF0ZXMYBSADKAkiFAoSR2V0T3ZlcnZpZXdSZXF1ZXN0IiQKBVVzYWdlEgwKBHVzZWQYASABKAMSDQoFbGltaXQYAiABKAMiVgoIRGF5VXNhZ2USDAoEdXNlZBgBIAEoAxINCgVsaW1pdBgCIAEoAxItCglyZXNldHNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIvEBCg5Qcm92aWRlclN0YXR1cxIPCgdjaGFubmVsGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARIiCgZtaW51dGUYAyABKAsyEi5jb21tc2d1bi52MS5Vc2FnZRIiCgNkYXkYBCABKAsyFS5jb21tc2d1bi52MS5EYXlVc2FnZRIwCgxwYXVzZWRfdW50aWwYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKDHBhdXNlX3JlYXNvbhgGIAEoCUgBiAEBEgwKBGhlbGQYByABKANCBwoFX25hbWVCDwoNX3BhdXNlX3JlYXNvbiKRAQoTR2V0T3ZlcnZpZXdSZXNwb25zZRITCgtxdWV1ZV9kZXB0aBgBIAEoAxI1ChFvbGRlc3Rfd2FpdGluZ19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoJcHJvdmlkZXJzGAMgAygLMhsuY29tbXNndW4udjEuUHJvdmlkZXJTdGF0dXMiEwoRTGlzdFByb2Jlc1JlcXVlc3QidAoMUHJvYmVDaGFubmVsEg8KB2NoYW5uZWwYASABKAkSDwoHZW5hYmxlZBgCIAEoCBIVCghwcm92aWRlchgDIAEoCUgAiAEBEhMKBnNlbmRlchgEIAEoCUgBiAEBQgsKCV9wcm92aWRlckIJCgdfc2VuZGVyImEKEkxpc3RQcm9iZXNSZXNwb25zZRILCgNhcHAYASABKAkSEQoJYXZhaWxhYmxlGAIgASgIEisKCGNoYW5uZWxzGAMgAygLMhkuY29tbXNndW4udjEuUHJvYmVDaGFubmVsIjgKEEV4cGVjdGVkUHJvdmlkZXISGwoEbmFtZRgBIAEoCUIIukgFcgMYyAFIAIgBAUIHCgVfbmFtZSJ9ChBTZW5kUHJvYmVSZXF1ZXN0EhkKB2NoYW5uZWwYASABKAlCCLpIBXIDGMgBEhQKAnRvGAIgASgJQgi6SAVyAxjAAhI4ChFleHBlY3RlZF9wcm92aWRlchgDIAEoCzIdLmNvbW1zZ3VuLnYxLkV4cGVjdGVkUHJvdmlkZXIiXQoRU2VuZFByb2JlUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRITCgttZXNzYWdlX2lkcxgCIAMoCRIRCglkdXBsaWNhdGUYAyABKAgSDAoEaGVsZBgEIAEoCDKTBgoPQ29tbXNndW5TZXJ2aWNlElIKCUdldFN0YXR1cxIdLmNvbW1zZ3VuLnYxLkdldFN0YXR1c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRTdGF0dXNSZXNwb25zZSIGirUYAhABElsKCEdldFN0YXRzEhwuY29tbXNndW4udjEuR2V0U3RhdHNSZXF1ZXN0Gh0uY29tbXNndW4udjEuR2V0U3RhdHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmcKDExpc3RNZXNzYWdlcxIgLmNvbW1zZ3VuLnYxLkxpc3RNZXNzYWdlc1JlcXVlc3QaIS5jb21tc2d1bi52MS5MaXN0TWVzc2FnZXNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmEKCkdldE1lc3NhZ2USHi5jb21tc2d1bi52MS5HZXRNZXNzYWdlUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkdldE1lc3NhZ2VSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl4KCUdldEZhY2V0cxIdLmNvbW1zZ3VuLnYxLkdldEZhY2V0c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRGYWNldHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmQKC0dldE92ZXJ2aWV3Eh8uY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXF1ZXN0GiAuY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl8KCkxpc3RQcm9iZXMSHi5jb21tc2d1bi52MS5MaXN0UHJvYmVzUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkxpc3RQcm9iZXNSZXNwb25zZSIQirUYDAoKcHJvYmU6c2VuZBJcCglTZW5kUHJvYmUSHS5jb21tc2d1bi52MS5TZW5kUHJvYmVSZXF1ZXN0Gh4uY29tbXNndW4udjEuU2VuZFByb2JlUmVzcG9uc2UiEIq1GAwKCnByb2JlOnNlbmRCOFo2Z2l0aHViLmNvbS9kYXZjczg2L2NvbW1zZ3VuL2dlbi9jb21tc2d1bi92MTtjb21tc2d1bnYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
 
 /**
  * @generated from message commsgun.v1.GetStatusRequest
  */
-export type GetStatusRequest = Message<"commsgun.v1.GetStatusRequest"> & {
+export type GetStatusRequest = Message$1<"commsgun.v1.GetStatusRequest"> & {
 };
 
 /**
@@ -47,12 +27,12 @@ export type GetStatusRequest = Message<"commsgun.v1.GetStatusRequest"> & {
  * Use `create(GetStatusRequestSchema)` to create a new message.
  */
 export const GetStatusRequestSchema: GenMessage<GetStatusRequest> = /*@__PURE__*/
-  messageDesc(file_commsgun_v1_commsgun, 1);
+  messageDesc(file_commsgun_v1_commsgun, 0);
 
 /**
  * @generated from message commsgun.v1.GetStatusResponse
  */
-export type GetStatusResponse = Message<"commsgun.v1.GetStatusResponse"> & {
+export type GetStatusResponse = Message$1<"commsgun.v1.GetStatusResponse"> & {
   /**
    * @generated from field: bool ok = 1;
    */
@@ -64,74 +44,860 @@ export type GetStatusResponse = Message<"commsgun.v1.GetStatusResponse"> & {
  * Use `create(GetStatusResponseSchema)` to create a new message.
  */
 export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 1);
+
+/**
+ * MessageFilter narrows a range of messages. to defaults to now, from to an hour before to; the range is at most 31
+ * days. Text filters match a substring, ignoring ASCII case; each is at most 200 bytes, refused as filter_too_long
+ * naming the first too long of app, error_type, recipient and sender (the legacy order), so not bounded here.
+ *
+ * @generated from message commsgun.v1.MessageFilter
+ */
+export type MessageFilter = Message$1<"commsgun.v1.MessageFilter"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp from = 1;
+   */
+  from?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp to = 2;
+   */
+  to?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string channel = 3;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string app = 4;
+   */
+  app: string;
+
+  /**
+   * @generated from field: string state = 5;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string error_type = 6;
+   */
+  errorType: string;
+
+  /**
+   * @generated from field: string recipient = 7;
+   */
+  recipient: string;
+
+  /**
+   * @generated from field: string sender = 8;
+   */
+  sender: string;
+};
+
+/**
+ * Describes the message commsgun.v1.MessageFilter.
+ * Use `create(MessageFilterSchema)` to create a new message.
+ */
+export const MessageFilterSchema: GenMessage<MessageFilter> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 2);
 
 /**
- * @generated from message commsgun.v1.CreateItemRequest
+ * @generated from message commsgun.v1.GetStatsRequest
  */
-export type CreateItemRequest = Message<"commsgun.v1.CreateItemRequest"> & {
+export type GetStatsRequest = Message$1<"commsgun.v1.GetStatsRequest"> & {
   /**
-   * @generated from field: string title = 1;
+   * @generated from field: commsgun.v1.MessageFilter filter = 1;
    */
-  title: string;
+  filter?: MessageFilter | undefined;
 };
 
 /**
- * Describes the message commsgun.v1.CreateItemRequest.
- * Use `create(CreateItemRequestSchema)` to create a new message.
+ * Describes the message commsgun.v1.GetStatsRequest.
+ * Use `create(GetStatsRequestSchema)` to create a new message.
  */
-export const CreateItemRequestSchema: GenMessage<CreateItemRequest> = /*@__PURE__*/
+export const GetStatsRequestSchema: GenMessage<GetStatsRequest> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 3);
 
 /**
- * @generated from message commsgun.v1.CreateItemResponse
+ * @generated from message commsgun.v1.Totals
  */
-export type CreateItemResponse = Message<"commsgun.v1.CreateItemResponse"> & {
+export type Totals = Message$1<"commsgun.v1.Totals"> & {
   /**
-   * @generated from field: commsgun.v1.Item item = 1;
+   * @generated from field: int64 enqueued = 1;
    */
-  item?: Item | undefined;
+  enqueued: bigint;
+
+  /**
+   * @generated from field: int64 sent = 2;
+   */
+  sent: bigint;
+
+  /**
+   * @generated from field: int64 delivered = 3;
+   */
+  delivered: bigint;
+
+  /**
+   * @generated from field: int64 bounced = 4;
+   */
+  bounced: bigint;
+
+  /**
+   * @generated from field: int64 complained = 5;
+   */
+  complained: bigint;
+
+  /**
+   * @generated from field: int64 failed = 6;
+   */
+  failed: bigint;
+
+  /**
+   * @generated from field: int64 expired = 7;
+   */
+  expired: bigint;
+
+  /**
+   * @generated from field: int64 retries = 8;
+   */
+  retries: bigint;
+
+  /**
+   * @generated from field: int64 queued_now = 9;
+   */
+  queuedNow: bigint;
 };
 
 /**
- * Describes the message commsgun.v1.CreateItemResponse.
- * Use `create(CreateItemResponseSchema)` to create a new message.
+ * Describes the message commsgun.v1.Totals.
+ * Use `create(TotalsSchema)` to create a new message.
  */
-export const CreateItemResponseSchema: GenMessage<CreateItemResponse> = /*@__PURE__*/
+export const TotalsSchema: GenMessage<Totals> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 4);
 
 /**
- * @generated from message commsgun.v1.ListItemsRequest
+ * @generated from message commsgun.v1.SeriesPoint
  */
-export type ListItemsRequest = Message<"commsgun.v1.ListItemsRequest"> & {
+export type SeriesPoint = Message$1<"commsgun.v1.SeriesPoint"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp t = 1;
+   */
+  t?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int64 enqueued = 2;
+   */
+  enqueued: bigint;
+
+  /**
+   * @generated from field: int64 sent = 3;
+   */
+  sent: bigint;
+
+  /**
+   * @generated from field: int64 delivered = 4;
+   */
+  delivered: bigint;
+
+  /**
+   * @generated from field: int64 bounced = 5;
+   */
+  bounced: bigint;
+
+  /**
+   * @generated from field: int64 complained = 6;
+   */
+  complained: bigint;
+
+  /**
+   * @generated from field: int64 failed = 7;
+   */
+  failed: bigint;
+
+  /**
+   * @generated from field: int64 expired = 8;
+   */
+  expired: bigint;
+
+  /**
+   * @generated from field: int64 retries = 9;
+   */
+  retries: bigint;
 };
 
 /**
- * Describes the message commsgun.v1.ListItemsRequest.
- * Use `create(ListItemsRequestSchema)` to create a new message.
+ * Describes the message commsgun.v1.SeriesPoint.
+ * Use `create(SeriesPointSchema)` to create a new message.
  */
-export const ListItemsRequestSchema: GenMessage<ListItemsRequest> = /*@__PURE__*/
+export const SeriesPointSchema: GenMessage<SeriesPoint> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 5);
 
 /**
- * @generated from message commsgun.v1.ListItemsResponse
+ * @generated from message commsgun.v1.Count
  */
-export type ListItemsResponse = Message<"commsgun.v1.ListItemsResponse"> & {
+export type Count = Message$1<"commsgun.v1.Count"> & {
   /**
-   * @generated from field: repeated commsgun.v1.Item items = 1;
+   * @generated from field: string key = 1;
    */
-  items: Item[];
+  key: string;
+
+  /**
+   * @generated from field: int64 count = 2;
+   */
+  count: bigint;
 };
 
 /**
- * Describes the message commsgun.v1.ListItemsResponse.
- * Use `create(ListItemsResponseSchema)` to create a new message.
+ * Describes the message commsgun.v1.Count.
+ * Use `create(CountSchema)` to create a new message.
  */
-export const ListItemsResponseSchema: GenMessage<ListItemsResponse> = /*@__PURE__*/
+export const CountSchema: GenMessage<Count> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 6);
 
 /**
- * CommsgunService is commsgun's API. Every method names who may call it.
+ * @generated from message commsgun.v1.GetStatsResponse
+ */
+export type GetStatsResponse = Message$1<"commsgun.v1.GetStatsResponse"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp from = 1;
+   */
+  from?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp to = 2;
+   */
+  to?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int64 bucket_seconds = 3;
+   */
+  bucketSeconds: bigint;
+
+  /**
+   * @generated from field: commsgun.v1.Totals totals = 4;
+   */
+  totals?: Totals | undefined;
+
+  /**
+   * @generated from field: repeated commsgun.v1.SeriesPoint series = 5;
+   */
+  series: SeriesPoint[];
+
+  /**
+   * @generated from field: repeated commsgun.v1.Count by_error_type = 6;
+   */
+  byErrorType: Count[];
+
+  /**
+   * @generated from field: repeated commsgun.v1.Count by_app = 7;
+   */
+  byApp: Count[];
+
+  /**
+   * @generated from field: repeated commsgun.v1.Count by_channel = 8;
+   */
+  byChannel: Count[];
+};
+
+/**
+ * Describes the message commsgun.v1.GetStatsResponse.
+ * Use `create(GetStatsResponseSchema)` to create a new message.
+ */
+export const GetStatsResponseSchema: GenMessage<GetStatsResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 7);
+
+/**
+ * Message is one recipient's message, never its body.
+ *
+ * @generated from message commsgun.v1.Message
+ */
+export type Message = Message$1<"commsgun.v1.Message"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string request_id = 2;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string app = 3;
+   */
+  app: string;
+
+  /**
+   * @generated from field: string channel = 4;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string recipient = 5;
+   */
+  recipient: string;
+
+  /**
+   * @generated from field: string sender = 6;
+   */
+  sender: string;
+
+  /**
+   * @generated from field: string state = 7;
+   */
+  state: string;
+
+  /**
+   * @generated from field: optional string hold_reason = 8;
+   */
+  holdReason?: string | undefined;
+
+  /**
+   * @generated from field: int64 attempts = 9;
+   */
+  attempts: bigint;
+
+  /**
+   * @generated from field: optional string error_type = 10;
+   */
+  errorType?: string | undefined;
+
+  /**
+   * @generated from field: optional string provider = 11;
+   */
+  provider?: string | undefined;
+
+  /**
+   * @generated from field: optional string provider_message_id = 12;
+   */
+  providerMessageId?: string | undefined;
+
+  /**
+   * @generated from field: int64 body_bytes = 13;
+   */
+  bodyBytes: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 14;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp sent_at = 15;
+   */
+  sentAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp final_at = 16;
+   */
+  finalAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 17;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp next_attempt_at = 18;
+   */
+  nextAttemptAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string source_ip = 19;
+   */
+  sourceIp: string;
+};
+
+/**
+ * Describes the message commsgun.v1.Message.
+ * Use `create(MessageSchema)` to create a new message.
+ */
+export const MessageSchema: GenMessage<Message> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 8);
+
+/**
+ * @generated from message commsgun.v1.Attempt
+ */
+export type Attempt = Message$1<"commsgun.v1.Attempt"> & {
+  /**
+   * @generated from field: int64 n = 1;
+   */
+  n: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 2;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int64 duration_ms = 3;
+   */
+  durationMs: bigint;
+
+  /**
+   * @generated from field: string outcome = 4;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: optional string error_type = 5;
+   */
+  errorType?: string | undefined;
+
+  /**
+   * @generated from field: optional int64 provider_status = 6;
+   */
+  providerStatus?: bigint | undefined;
+
+  /**
+   * @generated from field: optional string provider_error = 7;
+   */
+  providerError?: string | undefined;
+
+  /**
+   * @generated from field: string message = 8;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message commsgun.v1.Attempt.
+ * Use `create(AttemptSchema)` to create a new message.
+ */
+export const AttemptSchema: GenMessage<Attempt> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 9);
+
+/**
+ * @generated from message commsgun.v1.ListMessagesRequest
+ */
+export type ListMessagesRequest = Message$1<"commsgun.v1.ListMessagesRequest"> & {
+  /**
+   * @generated from field: commsgun.v1.MessageFilter filter = 1;
+   */
+  filter?: MessageFilter | undefined;
+
+  /**
+   * The previous page's next_cursor; empty for the first page.
+   *
+   * @generated from field: string cursor = 2;
+   */
+  cursor: string;
+};
+
+/**
+ * Describes the message commsgun.v1.ListMessagesRequest.
+ * Use `create(ListMessagesRequestSchema)` to create a new message.
+ */
+export const ListMessagesRequestSchema: GenMessage<ListMessagesRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 10);
+
+/**
+ * @generated from message commsgun.v1.ListMessagesResponse
+ */
+export type ListMessagesResponse = Message$1<"commsgun.v1.ListMessagesResponse"> & {
+  /**
+   * @generated from field: repeated commsgun.v1.Message items = 1;
+   */
+  items: Message[];
+
+  /**
+   * Empty on the last page.
+   *
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor: string;
+};
+
+/**
+ * Describes the message commsgun.v1.ListMessagesResponse.
+ * Use `create(ListMessagesResponseSchema)` to create a new message.
+ */
+export const ListMessagesResponseSchema: GenMessage<ListMessagesResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 11);
+
+/**
+ * @generated from message commsgun.v1.GetMessageRequest
+ */
+export type GetMessageRequest = Message$1<"commsgun.v1.GetMessageRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message commsgun.v1.GetMessageRequest.
+ * Use `create(GetMessageRequestSchema)` to create a new message.
+ */
+export const GetMessageRequestSchema: GenMessage<GetMessageRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 12);
+
+/**
+ * @generated from message commsgun.v1.GetMessageResponse
+ */
+export type GetMessageResponse = Message$1<"commsgun.v1.GetMessageResponse"> & {
+  /**
+   * @generated from field: commsgun.v1.Message message = 1;
+   */
+  message?: Message | undefined;
+
+  /**
+   * @generated from field: repeated commsgun.v1.Attempt attempts = 2;
+   */
+  attempts: Attempt[];
+};
+
+/**
+ * Describes the message commsgun.v1.GetMessageResponse.
+ * Use `create(GetMessageResponseSchema)` to create a new message.
+ */
+export const GetMessageResponseSchema: GenMessage<GetMessageResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 13);
+
+/**
+ * @generated from message commsgun.v1.GetFacetsRequest
+ */
+export type GetFacetsRequest = Message$1<"commsgun.v1.GetFacetsRequest"> & {
+};
+
+/**
+ * Describes the message commsgun.v1.GetFacetsRequest.
+ * Use `create(GetFacetsRequestSchema)` to create a new message.
+ */
+export const GetFacetsRequestSchema: GenMessage<GetFacetsRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 14);
+
+/**
+ * @generated from message commsgun.v1.GetFacetsResponse
+ */
+export type GetFacetsResponse = Message$1<"commsgun.v1.GetFacetsResponse"> & {
+  /**
+   * @generated from field: repeated string apps = 1;
+   */
+  apps: string[];
+
+  /**
+   * @generated from field: repeated string senders = 2;
+   */
+  senders: string[];
+
+  /**
+   * @generated from field: repeated string error_types = 3;
+   */
+  errorTypes: string[];
+
+  /**
+   * @generated from field: repeated string channels = 4;
+   */
+  channels: string[];
+
+  /**
+   * @generated from field: repeated string states = 5;
+   */
+  states: string[];
+};
+
+/**
+ * Describes the message commsgun.v1.GetFacetsResponse.
+ * Use `create(GetFacetsResponseSchema)` to create a new message.
+ */
+export const GetFacetsResponseSchema: GenMessage<GetFacetsResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 15);
+
+/**
+ * @generated from message commsgun.v1.GetOverviewRequest
+ */
+export type GetOverviewRequest = Message$1<"commsgun.v1.GetOverviewRequest"> & {
+};
+
+/**
+ * Describes the message commsgun.v1.GetOverviewRequest.
+ * Use `create(GetOverviewRequestSchema)` to create a new message.
+ */
+export const GetOverviewRequestSchema: GenMessage<GetOverviewRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 16);
+
+/**
+ * @generated from message commsgun.v1.Usage
+ */
+export type Usage = Message$1<"commsgun.v1.Usage"> & {
+  /**
+   * @generated from field: int64 used = 1;
+   */
+  used: bigint;
+
+  /**
+   * @generated from field: int64 limit = 2;
+   */
+  limit: bigint;
+};
+
+/**
+ * Describes the message commsgun.v1.Usage.
+ * Use `create(UsageSchema)` to create a new message.
+ */
+export const UsageSchema: GenMessage<Usage> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 17);
+
+/**
+ * @generated from message commsgun.v1.DayUsage
+ */
+export type DayUsage = Message$1<"commsgun.v1.DayUsage"> & {
+  /**
+   * @generated from field: int64 used = 1;
+   */
+  used: bigint;
+
+  /**
+   * @generated from field: int64 limit = 2;
+   */
+  limit: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp resets_at = 3;
+   */
+  resetsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.DayUsage.
+ * Use `create(DayUsageSchema)` to create a new message.
+ */
+export const DayUsageSchema: GenMessage<DayUsage> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 18);
+
+/**
+ * @generated from message commsgun.v1.ProviderStatus
+ */
+export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: commsgun.v1.Usage minute = 3;
+   */
+  minute?: Usage | undefined;
+
+  /**
+   * @generated from field: commsgun.v1.DayUsage day = 4;
+   */
+  day?: DayUsage | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp paused_until = 5;
+   */
+  pausedUntil?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional string pause_reason = 6;
+   */
+  pauseReason?: string | undefined;
+
+  /**
+   * @generated from field: int64 held = 7;
+   */
+  held: bigint;
+};
+
+/**
+ * Describes the message commsgun.v1.ProviderStatus.
+ * Use `create(ProviderStatusSchema)` to create a new message.
+ */
+export const ProviderStatusSchema: GenMessage<ProviderStatus> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 19);
+
+/**
+ * @generated from message commsgun.v1.GetOverviewResponse
+ */
+export type GetOverviewResponse = Message$1<"commsgun.v1.GetOverviewResponse"> & {
+  /**
+   * @generated from field: int64 queue_depth = 1;
+   */
+  queueDepth: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp oldest_waiting_at = 2;
+   */
+  oldestWaitingAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated commsgun.v1.ProviderStatus providers = 3;
+   */
+  providers: ProviderStatus[];
+};
+
+/**
+ * Describes the message commsgun.v1.GetOverviewResponse.
+ * Use `create(GetOverviewResponseSchema)` to create a new message.
+ */
+export const GetOverviewResponseSchema: GenMessage<GetOverviewResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 20);
+
+/**
+ * @generated from message commsgun.v1.ListProbesRequest
+ */
+export type ListProbesRequest = Message$1<"commsgun.v1.ListProbesRequest"> & {
+};
+
+/**
+ * Describes the message commsgun.v1.ListProbesRequest.
+ * Use `create(ListProbesRequestSchema)` to create a new message.
+ */
+export const ListProbesRequestSchema: GenMessage<ListProbesRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 21);
+
+/**
+ * @generated from message commsgun.v1.ProbeChannel
+ */
+export type ProbeChannel = Message$1<"commsgun.v1.ProbeChannel"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: bool enabled = 2;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: optional string provider = 3;
+   */
+  provider?: string | undefined;
+
+  /**
+   * @generated from field: optional string sender = 4;
+   */
+  sender?: string | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.ProbeChannel.
+ * Use `create(ProbeChannelSchema)` to create a new message.
+ */
+export const ProbeChannelSchema: GenMessage<ProbeChannel> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 22);
+
+/**
+ * @generated from message commsgun.v1.ListProbesResponse
+ */
+export type ListProbesResponse = Message$1<"commsgun.v1.ListProbesResponse"> & {
+  /**
+   * @generated from field: string app = 1;
+   */
+  app: string;
+
+  /**
+   * @generated from field: bool available = 2;
+   */
+  available: boolean;
+
+  /**
+   * @generated from field: repeated commsgun.v1.ProbeChannel channels = 3;
+   */
+  channels: ProbeChannel[];
+};
+
+/**
+ * Describes the message commsgun.v1.ListProbesResponse.
+ * Use `create(ListProbesResponseSchema)` to create a new message.
+ */
+export const ListProbesResponseSchema: GenMessage<ListProbesResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 23);
+
+/**
+ * ExpectedProvider is the provider the caller saw in ListProbes; a different one refuses the probe. name unset
+ * expects the channel to have none.
+ *
+ * @generated from message commsgun.v1.ExpectedProvider
+ */
+export type ExpectedProvider = Message$1<"commsgun.v1.ExpectedProvider"> & {
+  /**
+   * @generated from field: optional string name = 1;
+   */
+  name?: string | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.ExpectedProvider.
+ * Use `create(ExpectedProviderSchema)` to create a new message.
+ */
+export const ExpectedProviderSchema: GenMessage<ExpectedProvider> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 24);
+
+/**
+ * @generated from message commsgun.v1.SendProbeRequest
+ */
+export type SendProbeRequest = Message$1<"commsgun.v1.SendProbeRequest"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * Required: unset refuses with provider_required.
+   *
+   * @generated from field: commsgun.v1.ExpectedProvider expected_provider = 3;
+   */
+  expectedProvider?: ExpectedProvider | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.SendProbeRequest.
+ * Use `create(SendProbeRequestSchema)` to create a new message.
+ */
+export const SendProbeRequestSchema: GenMessage<SendProbeRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 25);
+
+/**
+ * @generated from message commsgun.v1.SendProbeResponse
+ */
+export type SendProbeResponse = Message$1<"commsgun.v1.SendProbeResponse"> & {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: repeated string message_ids = 2;
+   */
+  messageIds: string[];
+
+  /**
+   * @generated from field: bool duplicate = 3;
+   */
+  duplicate: boolean;
+
+  /**
+   * @generated from field: bool held = 4;
+   */
+  held: boolean;
+};
+
+/**
+ * Describes the message commsgun.v1.SendProbeResponse.
+ * Use `create(SendProbeResponseSchema)` to create a new message.
+ */
+export const SendProbeResponseSchema: GenMessage<SendProbeResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 26);
+
+/**
+ * CommsgunService is commsgun's admin API, the legacy /admin/v1 JSON API on 9201 as RPCs. Every method names who may
+ * call it. A refusal's Connect message is a stable error name (invalid_range, provider_mismatch, rate_limited, ...),
+ * with a google.rpc.BadRequest field, RetryInfo delay or QuotaFailure window where today's answer carries one.
  *
  * @generated from service commsgun.v1.CommsgunService
  */
@@ -147,24 +913,76 @@ export const CommsgunService: GenService<{
     output: typeof GetStatusResponseSchema;
   },
   /**
-   * Adds an item.
+   * The outcome totals, time series and breakdowns over a filtered range (legacy GET /admin/v1/stats).
    *
-   * @generated from rpc commsgun.v1.CommsgunService.CreateItem
+   * @generated from rpc commsgun.v1.CommsgunService.GetStats
    */
-  createItem: {
+  getStats: {
     methodKind: "unary";
-    input: typeof CreateItemRequestSchema;
-    output: typeof CreateItemResponseSchema;
+    input: typeof GetStatsRequestSchema;
+    output: typeof GetStatsResponseSchema;
   },
   /**
-   * Lists the items the caller may see. Also an MCP tool, served when tenantkit.yaml's parts hold mcp.
+   * A page of messages, newest first, without bodies (legacy GET /admin/v1/messages).
    *
-   * @generated from rpc commsgun.v1.CommsgunService.ListItems
+   * @generated from rpc commsgun.v1.CommsgunService.ListMessages
    */
-  listItems: {
+  listMessages: {
     methodKind: "unary";
-    input: typeof ListItemsRequestSchema;
-    output: typeof ListItemsResponseSchema;
+    input: typeof ListMessagesRequestSchema;
+    output: typeof ListMessagesResponseSchema;
+  },
+  /**
+   * One message and its attempts (legacy GET /admin/v1/messages/{id}).
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.GetMessage
+   */
+  getMessage: {
+    methodKind: "unary";
+    input: typeof GetMessageRequestSchema;
+    output: typeof GetMessageResponseSchema;
+  },
+  /**
+   * The distinct apps, senders and error types present, and every channel and state (legacy GET /admin/v1/facets).
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.GetFacets
+   */
+  getFacets: {
+    methodKind: "unary";
+    input: typeof GetFacetsRequestSchema;
+    output: typeof GetFacetsResponseSchema;
+  },
+  /**
+   * Queue depth, the oldest waiting message, and each provider's usage, pause and held messages (legacy GET
+   * /admin/v1/overview).
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.GetOverview
+   */
+  getOverview: {
+    methodKind: "unary";
+    input: typeof GetOverviewRequestSchema;
+    output: typeof GetOverviewResponseSchema;
+  },
+  /**
+   * What a probe may send: app ops's channels, their providers and senders (legacy GET /admin/v1/probes).
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.ListProbes
+   */
+  listProbes: {
+    methodKind: "unary";
+    input: typeof ListProbesRequestSchema;
+    output: typeof ListProbesResponseSchema;
+  },
+  /**
+   * Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
+   * Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.SendProbe
+   */
+  sendProbe: {
+    methodKind: "unary";
+    input: typeof SendProbeRequestSchema;
+    output: typeof SendProbeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_commsgun_v1_commsgun, 0);

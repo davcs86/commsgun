@@ -8,14 +8,19 @@ import (
 )
 
 const (
-	PermItemRead  = "item:read"
-	PermItemWrite = "item:write"
+	PermMessageRead = "message:read"
+	PermProbeSend   = "probe:send"
 )
 
 var Methods = map[string]rpc.MethodAccess{
-	"/commsgun.v1.CommsgunService/GetStatus":  {Public: true},
-	"/commsgun.v1.CommsgunService/CreateItem": {Permission: PermItemWrite},
-	"/commsgun.v1.CommsgunService/ListItems":  {Permission: PermItemRead, MCPTool: true},
+	"/commsgun.v1.CommsgunService/GetStatus":    {Public: true},
+	"/commsgun.v1.CommsgunService/GetStats":     {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/ListMessages": {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetMessage":   {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetFacets":    {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetOverview":  {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/ListProbes":   {Permission: PermProbeSend},
+	"/commsgun.v1.CommsgunService/SendProbe":    {Permission: PermProbeSend},
 }
 
 // MCPTools is mcp_tools.gen.json: the package's methods exposed as MCP tools.

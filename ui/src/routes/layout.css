@@ -3,3 +3,36 @@
 
 /* Restyle the kit by overriding its palette tokens here, light and dark, as the README of @hom3lab/tenant-kit-ui
    shows; never its other tokens or its component classes. */
+
+/* The palette is the kit's default. These are category hues (COMPONENTS §11): the outcome chart's marks, each at
+   3:1 on the card and apart in lightness from its neighbour in the stack (src/lib/outcome-colors.test.ts). */
+:root {
+	--outcome-delivered: oklch(0.56 0.15 150);
+	--outcome-complained: oklch(0.44 0.17 305);
+	--outcome-bounced: oklch(0.64 0.16 55);
+	--outcome-failed: oklch(0.53 0.21 27);
+	--outcome-expired: oklch(0.6 0 0);
+}
+:root[data-theme='dark'] {
+	--outcome-delivered: oklch(0.76 0.17 150);
+	--outcome-complained: oklch(0.58 0.17 305);
+	--outcome-bounced: oklch(0.82 0.15 70);
+	--outcome-failed: oklch(0.66 0.2 25);
+	--outcome-expired: oklch(0.7 0 0);
+}
+:root[data-resolved='dark'] {
+	--outcome-delivered: oklch(0.76 0.17 150);
+	--outcome-complained: oklch(0.58 0.17 305);
+	--outcome-bounced: oklch(0.82 0.15 70);
+	--outcome-failed: oklch(0.66 0.2 25);
+	--outcome-expired: oklch(0.7 0 0);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--outcome-delivered: oklch(0.76 0.17 150);
+		--outcome-complained: oklch(0.58 0.17 305);
+		--outcome-bounced: oklch(0.82 0.15 70);
+		--outcome-failed: oklch(0.66 0.2 25);
+		--outcome-expired: oklch(0.7 0 0);
+	}
+}

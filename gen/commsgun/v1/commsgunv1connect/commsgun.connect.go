@@ -36,22 +36,49 @@ const (
 	// CommsgunServiceGetStatusProcedure is the fully-qualified name of the CommsgunService's GetStatus
 	// RPC.
 	CommsgunServiceGetStatusProcedure = "/commsgun.v1.CommsgunService/GetStatus"
-	// CommsgunServiceCreateItemProcedure is the fully-qualified name of the CommsgunService's
-	// CreateItem RPC.
-	CommsgunServiceCreateItemProcedure = "/commsgun.v1.CommsgunService/CreateItem"
-	// CommsgunServiceListItemsProcedure is the fully-qualified name of the CommsgunService's ListItems
+	// CommsgunServiceGetStatsProcedure is the fully-qualified name of the CommsgunService's GetStats
 	// RPC.
-	CommsgunServiceListItemsProcedure = "/commsgun.v1.CommsgunService/ListItems"
+	CommsgunServiceGetStatsProcedure = "/commsgun.v1.CommsgunService/GetStats"
+	// CommsgunServiceListMessagesProcedure is the fully-qualified name of the CommsgunService's
+	// ListMessages RPC.
+	CommsgunServiceListMessagesProcedure = "/commsgun.v1.CommsgunService/ListMessages"
+	// CommsgunServiceGetMessageProcedure is the fully-qualified name of the CommsgunService's
+	// GetMessage RPC.
+	CommsgunServiceGetMessageProcedure = "/commsgun.v1.CommsgunService/GetMessage"
+	// CommsgunServiceGetFacetsProcedure is the fully-qualified name of the CommsgunService's GetFacets
+	// RPC.
+	CommsgunServiceGetFacetsProcedure = "/commsgun.v1.CommsgunService/GetFacets"
+	// CommsgunServiceGetOverviewProcedure is the fully-qualified name of the CommsgunService's
+	// GetOverview RPC.
+	CommsgunServiceGetOverviewProcedure = "/commsgun.v1.CommsgunService/GetOverview"
+	// CommsgunServiceListProbesProcedure is the fully-qualified name of the CommsgunService's
+	// ListProbes RPC.
+	CommsgunServiceListProbesProcedure = "/commsgun.v1.CommsgunService/ListProbes"
+	// CommsgunServiceSendProbeProcedure is the fully-qualified name of the CommsgunService's SendProbe
+	// RPC.
+	CommsgunServiceSendProbeProcedure = "/commsgun.v1.CommsgunService/SendProbe"
 )
 
 // CommsgunServiceClient is a client for the commsgun.v1.CommsgunService service.
 type CommsgunServiceClient interface {
 	// Reports that the service is up. Anyone may call.
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
-	// Adds an item.
-	CreateItem(context.Context, *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error)
-	// Lists the items the caller may see. Also an MCP tool, served when tenantkit.yaml's parts hold mcp.
-	ListItems(context.Context, *connect.Request[v1.ListItemsRequest]) (*connect.Response[v1.ListItemsResponse], error)
+	// The outcome totals, time series and breakdowns over a filtered range (legacy GET /admin/v1/stats).
+	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
+	// A page of messages, newest first, without bodies (legacy GET /admin/v1/messages).
+	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	// One message and its attempts (legacy GET /admin/v1/messages/{id}).
+	GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error)
+	// The distinct apps, senders and error types present, and every channel and state (legacy GET /admin/v1/facets).
+	GetFacets(context.Context, *connect.Request[v1.GetFacetsRequest]) (*connect.Response[v1.GetFacetsResponse], error)
+	// Queue depth, the oldest waiting message, and each provider's usage, pause and held messages (legacy GET
+	// /admin/v1/overview).
+	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
+	// What a probe may send: app ops's channels, their providers and senders (legacy GET /admin/v1/probes).
+	ListProbes(context.Context, *connect.Request[v1.ListProbesRequest]) (*connect.Response[v1.ListProbesResponse], error)
+	// Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
+	// Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
+	SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error)
 }
 
 // NewCommsgunServiceClient constructs a client for the commsgun.v1.CommsgunService service. By
@@ -71,16 +98,46 @@ func NewCommsgunServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(commsgunServiceMethods.ByName("GetStatus")),
 			connect.WithClientOptions(opts...),
 		),
-		createItem: connect.NewClient[v1.CreateItemRequest, v1.CreateItemResponse](
+		getStats: connect.NewClient[v1.GetStatsRequest, v1.GetStatsResponse](
 			httpClient,
-			baseURL+CommsgunServiceCreateItemProcedure,
-			connect.WithSchema(commsgunServiceMethods.ByName("CreateItem")),
+			baseURL+CommsgunServiceGetStatsProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("GetStats")),
 			connect.WithClientOptions(opts...),
 		),
-		listItems: connect.NewClient[v1.ListItemsRequest, v1.ListItemsResponse](
+		listMessages: connect.NewClient[v1.ListMessagesRequest, v1.ListMessagesResponse](
 			httpClient,
-			baseURL+CommsgunServiceListItemsProcedure,
-			connect.WithSchema(commsgunServiceMethods.ByName("ListItems")),
+			baseURL+CommsgunServiceListMessagesProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("ListMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessage: connect.NewClient[v1.GetMessageRequest, v1.GetMessageResponse](
+			httpClient,
+			baseURL+CommsgunServiceGetMessageProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("GetMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		getFacets: connect.NewClient[v1.GetFacetsRequest, v1.GetFacetsResponse](
+			httpClient,
+			baseURL+CommsgunServiceGetFacetsProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("GetFacets")),
+			connect.WithClientOptions(opts...),
+		),
+		getOverview: connect.NewClient[v1.GetOverviewRequest, v1.GetOverviewResponse](
+			httpClient,
+			baseURL+CommsgunServiceGetOverviewProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("GetOverview")),
+			connect.WithClientOptions(opts...),
+		),
+		listProbes: connect.NewClient[v1.ListProbesRequest, v1.ListProbesResponse](
+			httpClient,
+			baseURL+CommsgunServiceListProbesProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("ListProbes")),
+			connect.WithClientOptions(opts...),
+		),
+		sendProbe: connect.NewClient[v1.SendProbeRequest, v1.SendProbeResponse](
+			httpClient,
+			baseURL+CommsgunServiceSendProbeProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("SendProbe")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -88,9 +145,14 @@ func NewCommsgunServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // commsgunServiceClient implements CommsgunServiceClient.
 type commsgunServiceClient struct {
-	getStatus  *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
-	createItem *connect.Client[v1.CreateItemRequest, v1.CreateItemResponse]
-	listItems  *connect.Client[v1.ListItemsRequest, v1.ListItemsResponse]
+	getStatus    *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
+	getStats     *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
+	listMessages *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
+	getMessage   *connect.Client[v1.GetMessageRequest, v1.GetMessageResponse]
+	getFacets    *connect.Client[v1.GetFacetsRequest, v1.GetFacetsResponse]
+	getOverview  *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
+	listProbes   *connect.Client[v1.ListProbesRequest, v1.ListProbesResponse]
+	sendProbe    *connect.Client[v1.SendProbeRequest, v1.SendProbeResponse]
 }
 
 // GetStatus calls commsgun.v1.CommsgunService.GetStatus.
@@ -98,24 +160,61 @@ func (c *commsgunServiceClient) GetStatus(ctx context.Context, req *connect.Requ
 	return c.getStatus.CallUnary(ctx, req)
 }
 
-// CreateItem calls commsgun.v1.CommsgunService.CreateItem.
-func (c *commsgunServiceClient) CreateItem(ctx context.Context, req *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error) {
-	return c.createItem.CallUnary(ctx, req)
+// GetStats calls commsgun.v1.CommsgunService.GetStats.
+func (c *commsgunServiceClient) GetStats(ctx context.Context, req *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
+	return c.getStats.CallUnary(ctx, req)
 }
 
-// ListItems calls commsgun.v1.CommsgunService.ListItems.
-func (c *commsgunServiceClient) ListItems(ctx context.Context, req *connect.Request[v1.ListItemsRequest]) (*connect.Response[v1.ListItemsResponse], error) {
-	return c.listItems.CallUnary(ctx, req)
+// ListMessages calls commsgun.v1.CommsgunService.ListMessages.
+func (c *commsgunServiceClient) ListMessages(ctx context.Context, req *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
+	return c.listMessages.CallUnary(ctx, req)
+}
+
+// GetMessage calls commsgun.v1.CommsgunService.GetMessage.
+func (c *commsgunServiceClient) GetMessage(ctx context.Context, req *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error) {
+	return c.getMessage.CallUnary(ctx, req)
+}
+
+// GetFacets calls commsgun.v1.CommsgunService.GetFacets.
+func (c *commsgunServiceClient) GetFacets(ctx context.Context, req *connect.Request[v1.GetFacetsRequest]) (*connect.Response[v1.GetFacetsResponse], error) {
+	return c.getFacets.CallUnary(ctx, req)
+}
+
+// GetOverview calls commsgun.v1.CommsgunService.GetOverview.
+func (c *commsgunServiceClient) GetOverview(ctx context.Context, req *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error) {
+	return c.getOverview.CallUnary(ctx, req)
+}
+
+// ListProbes calls commsgun.v1.CommsgunService.ListProbes.
+func (c *commsgunServiceClient) ListProbes(ctx context.Context, req *connect.Request[v1.ListProbesRequest]) (*connect.Response[v1.ListProbesResponse], error) {
+	return c.listProbes.CallUnary(ctx, req)
+}
+
+// SendProbe calls commsgun.v1.CommsgunService.SendProbe.
+func (c *commsgunServiceClient) SendProbe(ctx context.Context, req *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error) {
+	return c.sendProbe.CallUnary(ctx, req)
 }
 
 // CommsgunServiceHandler is an implementation of the commsgun.v1.CommsgunService service.
 type CommsgunServiceHandler interface {
 	// Reports that the service is up. Anyone may call.
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
-	// Adds an item.
-	CreateItem(context.Context, *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error)
-	// Lists the items the caller may see. Also an MCP tool, served when tenantkit.yaml's parts hold mcp.
-	ListItems(context.Context, *connect.Request[v1.ListItemsRequest]) (*connect.Response[v1.ListItemsResponse], error)
+	// The outcome totals, time series and breakdowns over a filtered range (legacy GET /admin/v1/stats).
+	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
+	// A page of messages, newest first, without bodies (legacy GET /admin/v1/messages).
+	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	// One message and its attempts (legacy GET /admin/v1/messages/{id}).
+	GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error)
+	// The distinct apps, senders and error types present, and every channel and state (legacy GET /admin/v1/facets).
+	GetFacets(context.Context, *connect.Request[v1.GetFacetsRequest]) (*connect.Response[v1.GetFacetsResponse], error)
+	// Queue depth, the oldest waiting message, and each provider's usage, pause and held messages (legacy GET
+	// /admin/v1/overview).
+	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
+	// What a probe may send: app ops's channels, their providers and senders (legacy GET /admin/v1/probes).
+	ListProbes(context.Context, *connect.Request[v1.ListProbesRequest]) (*connect.Response[v1.ListProbesResponse], error)
+	// Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
+	// Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
+	SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error)
 }
 
 // NewCommsgunServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -131,26 +230,66 @@ func NewCommsgunServiceHandler(svc CommsgunServiceHandler, opts ...connect.Handl
 		connect.WithSchema(commsgunServiceMethods.ByName("GetStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
-	commsgunServiceCreateItemHandler := connect.NewUnaryHandler(
-		CommsgunServiceCreateItemProcedure,
-		svc.CreateItem,
-		connect.WithSchema(commsgunServiceMethods.ByName("CreateItem")),
+	commsgunServiceGetStatsHandler := connect.NewUnaryHandler(
+		CommsgunServiceGetStatsProcedure,
+		svc.GetStats,
+		connect.WithSchema(commsgunServiceMethods.ByName("GetStats")),
 		connect.WithHandlerOptions(opts...),
 	)
-	commsgunServiceListItemsHandler := connect.NewUnaryHandler(
-		CommsgunServiceListItemsProcedure,
-		svc.ListItems,
-		connect.WithSchema(commsgunServiceMethods.ByName("ListItems")),
+	commsgunServiceListMessagesHandler := connect.NewUnaryHandler(
+		CommsgunServiceListMessagesProcedure,
+		svc.ListMessages,
+		connect.WithSchema(commsgunServiceMethods.ByName("ListMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceGetMessageHandler := connect.NewUnaryHandler(
+		CommsgunServiceGetMessageProcedure,
+		svc.GetMessage,
+		connect.WithSchema(commsgunServiceMethods.ByName("GetMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceGetFacetsHandler := connect.NewUnaryHandler(
+		CommsgunServiceGetFacetsProcedure,
+		svc.GetFacets,
+		connect.WithSchema(commsgunServiceMethods.ByName("GetFacets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceGetOverviewHandler := connect.NewUnaryHandler(
+		CommsgunServiceGetOverviewProcedure,
+		svc.GetOverview,
+		connect.WithSchema(commsgunServiceMethods.ByName("GetOverview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceListProbesHandler := connect.NewUnaryHandler(
+		CommsgunServiceListProbesProcedure,
+		svc.ListProbes,
+		connect.WithSchema(commsgunServiceMethods.ByName("ListProbes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceSendProbeHandler := connect.NewUnaryHandler(
+		CommsgunServiceSendProbeProcedure,
+		svc.SendProbe,
+		connect.WithSchema(commsgunServiceMethods.ByName("SendProbe")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/commsgun.v1.CommsgunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommsgunServiceGetStatusProcedure:
 			commsgunServiceGetStatusHandler.ServeHTTP(w, r)
-		case CommsgunServiceCreateItemProcedure:
-			commsgunServiceCreateItemHandler.ServeHTTP(w, r)
-		case CommsgunServiceListItemsProcedure:
-			commsgunServiceListItemsHandler.ServeHTTP(w, r)
+		case CommsgunServiceGetStatsProcedure:
+			commsgunServiceGetStatsHandler.ServeHTTP(w, r)
+		case CommsgunServiceListMessagesProcedure:
+			commsgunServiceListMessagesHandler.ServeHTTP(w, r)
+		case CommsgunServiceGetMessageProcedure:
+			commsgunServiceGetMessageHandler.ServeHTTP(w, r)
+		case CommsgunServiceGetFacetsProcedure:
+			commsgunServiceGetFacetsHandler.ServeHTTP(w, r)
+		case CommsgunServiceGetOverviewProcedure:
+			commsgunServiceGetOverviewHandler.ServeHTTP(w, r)
+		case CommsgunServiceListProbesProcedure:
+			commsgunServiceListProbesHandler.ServeHTTP(w, r)
+		case CommsgunServiceSendProbeProcedure:
+			commsgunServiceSendProbeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -164,10 +303,30 @@ func (UnimplementedCommsgunServiceHandler) GetStatus(context.Context, *connect.R
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.GetStatus is not implemented"))
 }
 
-func (UnimplementedCommsgunServiceHandler) CreateItem(context.Context, *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.CreateItem is not implemented"))
+func (UnimplementedCommsgunServiceHandler) GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.GetStats is not implemented"))
 }
 
-func (UnimplementedCommsgunServiceHandler) ListItems(context.Context, *connect.Request[v1.ListItemsRequest]) (*connect.Response[v1.ListItemsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.ListItems is not implemented"))
+func (UnimplementedCommsgunServiceHandler) ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.ListMessages is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.GetMessage is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) GetFacets(context.Context, *connect.Request[v1.GetFacetsRequest]) (*connect.Response[v1.GetFacetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.GetFacets is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.GetOverview is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) ListProbes(context.Context, *connect.Request[v1.ListProbesRequest]) (*connect.Response[v1.ListProbesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.ListProbes is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.SendProbe is not implemented"))
 }

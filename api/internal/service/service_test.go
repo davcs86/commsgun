@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/app"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
@@ -24,8 +25,12 @@ import (
 	kitstore "github.com/davcs86/homelab-tenant-kit/go/store"
 
 	aclfiles "github.com/davcs86/commsgun/api/acl"
+	"github.com/davcs86/commsgun/api/internal/clock"
+	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/service"
 	"github.com/davcs86/commsgun/api/internal/store/migrations"
+	"github.com/davcs86/commsgun/api/internal/worker"
 	apiv1 "github.com/davcs86/commsgun/gen/commsgun/v1"
 	apiv1connect "github.com/davcs86/commsgun/gen/commsgun/v1/commsgunv1connect"
 )
@@ -34,6 +39,8 @@ const internalToken = "test-internal-token-0123456789abcdef"
 
 type env struct {
 	db       *kitstore.DB
+	rt       *service.Runtime
+	clk      *clock.Fake
 	sessions identityv1connect.SessionServiceClient
 	client   apiv1connect.CommsgunServiceClient
 	log      *syncBuffer
@@ -57,9 +64,40 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// newEnv serves the service and the kit's session service behind the kit's real chain over a fresh,
-// migrated database.
-func newEnv(t *testing.T) env {
+// now is the services' clock at the start of each test.
+var now = time.Date(2026, 11, 13, 12, 0, 30, 0, time.UTC)
+
+const opsSender = "Ops <ops@example.com>"
+
+// testConfig is a COMMSGUN_CONFIG with app1 and, when ops, the probe's app ops (sms too when sms); email goes through
+// the fake provider and sms has none, so an sms probe is held.
+func testConfig(ops, sms bool) string {
+	apps := `{"id":"app1","channels":{"email":{"per_minute":10,"per_day":10,"senders":["s@x.com"],"default_sender":"s@x.com"}}}`
+	if ops {
+		chs := `"email":{"per_minute":2,"per_day":5,"senders":["` + opsSender + `"],"default_sender":"` + opsSender + `"}`
+		if sms {
+			chs += `,"sms":{"per_minute":5,"per_day":50}`
+		}
+		apps += `,{"id":"ops","channels":{` + chs + `}}`
+	}
+	return `{"apps":[` + apps + `],"providers":{"email":{"name":"fake","per_minute":60,"per_day":100},"sms":null}}`
+}
+
+// testKeys is SERVICE_KEYS for testConfig's apps.
+func testKeys(ops bool) string {
+	keys := `"app1":{"key":"app1-key-0123456789abcdef0123456789abcdef","class":"app"}`
+	if ops {
+		keys += `,"ops":{"key":"ops-key-0123456789abcdef0123456789abcdef","class":"app"}`
+	}
+	return "{" + keys + "}"
+}
+
+// newEnv is newEnvWith over testConfig(true, true).
+func newEnv(t *testing.T) env { return newEnvWith(t, testConfig(true, true), testKeys(true)) }
+
+// newEnvWith serves the service, opened as serve opens it with config and keys, a fake clock at now and the fake
+// email provider, and the kit's session service, behind the kit's real chain over a fresh, migrated database.
+func newEnvWith(t *testing.T, config, keys string) env {
 	t.Helper()
 	ctx := context.Background()
 	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
@@ -91,13 +129,30 @@ func newEnv(t *testing.T) env {
 	maps.Copy(methods, identityv1.Methods)
 	chain := rpc.NewHandler(methods, []rpc.Authenticator{internal, sessions}, acl.NewAuthorizer(db, roles), rpc.WithLogger(discard))
 	logs := &syncBuffer{}
+	log := slog.New(slog.NewJSONHandler(logs, nil))
+	serviceKeys, err := rpc.ParseServiceKeys(keys, roles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(k string) string {
+		return map[string]string{"COMMSGUN_CONFIG": config, "COMMSGUN_ALLOW_FAKE": "1"}[k]
+	}
+	clk := clock.NewFake(now)
+	svc := service.New(db, log)
+	deps := app.Deps{DB: db, Log: log, Getenv: getenv, ServiceKeys: serviceKeys, Authorizer: acl.NewAuthorizer(db, roles)}
+	if err := svc.Open(ctx, deps, service.Options{Clock: clk, Rand: func() float64 { return 0.5 },
+		Providers: map[worker.InstanceKey]provider.Provider{{Channel: model.ChannelEmail, ID: "fake"}: provider.NewFake()}}); err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
-	mux.Handle(apiv1connect.NewCommsgunServiceHandler(service.New(db, slog.New(slog.NewJSONHandler(logs, nil))), chain))
+	mux.Handle(apiv1connect.NewCommsgunServiceHandler(svc, chain))
 	mux.Handle(identityv1connect.NewSessionServiceHandler(signIn, chain))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return env{
 		db:       db,
+		rt:       svc.Runtime(),
+		clk:      clk,
 		sessions: identityv1connect.NewSessionServiceClient(srv.Client(), srv.URL),
 		client:   apiv1connect.NewCommsgunServiceClient(srv.Client(), srv.URL),
 		log:      logs,
@@ -139,50 +194,25 @@ func TestGetStatusIsPublic(t *testing.T) {
 	}
 }
 
-func TestAdminCreatesAndListsItems(t *testing.T) {
-	e := newEnv(t)
-	_, token := e.signIn(t, "tester", "admin")
-	ctx := context.Background()
-	created, err := e.client.CreateItem(ctx, as(token, &apiv1.CreateItemRequest{Title: "first"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := e.client.ListItems(ctx, as(token, &apiv1.ListItemsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Msg.GetItems()) != 1 || res.Msg.GetItems()[0].GetId() != created.Msg.GetItem().GetId() {
-		t.Fatalf("items %v, want the one created", res.Msg.GetItems())
-	}
-}
-
-func TestEmptyTitleIsInvalid(t *testing.T) {
-	e := newEnv(t)
-	_, token := e.signIn(t, "tester", "admin")
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("err %v, want invalid_argument", err)
-	}
-}
-
 func TestStoreFailureIsLoggedNotLeaked(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "tester", "admin")
-	if _, err := e.db.Writer().Exec(`DROP TABLE items`); err != nil {
+	if _, err := e.db.Writer().Exec(`ALTER TABLE messages RENAME TO messages_gone`); err != nil {
 		t.Fatal(err)
 	}
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{Title: "a private title"}))
+	_, err := e.client.ListMessages(context.Background(), as(token, &apiv1.ListMessagesRequest{
+		Filter: &apiv1.MessageFilter{Recipient: "a-private-recipient"}}))
 	if connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("err %v, want internal", err)
 	}
-	if strings.Contains(err.Error(), "items") {
+	if strings.Contains(err.Error(), "messages") {
 		t.Fatalf("the client sees the store error: %v", err)
 	}
 	logged := e.log.String()
 	if !strings.Contains(logged, "no such table") {
 		t.Fatalf("the store error is not logged; log:\n%s", logged)
 	}
-	if strings.Contains(logged, "a private title") {
+	if strings.Contains(logged, "a-private-recipient") {
 		t.Fatalf("the log carries request content:\n%s", logged)
 	}
 }
@@ -190,7 +220,7 @@ func TestStoreFailureIsLoggedNotLeaked(t *testing.T) {
 func TestUserWithoutRoleIsDenied(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "tester")
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{Title: "first"}))
+	_, err := e.client.GetFacets(context.Background(), as(token, &apiv1.GetFacetsRequest{}))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err %v, want permission_denied", err)
 	}

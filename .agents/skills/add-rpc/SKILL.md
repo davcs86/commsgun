@@ -72,6 +72,12 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
    }
    ```
 
+   A refusal the caller acts on (a taken title, a limit, try again later) is `rpc.Refuse(code, "title_taken",
+   ...)`: its message is exactly that lower_snake name, which the UI matches on, and `rpc.WithField("title")`,
+   `rpc.WithRetryAfter(d)` and `rpc.WithQuota(subject)` add google.rpc `BadRequest`, `RetryInfo` and `QuotaFailure`
+   details. The UI server reads them with `refusalOf(err)` from `@hom3lab/tenant-kit-server`: `{code, name, field,
+   retryAfterSeconds, quota}`.
+
 5. **Test through the chain,** in `api/internal/service/service_test.go`, with its `newEnv`, `signIn` and `as`
    helpers: the call succeeds for a role holding the permission, is `permission_denied` for a person without it and
    `invalid_argument` for a request that breaks a rule.

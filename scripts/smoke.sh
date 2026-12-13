@@ -8,8 +8,9 @@ set -euo pipefail
 IMAGE="${1:?usage: smoke.sh <api-image>}"
 CONTRACT="$(dirname "$0")/smoke-contract.sh"
 [ -f "$CONTRACT" ] || { echo "FAIL contract: ${CONTRACT} is missing; it is yours: name your method, scope and tool (the setup-tenant skill)" >&2; exit 1; }
-# A contract written before SMOKE_ENV existed sets none.
+# A contract written before SMOKE_ENV or SMOKE_SERVICES existed sets none.
 SMOKE_ENV=()
+SMOKE_SERVICES=()
 # shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
 . "$CONTRACT"
 for v in SMOKE_GUARDED_METHOD SMOKE_GUARDED_BODY; do
@@ -46,14 +47,31 @@ MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit api)" 
   { echo "FAIL manifest: services.api.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
 HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
 # serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless SMOKE_ENV gives its own, every
-# serve gets a throwaway key of each class, under the class's name. No key is printed.
+# serve gets a throwaway key of each class, under the class's name, and of each service the contract's SMOKE_SERVICES
+# names (name:class). No key is printed.
 SERVICE_ENV=()
 if [ -z "$OWN_SERVICE_KEYS" ]; then
   CLASSES="$(cd "$(dirname "$0")/.." && go tool tenantkit roles service-classes)" ||
     { echo "FAIL roles: the service classes could not be read from api/acl/roles.yaml" >&2; exit 1; }
-  KEYS=""
+  KEYS="" NAMED=" "
   for class in $CLASSES; do
     KEYS+="${KEYS:+,}\"${class}\":{\"key\":\"$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')\",\"class\":\"${class}\"}"
+    NAMED+="${class} "
+  done
+  for service in "${SMOKE_SERVICES[@]}"; do
+    name="${service%%:*}" class="${service#*:}"
+    valid=1
+    case "$service" in *:*) ;; *) valid="" ;; esac
+    case "$name" in "" | [!a-z]* | *[!a-z0-9_.-]*) valid="" ;; esac
+    [ "${#name}" -le 64 ] || valid=""
+    case " ${CLASSES//$'\n'/ } " in *" ${class} "*) ;; *) valid="" ;; esac
+    case "$NAMED" in *" ${name} "*) valid="" ;; esac
+    if [ -z "$valid" ]; then
+      echo "FAIL contract: SMOKE_SERVICES in ${CONTRACT} has an entry that is not name:class with a service name, a declared class and a name not used before" >&2
+      exit 1
+    fi
+    KEYS+=",\"${name}\":{\"key\":\"$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')\",\"class\":\"${class}\"}"
+    NAMED+="${name} "
   done
   [ -z "$KEYS" ] || SERVICE_ENV=(-e "SERVICE_KEYS={${KEYS}}")
 fi
