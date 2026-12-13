@@ -493,7 +493,9 @@ for attempt in first repeated; do
   [ -n "$id" ] || fail "${attempt} probe links its message" "no message link"
   if [ -z "$first" ]; then first="$id"; fi
 done
-expect_eq "repeated probe is the same probe" same "$([ "$id" = "$first" ] && echo same || echo different)"
+same_probe=different
+if [ "$id" = "$first" ]; then same_probe=same; fi
+expect_eq "repeated probe is the same probe" same "$same_probe"
 wait_for "ui lists the probe as sent by app ops" probe_is_sent
 expect_eq "the probe sent one message" 1 "$(ops_sent | rows)"
 
@@ -550,7 +552,9 @@ expect_eq "ui uid" 10001 "$(docker exec "$UI" node -e 'process.stdout.write(Stri
 memory() { # name container limit before
   local after peak limit
   after="$(peak_mib "$2")"
-  [ -n "$4" ] && [ -n "$after" ] || fail "$1 memory" "the cgroup's memory peak could not be read"
+  if [ -z "$4" ] || [ -z "$after" ]; then
+    fail "$1 memory" "the cgroup's memory peak could not be read"
+  fi
   peak=$(($4 > after ? $4 : after))
   limit="$(mib "$3")"
   [ "$(docker inspect --format '{{.State.OOMKilled}}' "$2")" = false ] || fail "$1 memory" "OOM-killed"
