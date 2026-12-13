@@ -1,0 +1,13 @@
+// tenantkit: generated, do not edit
+import { toHttpError } from '@hom3lab/tenant-kit-server';
+import { server } from '../../../../lib/server/api.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+	try {
+		const res = await server().api.forRequest(event).admin.listRoles({});
+		return { roles: res.roles.map(({ name, permissions }) => ({ name, permissions })) };
+	} catch (err) {
+		throw toHttpError(err);
+	}
+};

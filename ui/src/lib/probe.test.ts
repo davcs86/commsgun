@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWait, parseProbeInput, validDestination } from './probe.js';
+import { formatWait, parseProbeInput, refusedProbe, validDestination } from './probe.js';
 
 const KEY = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
 
@@ -31,29 +31,88 @@ describe('validDestination', () => {
 });
 
 describe('parseProbeInput', () => {
-	const ok = { channel: 'email', to: ' me@example.com ', provider: 'resend', key: KEY };
+	const form = (fields: Record<string, string | undefined>) => {
+		const f = new FormData();
+		for (const [k, v] of Object.entries(fields)) if (v !== undefined) f.set(k, v);
+		return f;
+	};
+	const ok = {
+		channel: 'email',
+		to: ' me@example.com ',
+		provider_email: 'resend',
+		provider_sms: '',
+		key: KEY
+	};
 
-	it('returns the input with the destination trimmed', () => {
-		expect(parseProbeInput(ok)).toEqual({ ...ok, to: 'me@example.com' });
-		expect(parseProbeInput({ ...ok, channel: 'sms', provider: null })?.provider).toBeNull();
+	it("returns the input with the destination trimmed and the chosen channel's provider", () => {
+		expect(parseProbeInput(form(ok))).toEqual({
+			channel: 'email',
+			to: 'me@example.com',
+			provider: 'resend',
+			key: KEY
+		});
+		expect(parseProbeInput(form({ ...ok, channel: 'sms' }))?.provider).toBeNull();
 	});
 
 	it.each([
-		null,
-		'x',
-		[],
 		{ ...ok, channel: 'fax' },
-		{ ...ok, to: 7 },
 		{ ...ok, to: undefined },
-		{ ...ok, provider: 7 },
-		{ ...ok, provider: undefined },
-		{ ...ok, provider: 'Re send' },
+		{ ...ok, provider_email: undefined },
+		{ ...ok, provider_email: 'Re send' },
 		{ ...ok, key: '' },
 		{ ...ok, key: 'a b' },
 		{ ...ok, key: 'k'.repeat(65) },
 		{ ...ok, key: undefined }
-	])('returns null for %j', (body) => {
-		expect(parseProbeInput(body)).toBeNull();
+	])('returns null for %j', (fields) => {
+		expect(parseProbeInput(form(fields))).toBeNull();
+	});
+});
+
+describe('refusedProbe', () => {
+	it('names the refused field: the destination, the sender, or another', () => {
+		expect(refusedProbe({ status: 400, name: 'invalid_recipient', field: 'to' })).toEqual({
+			kind: 'invalid',
+			field: 'to'
+		});
+		expect(refusedProbe({ status: 400, name: 'sender_required', field: 'from' })).toEqual({
+			kind: 'invalid',
+			field: 'from'
+		});
+		expect(refusedProbe({ status: 400, name: 'idempotency_key_required' })).toEqual({
+			kind: 'invalid',
+			field: 'other'
+		});
+	});
+
+	it('says which limit was reached and when to retry', () => {
+		expect(
+			refusedProbe({ status: 429, name: 'rate_limited', quota: 'day', retryAfterSeconds: 3600 })
+		).toEqual({ kind: 'rate_limited', window: 'day', retryAfterSeconds: 3600 });
+		expect(
+			refusedProbe({ status: 429, name: 'rate_limited', quota: 'minute', retryAfterSeconds: 42 })
+		).toEqual({ kind: 'rate_limited', window: 'minute', retryAfterSeconds: 42 });
+		expect(refusedProbe({ status: 429, name: 'rate_limited' })).toEqual({
+			kind: 'rate_limited',
+			window: 'minute',
+			retryAfterSeconds: 1
+		});
+	});
+
+	it('reloads the options when they changed: a mismatch, a missing app or a refused channel', () => {
+		for (const r of [
+			{ status: 409, name: 'provider_mismatch' },
+			{ status: 409, name: 'probe_app_missing' },
+			{ status: 403, name: 'channel_not_allowed' }
+		])
+			expect(refusedProbe(r)).toEqual({ kind: 'stale' });
+	});
+
+	it('is unavailable for a 503 and an error for anything else', () => {
+		expect(refusedProbe({ status: 503, name: 'unavailable', retryAfterSeconds: 1 })).toEqual({
+			kind: 'unavailable'
+		});
+		expect(refusedProbe({ status: 409, name: 'idempotency_conflict' })).toEqual({ kind: 'error' });
+		expect(refusedProbe({ status: 500, name: 'internal' })).toEqual({ kind: 'error' });
 	});
 });
 

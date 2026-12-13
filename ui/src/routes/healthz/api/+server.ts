@@ -1,0 +1,6 @@
+// tenantkit: generated, do not edit
+import { healthRoutes } from '@hom3lab/tenant-kit-server';
+import { server } from '../../../lib/server/api.js';
+import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = (event) => healthRoutes(server().api).healthzApi(event);

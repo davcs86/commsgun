@@ -1,73 +1,46 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import LocalTime from '#lib/components/LocalTime.svelte';
-	import StateBadge from '#lib/components/StateBadge.svelte';
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { CHANNEL_LABELS, type Message } from '#lib/types.js';
+	import { channelLabel, type Message } from '../types.js';
+	import LocalTime from './LocalTime.svelte';
+	import StateBadge from './StateBadge.svelte';
 
 	let { items }: { items: Message[] } = $props();
-
-	const channel = (m: Message) => CHANNEL_LABELS[m.channel] ?? m.channel;
-	const href = (m: Message) => resolve('/messages/[id]', { id: m.id });
 </script>
 
 {#if items.length === 0}
-	<p class="rounded-xl p-6 text-center text-muted-foreground ring-1 ring-foreground/10">
+	<p
+		class="rounded-(--radius-card-summary) border border-dashed p-5.5 text-center text-muted-foreground"
+	>
 		No messages match these filters
 	</p>
 {:else}
-	<ul class="flex flex-col gap-2 md:hidden">
+	<ul aria-label="Messages" class="flex flex-col rounded-(--radius-card-summary) border bg-card">
 		{#each items as m (m.id)}
-			<li>
+			<li class="border-b last:border-b-0">
 				<a
-					href={href(m)}
-					data-testid="message-card"
-					class="flex flex-col gap-1 rounded-xl bg-card p-3 text-card-foreground ring-1 ring-foreground/10 hover:bg-muted"
+					href="/messages/{encodeURIComponent(m.id)}"
+					data-testid="message"
+					class="flex min-h-15 flex-col gap-1 px-3.5 py-2.5 text-card-foreground hover:bg-accent"
 				>
-					<span class="flex items-center justify-between gap-2">
-						<StateBadge state={m.state} />
-						<span class="text-sm text-muted-foreground">{channel(m)}</span>
+					<span class="flex flex-wrap items-center justify-between gap-2">
+						<span class="flex items-center gap-2">
+							<StateBadge state={m.state} />
+							<span class="text-(length:--font-size-secondary) text-muted-foreground">
+								{channelLabel(m.channel)}
+							</span>
+						</span>
+						{#if m.createdAt}
+							<span class="text-(length:--font-size-secondary) text-muted-foreground">
+								<LocalTime iso={m.createdAt} compact />
+							</span>
+						{/if}
 					</span>
-					<span class="font-medium break-all">{m.recipient}</span>
-					<span class="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-						<span class="min-w-0 break-all">{m.app}</span>
-						<LocalTime iso={m.created_at} compact />
+					<span class="font-(--control-weight) wrap-anywhere">{m.recipient}</span>
+					<span class="text-(length:--font-size-secondary) wrap-anywhere text-muted-foreground">
+						{m.app} · from {m.sender} · {m.attempts}
+						{m.attempts === 1 ? 'attempt' : 'attempts'}{m.errorType ? ` · ${m.errorType}` : ''}
 					</span>
 				</a>
 			</li>
 		{/each}
 	</ul>
-
-	<div class="hidden md:block">
-		<Table.Root class="table-fixed">
-			<Table.Header>
-				<Table.Row>
-					<Table.Head>State</Table.Head>
-					<Table.Head>Channel</Table.Head>
-					<Table.Head>Recipient</Table.Head>
-					<Table.Head>App</Table.Head>
-					<Table.Head>Sender</Table.Head>
-					<Table.Head>Attempts</Table.Head>
-					<Table.Head>Error type</Table.Head>
-					<Table.Head>Created</Table.Head>
-				</Table.Row>
-			</Table.Header>
-			<Table.Body>
-				{#each items as m (m.id)}
-					<Table.Row data-testid="message-row">
-						<Table.Cell><StateBadge state={m.state} /></Table.Cell>
-						<Table.Cell>{channel(m)}</Table.Cell>
-						<Table.Cell class="break-all whitespace-normal">
-							<a href={href(m)} class="underline underline-offset-4">{m.recipient}</a>
-						</Table.Cell>
-						<Table.Cell class="break-all whitespace-normal">{m.app}</Table.Cell>
-						<Table.Cell class="break-all whitespace-normal">{m.sender}</Table.Cell>
-						<Table.Cell class="tabular-nums">{m.attempts}</Table.Cell>
-						<Table.Cell class="break-all whitespace-normal">{m.error_type ?? ''}</Table.Cell>
-						<Table.Cell><LocalTime iso={m.created_at} compact /></Table.Cell>
-					</Table.Row>
-				{/each}
-			</Table.Body>
-		</Table.Root>
-	</div>
 {/if}

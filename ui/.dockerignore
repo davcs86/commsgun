@@ -1,9 +1,7 @@
+# tenantkit: generated, do not edit
 node_modules
-build
 .svelte-kit
-test-results
+build
 e2e
-.env
-.env.*
-Dockerfile
-.dockerignore
+test-results
+playwright-report

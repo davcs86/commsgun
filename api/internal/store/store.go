@@ -27,8 +27,9 @@ const (
 var ErrBusy = errors.New("store: database busy or full")
 
 type Store struct {
-	w, r    *sql.DB
-	cleanup string
+	w, r     *sql.DB
+	cleanup  string
+	borrowed bool
 }
 
 // Open opens (creating if needed) dataDir/commsgun.db.
@@ -79,6 +80,9 @@ func OpenMemory() (*Store, error) {
 }
 
 func (s *Store) Close() error {
+	if s.borrowed {
+		return nil
+	}
 	err := errors.Join(s.r.Close(), s.w.Close())
 	if s.cleanup != "" {
 		err = errors.Join(err, os.RemoveAll(s.cleanup))
@@ -88,7 +92,7 @@ func (s *Store) Close() error {
 
 // initSchema migrates w from ddl (version 1) through the embedded migrations.
 func initSchema(w *sql.DB, ddl string) error {
-	migrations, err := fs.Sub(migrationFiles, "migrations")
+	migrations, err := fs.Sub(migrationFiles, "legacy")
 	if err != nil {
 		return err
 	}
@@ -112,3 +116,7 @@ func translate(err error) error {
 	}
 	return err
 }
+
+// LegacySchema is schema version 1's DDL (schema.sql), which Open applies before its migrations; tests compare the
+// kit migration with it.
+func LegacySchema() string { return schemaSQL }

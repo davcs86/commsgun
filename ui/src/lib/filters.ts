@@ -106,11 +106,6 @@ export function toSearchParams(f: Filters): URLSearchParams {
 	return filterParams(f, out);
 }
 
-export function toApiParams(f: Filters): URLSearchParams {
-	const out = new URLSearchParams({ from: f.from.toISOString(), to: f.to.toISOString() });
-	return filterParams(f, out);
-}
-
 export function activeFilterCount(f: Filters): number {
 	return filterParams(f, new URLSearchParams()).size;
 }

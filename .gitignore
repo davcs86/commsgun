@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# The kit UI's source, not a Python lib/ build directory.
+!ui/src/lib/

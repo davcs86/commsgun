@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { formatCompact, formatLocal, formatUtc } from '#lib/time.js';
+	import { formatCompact, formatLocal, formatUtc } from '../time.js';
 
 	let { iso, compact = false }: { iso: string; compact?: boolean } = $props();
 

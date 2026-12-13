@@ -1,32 +1,5 @@
-node_modules
-
-# Output
-.output
-.vercel
-.netlify
-.wrangler
-/.svelte-kit
-/build
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Env
-.env
-.env.*
-!.env.example
-!.env.test
-
-# Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
-# Playwright
-test-results
-flaky-report
-
-# Root .gitignore ignores lib/ (Python template)
-!/src/lib/
-
-# Test CA and keys made by e2e/stub-issuer.ts
-/e2e/.tls
+node_modules/
+.svelte-kit/
+build/
+test-results/
+playwright-report/

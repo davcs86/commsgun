@@ -24,12 +24,16 @@ const ioTimeout = 15 * time.Second
 
 // Run executes g's setup and request against a fresh harness and returns the golden as observed, encoded and
 // normalised: the recorder writes these bytes, and a replay compares them with the file.
-func Run(family string, g *Golden, opts Options) ([]byte, error) {
+func Run(family string, g *Golden, opts Options) (raw []byte, err error) {
 	h, err := start(opts)
 	if err != nil {
 		return nil, err
 	}
-	defer h.close()
+	defer func() {
+		if cerr := h.close(); cerr != nil && err == nil {
+			raw, err = nil, cerr
+		}
+	}()
 	out := &Golden{Request: g.Request, Response: g.Response}
 	for i, a := range g.Setup {
 		got, err := h.apply(a)
@@ -77,11 +81,11 @@ func Run(family string, g *Golden, opts Options) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := Marshal(out)
+	encoded, err := Marshal(out)
 	if err != nil {
 		return nil, err
 	}
-	return normalise(raw, ids)
+	return normalise(encoded, ids)
 }
 
 func (h *harness) apply(a Action) (Action, error) {
@@ -96,8 +100,7 @@ func (h *harness) apply(a Action) (Action, error) {
 			return a, err
 		}
 	case a.CloseDB:
-		h.stClosed = true
-		if err := h.st.Close(); err != nil {
+		if err := h.closeDB(); err != nil {
 			return a, err
 		}
 	case a.FillQueue != 0:

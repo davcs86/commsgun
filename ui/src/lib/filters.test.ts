@@ -4,7 +4,6 @@ import {
 	RANGES,
 	activeFilterCount,
 	parseFilters,
-	toApiParams,
 	toSearchParams,
 	type Filters
 } from './filters.js';
@@ -174,18 +173,6 @@ describe('toSearchParams', () => {
 		const qs = toSearchParams(parse('error_type=boom&sender=s'));
 		expect(qs.get('error_type')).toBe('boom');
 		expect(qs.get('sender')).toBe('s');
-	});
-});
-
-describe('toApiParams', () => {
-	it('always sends from/to instants plus the set filters, no range', () => {
-		const qs = toApiParams(parse('range=1h&channel=email&error_type=timeout'));
-		expect(qs.get('from')).toBe('2026-11-13T11:00:00.000Z');
-		expect(qs.get('to')).toBe('2026-11-13T12:00:00.000Z');
-		expect(qs.get('channel')).toBe('email');
-		expect(qs.get('error_type')).toBe('timeout');
-		expect(qs.has('range')).toBe(false);
-		expect(qs.has('app')).toBe(false);
 	});
 });
 

@@ -1,0 +1,252 @@
+syntax = "proto3";
+
+package commsgun.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "tenantkit/auth/v1/options.proto";
+
+option go_package = "github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1";
+
+// CommsgunService is commsgun's admin API, the legacy /admin/v1 JSON API on 9201 as RPCs. Every method names who may
+// call it. A refusal's Connect message is a stable error name (invalid_range, provider_mismatch, rate_limited, ...),
+// with a google.rpc.BadRequest field, RetryInfo delay or QuotaFailure window where today's answer carries one.
+service CommsgunService {
+  // Reports that the service is up. Anyone may call.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option (tenantkit.auth.v1.access) = {public: true};
+  }
+
+  // The outcome totals, time series and breakdowns over a filtered range (legacy GET /admin/v1/stats).
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "message:read"};
+  }
+
+  // A page of messages, newest first, without bodies (legacy GET /admin/v1/messages).
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "message:read"};
+  }
+
+  // One message and its attempts (legacy GET /admin/v1/messages/{id}).
+  rpc GetMessage(GetMessageRequest) returns (GetMessageResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "message:read"};
+  }
+
+  // The distinct apps, senders and error types present, and every channel and state (legacy GET /admin/v1/facets).
+  rpc GetFacets(GetFacetsRequest) returns (GetFacetsResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "message:read"};
+  }
+
+  // Queue depth, the oldest waiting message, and each provider's usage, pause and held messages (legacy GET
+  // /admin/v1/overview).
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "message:read"};
+  }
+
+  // What a probe may send: app ops's channels, their providers and senders (legacy GET /admin/v1/probes).
+  rpc ListProbes(ListProbesRequest) returns (ListProbesResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "probe:send"};
+  }
+
+  // Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
+  // Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
+  rpc SendProbe(SendProbeRequest) returns (SendProbeResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "probe:send"};
+  }
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool ok = 1;
+}
+
+// MessageFilter narrows a range of messages. to defaults to now, from to an hour before to; the range is at most 31
+// days. Text filters match a substring, ignoring ASCII case; each is at most 200 bytes, refused as filter_too_long
+// naming the first too long of app, error_type, recipient and sender (the legacy order), so not bounded here.
+message MessageFilter {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  string channel = 3;
+  string app = 4;
+  string state = 5;
+  string error_type = 6;
+  string recipient = 7;
+  string sender = 8;
+}
+
+message GetStatsRequest {
+  MessageFilter filter = 1;
+}
+
+message Totals {
+  int64 enqueued = 1;
+  int64 sent = 2;
+  int64 delivered = 3;
+  int64 bounced = 4;
+  int64 complained = 5;
+  int64 failed = 6;
+  int64 expired = 7;
+  int64 retries = 8;
+  int64 queued_now = 9;
+}
+
+message SeriesPoint {
+  google.protobuf.Timestamp t = 1;
+  int64 enqueued = 2;
+  int64 sent = 3;
+  int64 delivered = 4;
+  int64 bounced = 5;
+  int64 complained = 6;
+  int64 failed = 7;
+  int64 expired = 8;
+  int64 retries = 9;
+}
+
+message Count {
+  string key = 1;
+  int64 count = 2;
+}
+
+message GetStatsResponse {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  int64 bucket_seconds = 3;
+  Totals totals = 4;
+  repeated SeriesPoint series = 5;
+  repeated Count by_error_type = 6;
+  repeated Count by_app = 7;
+  repeated Count by_channel = 8;
+}
+
+// Message is one recipient's message, never its body.
+message Message {
+  string id = 1;
+  string request_id = 2;
+  string app = 3;
+  string channel = 4;
+  string recipient = 5;
+  string sender = 6;
+  string state = 7;
+  optional string hold_reason = 8;
+  int64 attempts = 9;
+  optional string error_type = 10;
+  optional string provider = 11;
+  optional string provider_message_id = 12;
+  int64 body_bytes = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp sent_at = 15;
+  google.protobuf.Timestamp final_at = 16;
+  google.protobuf.Timestamp expires_at = 17;
+  google.protobuf.Timestamp next_attempt_at = 18;
+  string source_ip = 19;
+}
+
+message Attempt {
+  int64 n = 1;
+  google.protobuf.Timestamp started_at = 2;
+  int64 duration_ms = 3;
+  string outcome = 4;
+  optional string error_type = 5;
+  optional int64 provider_status = 6;
+  optional string provider_error = 7;
+  string message = 8;
+}
+
+message ListMessagesRequest {
+  MessageFilter filter = 1;
+  // The previous page's next_cursor; empty for the first page.
+  string cursor = 2 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListMessagesResponse {
+  repeated Message items = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+message GetMessageRequest {
+  string id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+}
+
+message GetMessageResponse {
+  Message message = 1;
+  repeated Attempt attempts = 2;
+}
+
+message GetFacetsRequest {}
+
+message GetFacetsResponse {
+  repeated string apps = 1;
+  repeated string senders = 2;
+  repeated string error_types = 3;
+  repeated string channels = 4;
+  repeated string states = 5;
+}
+
+message GetOverviewRequest {}
+
+message Usage {
+  int64 used = 1;
+  int64 limit = 2;
+}
+
+message DayUsage {
+  int64 used = 1;
+  int64 limit = 2;
+  google.protobuf.Timestamp resets_at = 3;
+}
+
+message ProviderStatus {
+  string channel = 1;
+  optional string name = 2;
+  Usage minute = 3;
+  DayUsage day = 4;
+  google.protobuf.Timestamp paused_until = 5;
+  optional string pause_reason = 6;
+  int64 held = 7;
+}
+
+message GetOverviewResponse {
+  int64 queue_depth = 1;
+  google.protobuf.Timestamp oldest_waiting_at = 2;
+  repeated ProviderStatus providers = 3;
+}
+
+message ListProbesRequest {}
+
+message ProbeChannel {
+  string channel = 1;
+  bool enabled = 2;
+  optional string provider = 3;
+  optional string sender = 4;
+}
+
+message ListProbesResponse {
+  string app = 1;
+  bool available = 2;
+  repeated ProbeChannel channels = 3;
+}
+
+// ExpectedProvider is the provider the caller saw in ListProbes; a different one refuses the probe. name unset
+// expects the channel to have none.
+message ExpectedProvider {
+  optional string name = 1 [(buf.validate.field).string.max_len = 200];
+}
+
+message SendProbeRequest {
+  string channel = 1 [(buf.validate.field).string.max_len = 200];
+  string to = 2 [(buf.validate.field).string.max_len = 320];
+  // Required: unset refuses with provider_required.
+  ExpectedProvider expected_provider = 3;
+}
+
+message SendProbeResponse {
+  string request_id = 1;
+  repeated string message_ids = 2;
+  bool duplicate = 3;
+  bool held = 4;
+}

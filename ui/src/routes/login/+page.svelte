@@ -1,73 +1,59 @@
+<!-- tenantkit: generated, do not edit -->
 <script lang="ts">
-	import ApiError from '#lib/components/ApiError.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import type { PageProps } from './$types';
+	import { applyAction, deserialize } from '$app/forms';
+	import { LoginScreen } from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../lib/app.js';
 
-	let { data, form }: PageProps = $props();
+	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
+	let { data, form } = $props();
+	let busy = $state(false);
+	let error = $state<string>();
+
+	async function signIn(credentials: { username: string; password: string }) {
+		busy = true;
+		error = undefined;
+		try {
+			const body = new FormData();
+			body.set('username', credentials.username);
+			body.set('password', credentials.password);
+			const res = await fetch('/login', {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize<Record<string, never>, { message?: string }>(await res.text());
+			if (result.type === 'failure') error = result.data?.message ?? 'Sign-in failed';
+			else if (result.type === 'error') error = 'Something went wrong, try again';
+			else await applyAction(result);
+		} catch {
+			error = 'The app cannot be reached, try again';
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** A full navigation: the provider's page replaces this one. */
+	function signInWithSso() {
+		busy = true;
+		error = undefined;
+		const form = document.createElement('form');
+		form.method = 'POST';
+		form.action = '/auth/login';
+		document.body.append(form);
+		form.submit();
+	}
 </script>
 
-<svelte:head>
-	<title>Sign in · commsgun</title>
-</svelte:head>
+<svelte:head><title>Sign in · {appName}</title></svelte:head>
 
-<main class="flex min-h-screen items-center justify-center p-4">
-	<Card.Root class="w-full max-w-sm">
-		<Card.Header>
-			<Card.Title>commsgun</Card.Title>
-			<Card.Description>Sign in to the dashboard</Card.Description>
-		</Card.Header>
-		<Card.Content class="flex flex-col gap-4">
-			{#if data.apiError}
-				<ApiError reason={data.apiError} />
-			{/if}
-			{#if data.ssoMessage}
-				<Alert.Root variant="destructive" role="alert">
-					<Alert.Description>{data.ssoMessage}</Alert.Description>
-				</Alert.Root>
-			{/if}
-			{#if data.options.password}
-				<form method="POST" class="flex flex-col gap-4">
-					{#if form?.message}
-						<Alert.Root variant="destructive" role="alert">
-							<Alert.Description>{form.message}</Alert.Description>
-						</Alert.Root>
-					{/if}
-					<div class="flex flex-col gap-2">
-						<Label for="username">Username</Label>
-						<Input id="username" name="username" autocomplete="username" required />
-					</div>
-					<div class="flex flex-col gap-2">
-						<Label for="password">Password</Label>
-						<Input
-							id="password"
-							name="password"
-							type="password"
-							autocomplete="current-password"
-							required
-						/>
-					</div>
-					<Button type="submit">Sign in</Button>
-				</form>
-			{:else if form?.message}
-				<Alert.Root variant="destructive" role="alert">
-					<Alert.Description>{form.message}</Alert.Description>
-				</Alert.Root>
-			{/if}
-			{#if data.options.sso === 'button'}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- a server route that leaves for the IdP -->
-				<a
-					href={data.ssoHref}
-					class={buttonVariants({ variant: data.options.password ? 'outline' : 'default' })}
-					data-sveltekit-reload>Sign in with SSO</a
-				>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			{:else if data.options.sso === 'not_configured'}
-				<p class="text-sm text-muted-foreground">SSO is not configured</p>
-			{/if}
-		</Card.Content>
-	</Card.Root>
-</main>
+<LoginScreen
+	{appName}
+	{busy}
+	error={error ?? form?.message ?? data.message}
+	username={form?.username}
+	passwordAvailable={data.offer.password}
+	ssoAvailable={data.offer.sso}
+	onSubmit={signIn}
+	onSso={signInWithSso}
+	ssoAction="/auth/login"
+/>

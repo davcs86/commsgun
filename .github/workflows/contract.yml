@@ -1,0 +1,73 @@
+# Tenant-owned: commsgun's public contract end to end on both images built from this commit (scripts/contract-smoke.sh),
+# and the rehearsal's import smoke and soak on the API image (scripts/import-smoke.sh, scripts/soak.sh).
+name: contract
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The smoke reads the memory limits and the service classes with go tool tenantkit.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: shellcheck scripts/contract-smoke.sh scripts/smoke-contract.sh
+      - run: docker build -f api/Dockerfile -t commsgun-api:contract .
+      - run: docker build -t commsgun-ui:contract ui
+      - run: scripts/contract-smoke.sh commsgun-api:contract commsgun-ui:contract
+
+  # The runbook's rehearsal commands on volumes made from testdata/legacy, the source grown to the legacy limits (about
+  # 2.7 GB; the importer wants three times that free): the import smoke, whose migrate --import and serve import must
+  # peak under 75% of 128m (decision 25).
+  import-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The smoke builds api/tools/legacy-source and tools/soak with Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: shellcheck scripts/import-smoke.sh scripts/soak.sh scripts/mem-sampler.sh
+      # The source, the importer's scratch copy and the kit database need about 11 GB under Docker's root; the runner's
+      # preinstalled Android SDK, .NET and GHC are removed only when less than that is free.
+      - name: Disk for the import
+        run: |
+          df -h / "$(docker info --format '{{.DockerRootDir}}')"
+          if [ "$(df --output=avail -B1G "$(docker info --format '{{.DockerRootDir}}')" | tail -n 1)" -lt 14 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+            df -h /
+          fi
+      - run: docker build -f api/Dockerfile -t commsgun-api:import .
+      - run: scripts/import-smoke.sh commsgun-api:import
+
+  # The rehearsal's soak, briefly (the rehearsal runs it 30 minutes on the host): the fixtures imported, served with
+  # --network none and dummy secrets, the committed mix played on --network container:, the peak under 75% of 128m.
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: shellcheck scripts/soak.sh scripts/mem-sampler.sh
+      - run: docker build -f api/Dockerfile -t commsgun-api:soak .
+      - run: scripts/soak.sh commsgun-api:soak 3m

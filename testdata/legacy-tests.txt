@@ -1,0 +1,507 @@
+api/cmd/commsgun-api/admin_test.go::TestAdminAdd
+api/cmd/commsgun-api/admin_test.go::TestAdminCreate
+api/cmd/commsgun-api/admin_test.go::TestAdminDisableEnable
+api/cmd/commsgun-api/admin_test.go::TestAdminNeedsOnlyDataDir
+api/cmd/commsgun-api/admin_test.go::TestAdminNeverPrintsPassword
+api/cmd/commsgun-api/admin_test.go::TestAdminRefusesBadInput
+api/cmd/commsgun-api/admin_test.go::TestAdminResetPassword
+api/cmd/commsgun-api/admin_test.go::TestAdminUnlink
+api/cmd/commsgun-api/admin_test.go::TestAdminWhileServerRuns
+api/cmd/commsgun-api/instance_test.go::TestInstanceIDDiffersFromTypeName
+api/cmd/commsgun-api/main_test.go::TestAddressesFromEnv
+api/cmd/commsgun-api/main_test.go::TestBuildProvidersOneCheckerPerChannel
+api/cmd/commsgun-api/main_test.go::TestBuildProvidersRefusesEmptyInstanceID
+api/cmd/commsgun-api/main_test.go::TestBuildProvidersUnknownType
+api/cmd/commsgun-api/main_test.go::TestEndToEndWithFakeProvider
+api/cmd/commsgun-api/main_test.go::TestGracefulShutdown
+api/cmd/commsgun-api/main_test.go::TestLogsCarryNoSecretsOrAddresses
+api/cmd/commsgun-api/main_test.go::TestRefusesToStartOnBadConfig
+api/cmd/commsgun-api/main_test.go::TestSMTPOnWithCertificate
+api/internal/admin/account_test.go::TestAccountBodiesStrict
+api/internal/admin/account_test.go::TestAccountLogsCarryNoSecrets
+api/internal/admin/account_test.go::TestAccountMethods
+api/internal/admin/account_test.go::TestAuthRoute
+api/internal/admin/account_test.go::TestBootstrapImport
+api/internal/admin/account_test.go::TestBootstrapImportRace
+api/internal/admin/account_test.go::TestEveryRouteNeedsSessionButFour
+api/internal/admin/account_test.go::TestIdentities
+api/internal/admin/account_test.go::TestModeSwitchEndsRefusedSessions
+api/internal/admin/account_test.go::TestReauth
+api/internal/admin/account_test.go::TestSessionGetDelete
+api/internal/admin/account_test.go::TestSessionStoreFault
+api/internal/admin/account_test.go::TestSessionsLocal
+api/internal/admin/account_test.go::TestSessionsOIDC
+api/internal/admin/account_test.go::TestUnknownUsernameUsesDummyHash
+api/internal/admin/handler_test.go::TestAdminAuth
+api/internal/admin/handler_test.go::TestAdminBadParams
+api/internal/admin/handler_test.go::TestAdminEndpointsShape
+api/internal/admin/handler_test.go::TestAdminFailBusyAndInternal
+api/internal/admin/handler_test.go::TestAdminOnlyServesAdminPaths
+api/internal/admin/handler_test.go::TestAdminRejectsNonGET
+api/internal/admin/probe_test.go::TestProbeIdempotent
+api/internal/admin/probe_test.go::TestProbeKeyCannotCollideWithAnOpsKey
+api/internal/admin/probe_test.go::TestProbeKeyIsNamespaced
+api/internal/admin/probe_test.go::TestProbeKeyLengthFollowsEnqueue
+api/internal/admin/probe_test.go::TestProbeLogHasNoDestination
+api/internal/admin/probe_test.go::TestProbeMethods
+api/internal/admin/probe_test.go::TestProbeOptions
+api/internal/admin/probe_test.go::TestProbeRateLimited
+api/internal/admin/probe_test.go::TestProbeRejects
+api/internal/admin/probe_test.go::TestProbeSendEmail
+api/internal/admin/probe_test.go::TestProbeSendSMSHeld
+api/internal/admin/probe_test.go::TestProbeStoreFailureLogsCauseWithoutText
+api/internal/clock/clock_test.go::TestFake
+api/internal/clock/clock_test.go::TestRealIsUTCAndCurrent
+api/internal/config/config_test.go::TestAuthModeConfig
+api/internal/config/config_test.go::TestAuthenticate
+api/internal/config/config_test.go::TestAuthenticateSMTP
+api/internal/config/config_test.go::TestListenerAddressConfig
+api/internal/config/config_test.go::TestLoadDataDirAndFake
+api/internal/config/config_test.go::TestLoadRejects
+api/internal/config/config_test.go::TestLoadValid
+api/internal/config/config_test.go::TestProviderErrorTextPinned
+api/internal/config/config_test.go::TestProviderTypes
+api/internal/config/config_test.go::TestSMTPAppConfig
+api/internal/enqueue/handler_test.go::TestAccepted
+api/internal/enqueue/handler_test.go::TestAuthBeatsKeyCheck
+api/internal/enqueue/handler_test.go::TestAwkwardAddresses
+api/internal/enqueue/handler_test.go::TestBodySizeBoundary
+api/internal/enqueue/handler_test.go::TestChannelNotAllowed
+api/internal/enqueue/handler_test.go::TestDuplicateIs200
+api/internal/enqueue/handler_test.go::TestEveryDocumentedFieldAccepted
+api/internal/enqueue/handler_test.go::TestHeldWhenNoProvider
+api/internal/enqueue/handler_test.go::TestIdempotencyConflict
+api/internal/enqueue/handler_test.go::TestIdempotencyKeyValidation
+api/internal/enqueue/handler_test.go::TestInFlightGate
+api/internal/enqueue/handler_test.go::TestJunkForwardedForFallsBackToRemote
+api/internal/enqueue/handler_test.go::TestLogCarriesNoSecrets
+api/internal/enqueue/handler_test.go::TestLookupRequestErrorsMapLikeStoreErrors
+api/internal/enqueue/handler_test.go::TestMalformedBodyForDisabledChannelIs422
+api/internal/enqueue/handler_test.go::TestOnlyPostAllowed
+api/internal/enqueue/handler_test.go::TestOversizeBodyBeats401
+api/internal/enqueue/handler_test.go::TestQueueFullIs503
+api/internal/enqueue/handler_test.go::TestRateLimited
+api/internal/enqueue/handler_test.go::TestRepeatAfterExpiryIsOriginalResult
+api/internal/enqueue/handler_test.go::TestRepeatSkipsValidationAfterConfigChange
+api/internal/enqueue/handler_test.go::TestSMTPAppRefusedOnHTTP
+api/internal/enqueue/handler_test.go::TestSameKeyDifferentBodyAfterExpiryIs409
+api/internal/enqueue/handler_test.go::TestStoreBusyIs503
+api/internal/enqueue/handler_test.go::TestStoreFailureLogsCauseWithoutText
+api/internal/enqueue/handler_test.go::TestStoreFailureLogsNoErrorText
+api/internal/enqueue/handler_test.go::TestStoreInputIsFilled
+api/internal/enqueue/handler_test.go::TestTooManyRecipientsForLimitIs422
+api/internal/enqueue/handler_test.go::TestUnauthorizedIsIdenticalForEveryCause
+api/internal/enqueue/handler_test.go::TestUnexpectedStoreErrorIs500
+api/internal/enqueue/handler_test.go::TestUnknownFieldIs422
+api/internal/enqueue/handler_test.go::TestValidationIs422WithField
+api/internal/enqueue/submit_test.go::TestCauseClass
+api/internal/enqueue/submit_test.go::TestSubmitFailures
+api/internal/enqueue/submit_test.go::TestSubmitQueues
+api/internal/enqueue/submit_test.go::TestSubmitRepeatReportsHeld
+api/internal/enqueue/validate_test.go::TestValidateBodyHashIgnoresKeyOrderAndWhitespace
+api/internal/enqueue/validate_test.go::TestValidateDefaults
+api/internal/enqueue/validate_test.go::TestValidateExpiresBoundaryAccepted
+api/internal/enqueue/validate_test.go::TestValidateNoDefaultSender
+api/internal/enqueue/validate_test.go::TestValidateRecipientsAboveLimit
+api/internal/enqueue/validate_test.go::TestValidateRejects
+api/internal/enqueue/validate_test.go::TestValidateSMS
+api/internal/health/health_test.go::TestBacklog
+api/internal/health/health_test.go::TestHealthz
+api/internal/health/health_test.go::TestNonGetRejected
+api/internal/model/model_test.go::TestEnumerations
+api/internal/model/model_test.go::TestEnumerationsAreCopies
+api/internal/model/model_test.go::TestMessageJSON
+api/internal/password/password_test.go::TestHashIsPHC
+api/internal/password/password_test.go::TestOneHashAtATime
+api/internal/password/password_test.go::TestValid
+api/internal/password/password_test.go::TestVerify
+api/internal/password/password_test.go::TestVerifyDummy
+api/internal/password/password_test.go::TestVerifyMalformed
+api/internal/password/password_test.go::TestVerifyReadsParamsFromHash
+api/internal/provider/fake_test.go::TestFakeConcurrent
+api/internal/provider/fake_test.go::TestFakeDefaultsAndIdempotency
+api/internal/provider/fake_test.go::TestFakeScriptInOrderThenAccepts
+api/internal/provider/fake_test.go::TestFakeStatus
+api/internal/provider/resend_test.go::TestParseRetryAfter
+api/internal/provider/resend_test.go::TestResend2xxWithoutIDIsRetryable
+api/internal/provider/resend_test.go::TestResendAuthFailurePausesProvider
+api/internal/provider/resend_test.go::TestResendClassification
+api/internal/provider/resend_test.go::TestResendClientTimeout
+api/internal/provider/resend_test.go::TestResendConnectionDropAfterWriteIsRetryable
+api/internal/provider/resend_test.go::TestResendConnectionRefusedIsNetwork
+api/internal/provider/resend_test.go::TestResendMessageRedactsAddressesAndTruncates
+api/internal/provider/resend_test.go::TestResendNameAndDefaultBaseURL
+api/internal/provider/resend_test.go::TestResendNonJSONErrorBody
+api/internal/provider/resend_test.go::TestResendOmitsEmptyTextAndReplyTo
+api/internal/provider/resend_test.go::TestResendProseClassificationContract
+api/internal/provider/resend_test.go::TestResendRequestShapeAndAccepted
+api/internal/provider/resend_test.go::TestResendResponseBodyIsCapped
+api/internal/provider/resend_test.go::TestResendSendSanitisesProviderErrorName
+api/internal/provider/resend_test.go::TestResendStatusBodyIsCapped
+api/internal/provider/resend_test.go::TestResendStatusErrors
+api/internal/provider/resend_test.go::TestResendStatusMapping
+api/internal/provider/resend_test.go::TestResendThrottled
+api/internal/provider/resend_test.go::TestSafeMessageRedactsUnicodeAddresses
+api/internal/store/accounts_test.go::TestAddUserNamesArePermanent
+api/internal/store/accounts_test.go::TestCreateFirstUserOnlyWhileEmpty
+api/internal/store/accounts_test.go::TestCreateFirstUserRace
+api/internal/store/accounts_test.go::TestDisabledUserSessionRefused
+api/internal/store/accounts_test.go::TestEndingAccessDeletesSessions
+api/internal/store/accounts_test.go::TestLinkUniqueness
+api/internal/store/accounts_test.go::TestLinked
+api/internal/store/accounts_test.go::TestMarkReauth
+api/internal/store/accounts_test.go::TestReauthFailures
+api/internal/store/accounts_test.go::TestSessionLifetime
+api/internal/store/accounts_test.go::TestValidUsername
+api/internal/store/dispatch_test.go::TestChannelsDoNotMix
+api/internal/store/dispatch_test.go::TestClaimDueOrderFiltersAndBody
+api/internal/store/dispatch_test.go::TestClaimDueSkipsHeld
+api/internal/store/dispatch_test.go::TestClearWindowPausesKeepsProviderPauses
+api/internal/store/dispatch_test.go::TestExpireClaimed
+api/internal/store/dispatch_test.go::TestExpireDue
+api/internal/store/dispatch_test.go::TestExpireDueAtIdempotencySafetyMargin
+api/internal/store/dispatch_test.go::TestExpireDueDeadLeaseOfRemovedProvider
+api/internal/store/dispatch_test.go::TestLeaseBlocksSecondClaim
+api/internal/store/dispatch_test.go::TestPauseUpsertOverwrites
+api/internal/store/dispatch_test.go::TestProviderReleaseKeepsProviderPause
+api/internal/store/dispatch_test.go::TestProviderReservePause
+api/internal/store/dispatch_test.go::TestProviderReserveWindows
+api/internal/store/dispatch_test.go::TestRecordAttemptAcceptedDeletesBodies
+api/internal/store/dispatch_test.go::TestRecordAttemptEmptyErrorTypeIsUnknown
+api/internal/store/dispatch_test.go::TestRecordAttemptNonAcceptedNeverSchedulesPoll
+api/internal/store/dispatch_test.go::TestRecordAttemptPermanentFails
+api/internal/store/dispatch_test.go::TestRecordAttemptRequiresSending
+api/internal/store/dispatch_test.go::TestRecordAttemptRetryableExhaustedFails
+api/internal/store/dispatch_test.go::TestRecordAttemptRetryableRequeues
+api/internal/store/dispatch_test.go::TestRecordAttemptSchedulesFirstPollAtomically
+api/internal/store/dispatch_test.go::TestReleaseHeld
+api/internal/store/dispatch_test.go::TestUnclaim
+api/internal/store/enqueue_test.go::TestCountersSurviveReopen
+api/internal/store/enqueue_test.go::TestEnqueueCreatesOneMessagePerRecipient
+api/internal/store/enqueue_test.go::TestEnqueueDayLimitAtWindowEdge
+api/internal/store/enqueue_test.go::TestEnqueueHeld
+api/internal/store/enqueue_test.go::TestEnqueueIdempotencyConflict
+api/internal/store/enqueue_test.go::TestEnqueueIdempotentRepeat
+api/internal/store/enqueue_test.go::TestEnqueueKeyScopedToApp
+api/internal/store/enqueue_test.go::TestEnqueueLimitIsAllOrNothing
+api/internal/store/enqueue_test.go::TestEnqueueMinuteLimit
+api/internal/store/enqueue_test.go::TestEnqueueQueueFull
+api/internal/store/enqueue_test.go::TestOpenPragmas
+api/internal/store/enqueue_test.go::TestRealBusyIsErrBusy
+api/internal/store/enqueue_test.go::TestSchemaCreationIsAtomic
+api/internal/store/enqueue_test.go::TestTranslateBusy
+api/internal/store/lookup_test.go::TestLookupRequest
+api/internal/store/lookup_test.go::TestLookupRequestNotFoundAndOtherApp
+api/internal/store/migrate_test.go::TestConcurrentOpensMigrateOnce
+api/internal/store/migrate_test.go::TestFailedMigrationRollsBack
+api/internal/store/migrate_test.go::TestFreshDatabaseReachesLatest
+api/internal/store/migrate_test.go::TestMigratesTodaysSchema
+api/internal/store/migrate_test.go::TestMigrationGapRefused
+api/internal/store/migrate_test.go::TestMigrationsApplyOnceInOrder
+api/internal/store/migrate_test.go::TestNewerDatabaseRefused
+api/internal/store/poll_test.go::TestDuePollsReadsCommittedAttemptFromReadPool
+api/internal/store/query_admin_test.go::TestBucketFor
+api/internal/store/query_admin_test.go::TestFacets
+api/internal/store/query_admin_test.go::TestFilterTextIsLiteral
+api/internal/store/query_admin_test.go::TestGetMessage
+api/internal/store/query_admin_test.go::TestListMessagesErrorTypeMatchesAttempts
+api/internal/store/query_admin_test.go::TestListMessagesNonPositiveLimit
+api/internal/store/query_admin_test.go::TestListMessagesPaging
+api/internal/store/query_admin_test.go::TestListMessagesSameMillisecondTieBreak
+api/internal/store/query_admin_test.go::TestListNeverReturnsBodies
+api/internal/store/query_admin_test.go::TestOverview
+api/internal/store/query_admin_test.go::TestOverviewShowsWindowPause
+api/internal/store/query_admin_test.go::TestStatsCountsByEventTime
+api/internal/store/query_admin_test.go::TestStatsCountsPollRejectedOnce
+api/internal/store/query_admin_test.go::TestStatsFilters
+api/internal/store/query_admin_test.go::TestStatsQueuedNowIgnoresRange
+api/internal/store/query_admin_test.go::TestStatsRetriesAreAttemptsBeyondFirst
+api/internal/store/query_admin_test.go::TestStatsSeriesIsDense
+api/internal/store/sweep_test.go::TestBacklog
+api/internal/store/sweep_test.go::TestPing
+api/internal/store/sweep_test.go::TestSweepDeletesAfter30Days
+api/internal/store/sweep_test.go::TestSweepDropsStaleCountersAndPauses
+api/internal/store/sweep_test.go::TestSweepExpiresUnfinishedFirst
+api/internal/store/sweep_test.go::TestSweepSentDeletedUnfinishedKept
+api/internal/submission/message_test.go::TestBuildPlainAndAlternative
+api/internal/submission/message_test.go::TestCharsets
+api/internal/submission/message_test.go::TestDuplicateMessageID
+api/internal/submission/message_test.go::TestHeaderFromMustMatchEnvelope
+api/internal/submission/message_test.go::TestRecipientsFromEnvelopeOnly
+api/internal/submission/message_test.go::TestRefusedContent
+api/internal/submission/message_test.go::TestReplyFor
+api/internal/submission/message_test.go::TestReplyForCodesAreProducedByEnqueue
+api/internal/submission/message_test.go::TestSendWindowExpiresBodies
+api/internal/submission/message_test.go::TestSubjectRFC2047
+api/internal/submission/message_test.go::TestTransferEncodings
+api/internal/submission/server_test.go::TestAuthOneReply
+api/internal/submission/server_test.go::TestDataLongLineRefused
+api/internal/submission/server_test.go::TestEnvelopeReplies
+api/internal/submission/server_test.go::TestMailBeforeAuth
+api/internal/submission/server_test.go::TestSMTPLogsCarryNoSecrets
+api/internal/submission/server_test.go::TestSMTPStoreFailureLogsCauseWithoutText
+api/internal/submission/server_test.go::TestSTARTTLSRequired
+api/internal/submission/server_test.go::TestSessionCaps
+api/internal/submission/server_test.go::TestSubmitQueues
+api/internal/submission/server_test.go::TestTLS11Refused
+api/internal/worker/poller_test.go::TestEmailWithoutStatusCheckerIsNotScheduled
+api/internal/worker/poller_test.go::TestFailedSendsAreNotScheduled
+api/internal/worker/poller_test.go::TestPollBatchCap
+api/internal/worker/poller_test.go::TestPollClearsRowWithoutChecker
+api/internal/worker/poller_test.go::TestPollErrorKeepsSchedule
+api/internal/worker/poller_test.go::TestPollFailureLogsStatusWithoutAddress
+api/internal/worker/poller_test.go::TestPollLogsIDsOnly
+api/internal/worker/poller_test.go::TestPollOutcomes
+api/internal/worker/poller_test.go::TestPollPendingToEnd
+api/internal/worker/poller_test.go::TestPollScheduleOffsets
+api/internal/worker/poller_test.go::TestPollScheduledAtSend
+api/internal/worker/poller_test.go::TestPollStoreErrorDoesNotAbortBatch
+api/internal/worker/poller_test.go::TestPollUsesStatusTimeout
+api/internal/worker/poller_test.go::TestRecordPollOnlyFromSent
+api/internal/worker/poller_test.go::TestSMSIsNeverPolled
+api/internal/worker/poller_test.go::TestUnknownStatusAdvancesSchedule
+api/internal/worker/worker_test.go::TestAttemptsExhausted
+api/internal/worker/worker_test.go::TestBackoff
+api/internal/worker/worker_test.go::TestClaimedMessageExpiredAtIdempotencySafetyMargin
+api/internal/worker/worker_test.go::TestCrashBetweenSendAndRecord
+api/internal/worker/worker_test.go::TestExpiry
+api/internal/worker/worker_test.go::TestHealthStaysOkWhileSlowSendsProgress
+api/internal/worker/worker_test.go::TestHeldSMSNotClaimed
+api/internal/worker/worker_test.go::TestHeldSMSReleasedWhenProviderConfigured
+api/internal/worker/worker_test.go::TestIdleTickWritesNothing
+api/internal/worker/worker_test.go::TestInstanceScopesByteIdentical
+api/internal/worker/worker_test.go::TestNewRejectsInstanceIDMismatch
+api/internal/worker/worker_test.go::TestNewRejectsMismatchedProviders
+api/internal/worker/worker_test.go::TestNoSendAfterDeadline
+api/internal/worker/worker_test.go::TestPermanentFails
+api/internal/worker/worker_test.go::TestProviderAuthFailurePausesWithoutFailing
+api/internal/worker/worker_test.go::TestProviderDailyLimitPauses
+api/internal/worker/worker_test.go::TestProviderMinuteLimit
+api/internal/worker/worker_test.go::TestQueuedMessageSurvivesConfigRemoval
+api/internal/worker/worker_test.go::TestRetryableThenSuccess
+api/internal/worker/worker_test.go::TestSameProviderNameOnTwoChannels
+api/internal/worker/worker_test.go::TestSendStopsAtIdempotencySafetyMargin
+api/internal/worker/worker_test.go::TestSendSuccess
+api/internal/worker/worker_test.go::TestShutdownStillRecordsAccepted
+api/internal/worker/worker_test.go::TestShutdownUnclaimsWithoutAttempt
+api/internal/worker/worker_test.go::TestThrottleCleanupSurvivesShutdown
+api/internal/worker/worker_test.go::TestThrottled429PausesWithoutAttempt
+api/internal/worker/worker_test.go::TestThrottledPauseFor
+ui/e2e/account.spec.ts::mode both with a local session shows the form, reached from the header
+ui/e2e/account.spec.ts::${name}: no form and a one-line reason
+ui/e2e/account.spec.ts::a wrong password says "Incorrect password" and starts no link
+ui/e2e/account.spec.ts::5 failures share /login's budget: a 6th POST to /login or /account is 429
+ui/e2e/account.spec.ts::the right password goes to the IdP with prompt=login and max_age=1; a live IdP session is not reused
+ui/e2e/account.spec.ts::the callback request carried no commsgun_session (cross-site) and still rendered the confirmation
+ui/e2e/account.spec.ts::without preferred_username the confirmation says "your SSO account"
+ui/e2e/account.spec.ts::${name} is refused at the callback: no confirmation, cookie cleared, no identities call
+ui/e2e/account.spec.ts::Confirm links with the session and clears the transaction cookie
+ui/e2e/account.spec.ts::Cancel calls nothing and clears the transaction cookie
+ui/e2e/account.spec.ts::Confirm from another session is refused by the binding
+ui/e2e/account.spec.ts::the API's ${refusal} is shown on /account
+ui/e2e/account.spec.ts::POST /auth/link from a foreign Origin is 403 and calls nothing
+ui/e2e/healthz.test.ts::/healthz returns 200 {"status":"ok"}
+ui/e2e/healthz.test.ts::the UI imported the admin before /healthz answered
+ui/e2e/login.spec.ts::unauthenticated GET / redirects to /login with next
+ui/e2e/login.spec.ts::GET /healthz works without a cookie
+ui/e2e/login.spec.ts::GET /logout is 405
+ui/e2e/login.spec.ts::login page fits a phone without horizontal scroll
+ui/e2e/login.spec.ts::wrong password stays on /login and sets no cookie
+ui/e2e/login.spec.ts::another username with the right password gives the same message
+ui/e2e/login.spec.ts::right credentials land on next and set a hardened cookie
+ui/e2e/login.spec.ts::an API that refuses the bearer is an API error, not a credentials message
+ui/e2e/login.spec.ts::a mode that refuses password sessions says password sign-in is off
+ui/e2e/login.spec.ts::an external next is ignored
+ui/e2e/login.spec.ts::logout clears the cookie and / redirects to /login
+ui/e2e/login.spec.ts::logout clears the cookie even when the API does not answer
+ui/e2e/login.spec.ts::a cookie the API refuses redirects to /login and is deleted
+ui/e2e/login.spec.ts::logout still revokes a well-formed cookie the hook could not validate
+ui/e2e/login.spec.ts::a junk cookie (${name}) is signed out without an API call and deleted
+ui/e2e/login.spec.ts::with the API down a valid cookie gets a 503, keeps the cookie and is not redirected
+ui/e2e/login.spec.ts::the 6th attempt within a minute is rate limited
+ui/e2e/login.spec.ts::unauthenticated ${method} ${path} is never served
+ui/e2e/messages.spec.ts::at 390 px each message is a card with state, channel, recipient, app and time
+ui/e2e/messages.spec.ts::at 1280 px the list is a table that adds sender, attempts and error type
+ui/e2e/messages.spec.ts::state badges always carry a text label
+ui/e2e/messages.spec.ts::the list honours the URL filters and sends them to the API
+ui/e2e/messages.spec.ts::range chips keep the list path and drop the cursor
+ui/e2e/messages.spec.ts::the header Messages link does not carry the cursor
+ui/e2e/messages.spec.ts::Older loads the next page via ?cursor and is hidden on the last page
+ui/e2e/messages.spec.ts::an invalid cursor shows the API error, not a 500
+ui/e2e/messages.spec.ts::empty scenario shows an empty state
+ui/e2e/messages.spec.ts::data endpoints down: the unavailable message with a retry link
+ui/e2e/messages.spec.ts::tapping a card opens the detail page with metadata, timeline and attempts
+ui/e2e/messages.spec.ts::a delivered message has Enqueued, Sent and Delivered in the timeline
+ui/e2e/messages.spec.ts::a held email names the email channel
+ui/e2e/messages.spec.ts::a held SMS says why and when it expires
+ui/e2e/messages.spec.ts::the detail page has no body or subject section
+ui/e2e/messages.spec.ts::unknown id ${id} gives a 404 page with a link back to the list
+ui/e2e/messages.spec.ts::detail with its endpoint down is a 200 with a retry link
+ui/e2e/messages.spec.ts::with only the detail endpoint down, the list loads and the detail shows the error
+ui/e2e/messages.spec.ts::hostile data is text, fires no dialog and does not widen the list or detail page
+ui/e2e/messages.spec.ts::the hostile list does not widen the page at 1280 px either
+ui/e2e/messages.spec.ts::${colorScheme} scheme › ${name}: no serious or critical axe violations
+ui/e2e/messages.spec.ts::${colorScheme} scheme › list table at 1280 px: no serious or critical axe violations
+ui/e2e/origin-theme.spec.ts::a request whose origin differs from ORIGIN is rejected with 400
+ui/e2e/origin-theme.spec.ts::/healthz ignores the origin check
+ui/e2e/origin-theme.spec.ts::dark and light colour schemes use different background tokens
+ui/e2e/overview.spec.ts::default view: 1h is the current range and the tiles show the totals
+ui/e2e/overview.spec.ts::tapping 7d asks the API for a 7-day window
+ui/e2e/overview.spec.ts::range chips work without JavaScript
+ui/e2e/overview.spec.ts::filters sheet puts channel and app in the URL; Clear and Back work
+ui/e2e/overview.spec.ts::in Mexico City › custom range converts local inputs to ISO UTC and unpresses every chip
+ui/e2e/overview.spec.ts::in Mexico City › times and zone notes use the browser zone after hydration
+ui/e2e/overview.spec.ts::in Mexico City › a refresh keeps the custom-range inputs in local time
+ui/e2e/overview.spec.ts::without JavaScript › times and zone notes are rendered in UTC
+ui/e2e/overview.spec.ts::without JavaScript › custom range submits the raw values, read as UTC
+ui/e2e/overview.spec.ts::provider usage shows the day quota, reset time and held messages
+ui/e2e/overview.spec.ts::a paused provider shows the reason and when it resumes
+ui/e2e/overview.spec.ts::a provider paused for a rejected API key says so
+ui/e2e/overview.spec.ts::a provider at its own daily limit shows the local limit, not a quota
+ui/e2e/overview.spec.ts::stub stats never count more outcomes than sends, per bucket and in total
+ui/e2e/overview.spec.ts::hostile data is shown as text and does not widen the page
+ui/e2e/overview.spec.ts::auto-refresh reloads stats every 30 s only while the tab is visible
+ui/e2e/overview.spec.ts::the refresh button reloads the data
+ui/e2e/overview.spec.ts::the Messages link carries the current filters
+ui/e2e/overview.spec.ts::no horizontal scroll at ${width} px
+ui/e2e/overview.spec.ts::${colorScheme} scheme › no serious or critical axe violations
+ui/e2e/overview.spec.ts::empty scenario: zero tiles, an empty-chart message and no NaN
+ui/e2e/overview.spec.ts::data endpoints down: each section says the API is not responding; healthz stays 200
+ui/e2e/overview.spec.ts::an open filter sheet keeps its choices and pauses auto-refresh
+ui/e2e/overview.spec.ts::state, error type, sender and recipient land in the URL and reach the API
+ui/e2e/overview.spec.ts::with facets down, Apply keeps app and error type from the URL
+ui/e2e/overview.spec.ts::with only stats down, provider usage still renders
+ui/e2e/overview.spec.ts::mixed outcomes: Failed includes expired; legend and pauses use exact values
+ui/e2e/probe.spec.ts::the header button opens the probe dialog on every signed-in page
+ui/e2e/probe.spec.ts::the options are fetched when the dialog opens, not on page load
+ui/e2e/probe.spec.ts::the open dialog has no accessibility violations and no sideways scroll at 390 px
+ui/e2e/probe.spec.ts::an email probe is queued once and links to its message
+ui/e2e/probe.spec.ts::sending again after a success is a new probe with a new key
+ui/e2e/probe.spec.ts::a double click sends one probe
+ui/e2e/probe.spec.ts::SMS shows that no provider is configured and the probe is held
+ui/e2e/probe.spec.ts::a rate-limited probe says which limit and when to retry
+ui/e2e/probe.spec.ts::a hostile or overlong destination is refused on the field and never sent
+ui/e2e/probe.spec.ts::options that changed since the dialog opened are reloaded and nothing is sent
+ui/e2e/probe.spec.ts::without app ops the dialog explains and offers no form
+ui/e2e/probe.spec.ts::an app without a default sender is reported
+ui/e2e/probe.spec.ts::API down: the dialog says so, Retry recovers, and a failed send can be retried
+ui/e2e/probe.spec.ts::with only probes down, the page renders and the dialog says the API is unavailable
+ui/e2e/probe.spec.ts::POST /probe refuses another origin, a bad body and a signed-out caller
+ui/e2e/sso.spec.ts::mode both shows the password form and "Sign in with SSO"; mode oidc has no password field
+ui/e2e/sso.spec.ts::SSO success lands on next signed in through a same-site step
+ui/e2e/sso.spec.ts::the callback answers 200 with a meta refresh and a Continue link to next
+ui/e2e/sso.spec.ts::an unlinked sub is refused: no session cookie, transaction cookie cleared
+ui/e2e/sso.spec.ts::a mode that refuses SSO sessions says SSO sign-in is off
+ui/e2e/sso.spec.ts::a tampered state, or no transaction cookie, has expired
+ui/e2e/sso.spec.ts::with the issuer down /login renders, SSO says unavailable and the password still works
+ui/e2e/sso.spec.ts::a hostile next (${name}) lands on "/"
+ui/e2e/sso.spec.ts::a next of exactly OIDC_NEXT_MAX characters survives the round trip
+ui/src/lib/components/OutcomeChart.test.ts::buckets › spans from..to in bucket steps and zero-fills missing points
+ui/src/lib/components/OutcomeChart.test.ts::buckets › returns no buckets for an unusable window instead of looping
+ui/src/lib/components/OutcomeChart.test.ts::stacked outcomes › stack only the five final outcomes, never sent
+ui/src/lib/components/OutcomeChart.test.ts::emptyText › says no messages only when nothing was enqueued, sent or finished
+ui/src/lib/components/OutcomeChart.test.ts::emptyText › says no outcomes yet when messages exist but none has a final outcome
+ui/src/lib/components/OutcomeChart.test.ts::emptyText › is null once any final outcome is in range
+ui/src/lib/filters.test.ts::parseFilters › defaults to the last hour when the URL is empty
+ui/src/lib/filters.test.ts::parseFilters › range %s resolves to the right span
+ui/src/lib/filters.test.ts::parseFilters › offers exactly the nine quick ranges
+ui/src/lib/filters.test.ts::parseFilters › resolves 3d to 259200s and 30d to 2592000s
+ui/src/lib/filters.test.ts::parseFilters › falls back to 1h for range=bogus
+ui/src/lib/filters.test.ts::parseFilters › falls back to 1h when the custom range is invalid: %s
+ui/src/lib/filters.test.ts::parseFilters › treats years outside 1970..9999 as invalid
+ui/src/lib/filters.test.ts::parseFilters › parses a valid custom range
+ui/src/lib/filters.test.ts::parseFilters › reads zone-less datetime-local values as UTC whatever the server zone
+ui/src/lib/filters.test.ts::parseFilters › clamps a custom range longer than 30 days to 30 days ending at `to`
+ui/src/lib/filters.test.ts::parseFilters › drops channel/state values outside the known sets
+ui/src/lib/filters.test.ts::parseFilters › trims and truncates text filters to 200 UTF-8 bytes; empty means unset
+ui/src/lib/filters.test.ts::parseFilters › truncates CJK and emoji text on a code point boundary within 200 bytes
+ui/src/lib/filters.test.ts::toSearchParams › a quick range serialises as ?range= only, so a bookmarked view stays relative
+ui/src/lib/filters.test.ts::toSearchParams › a custom range serialises as ISO UTC from/to without range
+ui/src/lib/filters.test.ts::toSearchParams › round-trips every field through toSearchParams/parseFilters
+ui/src/lib/filters.test.ts::toSearchParams › uses the URL parameter names
+ui/src/lib/filters.test.ts::toApiParams › always sends from/to instants plus the set filters, no range
+ui/src/lib/filters.test.ts::activeFilterCount › excludes the range and counts set filters
+ui/src/lib/format.test.ts::formatBytes › %d -> %s
+ui/src/lib/format.test.ts::formatBytes › does not print NaN or negatives
+ui/src/lib/login.test.ts::loginOptions › local → password only
+ui/src/lib/login.test.ts::loginOptions › oidc + configured → sso only
+ui/src/lib/login.test.ts::loginOptions › oidc unconfigured → not_configured
+ui/src/lib/login.test.ts::loginOptions › both → both
+ui/src/lib/login.test.ts::loginOptions › null (API unreachable) → password
+ui/src/lib/outcome-colors.test.ts::outcome colours, %s scheme › %s has at least 3:1 against the card
+ui/src/lib/outcome-colors.test.ts::outcome colours, %s scheme › neighbouring stacked outcomes differ in lightness, not only in hue
+ui/src/lib/probe.test.ts::validDestination › accepts one bare email address
+ui/src/lib/probe.test.ts::validDestination › rejects the email destination %j
+ui/src/lib/probe.test.ts::validDestination › accepts an E.164 number only
+ui/src/lib/probe.test.ts::parseProbeInput › returns the input with the destination trimmed
+ui/src/lib/probe.test.ts::parseProbeInput › returns null for %j
+ui/src/lib/probe.test.ts::formatWait › formatWait(%d) is %j
+ui/src/lib/server/api.test.ts::createApi › sends Authorization: Bearer <token> and the API params
+ui/src/lib/server/api.test.ts::createApi › applies a 5s abort signal to every call
+ui/src/lib/server/api.test.ts::createApi › maps a network error and a timeout to unavailable
+ui/src/lib/server/api.test.ts::createApi › maps 503 to unavailable, 404 to not_found and other non-2xx (incl. 401) to error
+ui/src/lib/server/api.test.ts::createApi › maps an unparsable 2xx body to error
+ui/src/lib/server/api.test.ts::createApi › requests /admin/v1/messages/<uuid> for a valid id
+ui/src/lib/server/api.test.ts::createApi › message(%j) is not_found without a request
+ui/src/lib/server/api.test.ts::createApi › aborts after exactly 5s: still pending at 4999 ms, unavailable at 5000 ms
+ui/src/lib/server/api.test.ts::createApi › a body read failing with %s is unavailable
+ui/src/lib/server/api.test.ts::createApi › never includes the token in a thrown or returned message
+ui/src/lib/server/api.test.ts::createApi › failure log › logs one fixed-shape line to stderr for %s
+ui/src/lib/server/api.test.ts::createApi › failure log › logs nothing for a success or a missing message
+ui/src/lib/server/api.test.ts::createApi › sendProbe › POSTs the probe with the token, the key and the client address
+ui/src/lib/server/api.test.ts::createApi › sendProbe › maps an idempotent repeat and a held message to queued
+ui/src/lib/server/api.test.ts::createApi › sendProbe › maps %i %j
+ui/src/lib/server/api.test.ts::createApi › sendProbe › maps 429 with its window and Retry-After
+ui/src/lib/server/api.test.ts::createApi › sendProbe › maps a network error, a timeout and an aborted body read to unavailable
+ui/src/lib/server/api.test.ts::createApi › sendProbe › logs a fixed-shape line that never carries the destination, key or token
+ui/src/lib/server/api.test.ts::createApi › probeOptions GETs /admin/v1/probes
+ui/src/lib/server/api.test.ts::createApi › bootstrapImport posts {"username":"admin","password"} with the bearer token and no session header
+ui/src/lib/server/api.test.ts::createApi › sends commsgun-session on every call when created with a token, never in the URL
+ui/src/lib/server/api.test.ts::createApi › maps 401 unauthorized, 401 invalid_credentials, 403 mode, 503 and a network error to distinct AccountResult codes
+ui/src/lib/server/bootstrap.test.ts::importAdmin › retries a network error and a 503, then resolves imported
+ui/src/lib/server/bootstrap.test.ts::importAdmin › resolves skipped
+ui/src/lib/server/bootstrap.test.ts::importAdmin › throws on %i %s, naming the code and never the password
+ui/src/lib/server/cookies.test.ts::cookie helpers › sets the session cookie with its fixed attributes
+ui/src/lib/server/cookies.test.ts::cookie helpers › sets the OIDC transaction cookie with its fixed attributes
+ui/src/lib/server/cookies.test.ts::cookie helpers › deletes the OIDC transaction cookie on its path
+ui/src/lib/server/env.test.ts::loadEnv › rejects %s = %s
+ui/src/lib/server/env.test.ts::loadEnv › rejects a missing %s
+ui/src/lib/server/env.test.ts::loadEnv › never puts the value of %s in the error
+ui/src/lib/server/env.test.ts::loadEnv › accepts an unset or empty ADMIN_PASSWORD as null; rejects 15 code points and "😀".repeat(15) (30 UTF-16 units); accepts "😀".repeat(16)
+ui/src/lib/server/env.test.ts::loadEnv › accepts a valid environment
+ui/src/lib/server/env.test.ts::loadEnv › stores the normalised origin for ORIGIN = %s
+ui/src/lib/server/env.test.ts::loadEnv › has no OIDC block when the OIDC variables are unset or empty; oidcKey is derived from SESSION_SECRET
+ui/src/lib/server/env.test.ts::loadEnv OIDC › rejects %s alone (all or none)
+ui/src/lib/server/env.test.ts::loadEnv OIDC › rejects OIDC_ISSUER=%s
+ui/src/lib/server/env.test.ts::loadEnv OIDC › rejects OIDC_AUTO_PROVISION=%s
+ui/src/lib/server/env.test.ts::loadEnv OIDC › defaults OIDC_SCOPES to "openid profile email"
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › round trips
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › seals with a fresh IV each time
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › one flipped byte → null
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › at exp → null
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › other key → null
+ui/src/lib/server/oidc-cookie.test.ts::transaction cookie › %s → null
+ui/src/lib/server/oidc-cookie.test.ts::session binding › bindingOf is the SHA-256 hex of the token
+ui/src/lib/server/oidc-cookie.test.ts::session binding › bindingMatches is true only for the bound token
+ui/src/lib/server/oidc.test.ts::beginAuth › authorization URL: response_type=code, code_challenge_method=S256, state, nonce, scope, redirect_uri; no prompt or max_age for login
+ui/src/lib/server/oidc.test.ts::beginAuth › link purpose adds prompt=login and max_age=1; tx.started == now
+ui/src/lib/server/oidc.test.ts::beginAuth › an http: issuer passed to beginAuth directly is refused by openid-client
+ui/src/lib/server/oidc.test.ts::completeAuth › success returns iss, sub and preferred_username; the token request used HTTP Basic
+ui/src/lib/server/oidc.test.ts::completeAuth › link: auth_time absent → { ok: false, reason: "token", detail: "auth_time_missing" }
+ui/src/lib/server/oidc.test.ts::completeAuth › link: auth_time at started - 31 s → token; at started - 30 s → ok
+ui/src/lib/server/oidc.test.ts::completeAuth › login: an absent or old auth_time is not checked
+ui/src/lib/server/oidc.test.ts::completeAuth › %s → { ok: false }
+ui/src/lib/server/oidc.test.ts::completeAuth › a replayed code fails the second time
+ui/src/lib/server/oidc.test.ts::completeAuth › the jwks_uri fetch fails (fetchFn rejects that URL only) → { ok: false }
+ui/src/lib/server/oidc.test.ts::completeAuth › deps.jwksCache with uat = now - 301 s and the jwks_uri fetch failing → { ok: false }; uat = now - 10 s → ok
+ui/src/lib/server/oidc.test.ts::completeAuth › discovery failure → unavailable, and the next beginAuth fetches discovery again
+ui/src/lib/server/session.test.ts::LoginLimiter › allows 5 then blocks until 60s have passed; keys are independent
+ui/src/lib/server/session.test.ts::LoginLimiter › does not count a blocked attempt toward the window
+ui/src/lib/server/session.test.ts::LoginLimiter memory › drops stale keys and never exceeds the key cap
+ui/src/lib/server/session.test.ts::safeNext › safeNext(%s) is %s
+ui/src/lib/server/session.test.ts::SESSION_TOKEN › matches only 43 base64url characters, the API token shape
+ui/src/lib/time.test.ts::time › formats UTC with the zone shown
+ui/src/lib/time.test.ts::time › formats in a given zone with a zone label present
+ui/src/lib/time.test.ts::time › labels sub-day buckets with the time and day-or-longer buckets with the date
+ui/src/lib/time.test.ts::time › compact times show time and zone, and the date only when it is not today
+ui/src/lib/time.test.ts::time › names a zone in its short form

@@ -1,22 +1,27 @@
 <script lang="ts">
-	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Alert } from '@hom3lab/tenant-kit-ui';
+	import type { FailReason } from '../types.js';
 
-	type Reason = 'unavailable' | 'error' | 'not_found';
-	let { reason, retryHref }: { reason: Reason; retryHref?: string } = $props();
+	let { reason, retryHref }: { reason: FailReason; retryHref?: string } = $props();
 
-	const MESSAGES: Record<Reason, string> = {
+	const MESSAGES: Record<FailReason, string> = {
 		unavailable: 'The delivery API is not responding',
 		error: 'The delivery API returned an error',
-		not_found: 'Not found'
+		not_found: 'Not found',
+		forbidden: 'Your roles do not allow this'
 	};
 </script>
 
 <Alert.Root variant="destructive">
 	<Alert.Title>{MESSAGES[reason]}</Alert.Title>
-	{#if retryHref}
+	{#if retryHref && reason !== 'forbidden'}
 		<Alert.Description>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller passes the current page URL -->
-			<a class="underline" href={retryHref}>Retry</a>
+			<a
+				class="inline-flex min-h-(--target-min) items-center font-(--control-weight) text-primary-ink underline underline-offset-4"
+				href={retryHref}
+			>
+				Retry
+			</a>
 		</Alert.Description>
 	{/if}
 </Alert.Root>

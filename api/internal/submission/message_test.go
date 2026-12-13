@@ -30,7 +30,7 @@ var t0 = time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
 
 func testApp() *config.App {
 	snd := config.Sender{Raw: "Authelia <authelia@example.com>", Address: envFrom}
-	return &config.App{ID: "authelia", Key: strings.Repeat("k", 32), SMTPSubmission: true, SendWindow: time.Hour,
+	return &config.App{ID: "authelia", SMTPSubmission: true, SendWindow: time.Hour,
 		Channels: map[model.Channel]config.ChannelCfg{
 			model.ChannelEmail: {PerMinute: 100, PerDay: 1000, Senders: []config.Sender{snd}, DefaultSender: &snd},
 		}}

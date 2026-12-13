@@ -1,3 +1,6 @@
-import { json } from '@sveltejs/kit';
+// tenantkit: generated, do not edit
+import { healthRoutes } from '@hom3lab/tenant-kit-server';
+import { server } from '../../lib/server/api.js';
+import type { RequestHandler } from './$types';
 
-export const GET = () => json({ status: 'ok' });
+export const GET: RequestHandler = (event) => healthRoutes(server().api).healthz(event);

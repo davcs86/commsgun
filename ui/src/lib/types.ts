@@ -1,6 +1,8 @@
+// The admin RPCs' answers as plain data for the pages: int64 as numbers, timestamps as ISO strings.
 export const CHANNELS = ['email', 'sms'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export const CHANNEL_LABELS: Record<Channel, string> = { email: 'Email', sms: 'SMS' };
+export const channelLabel = (c: string) => CHANNEL_LABELS[c as Channel] ?? c;
 
 export const STATES = [
 	'queued',
@@ -23,92 +25,78 @@ export type Totals = {
 	failed: number;
 	expired: number;
 	retries: number;
-	queued_now: number;
+	queuedNow: number;
 };
 
-export type SeriesPoint = Omit<Totals, 'queued_now'> & { t: string };
+export type SeriesPoint = Omit<Totals, 'queuedNow'> & { t: string };
+
+export type Count = { key: string; count: number };
 
 export type Stats = {
 	from: string;
 	to: string;
-	bucket_seconds: number;
+	bucketSeconds: number;
 	totals: Totals;
 	series: SeriesPoint[];
-	by_error_type: { error_type: string; count: number }[];
-	by_app: { app: string; count: number }[];
-	by_channel: { channel: string; count: number }[];
+	byErrorType: Count[];
+	byApp: Count[];
 };
 
 export type Message = {
 	id: string;
-	request_id: string;
+	requestId: string;
 	app: string;
-	channel: Channel;
+	channel: string;
 	recipient: string;
 	sender: string;
 	state: string;
-	hold_reason: string | null;
+	holdReason: string | null;
 	attempts: number;
-	error_type: string | null;
+	errorType: string | null;
 	provider: string | null;
-	provider_message_id: string | null;
-	body_bytes: number;
-	created_at: string;
-	sent_at: string | null;
-	final_at: string | null;
-	expires_at: string;
-	next_attempt_at: string | null;
-	source_ip: string;
+	providerMessageId: string | null;
+	bodyBytes: number;
+	createdAt: string | null;
+	sentAt: string | null;
+	finalAt: string | null;
+	expiresAt: string | null;
+	nextAttemptAt: string | null;
+	sourceIp: string;
 };
 
 export type Attempt = {
 	n: number;
-	started_at: string;
-	duration_ms: number;
+	startedAt: string | null;
+	durationMs: number;
 	outcome: string;
-	error_type: string | null;
-	provider_status: number | null;
-	provider_error: string | null;
+	errorType: string | null;
+	providerStatus: number | null;
+	providerError: string | null;
 	message: string;
 };
 
-export type MessagePage = { items: Message[]; next_cursor: string | null };
-export type MessageDetail = { message: Message; attempts: Attempt[] };
-
-export type Facets = {
-	apps: string[];
-	senders: string[];
-	error_types: string[];
-	channels: string[];
-	states: string[];
-};
+export type Facets = { apps: string[]; errorTypes: string[] };
 
 export type ProviderStatus = {
 	channel: string;
 	name: string | null;
 	minute: { used: number; limit: number };
-	day: { used: number; limit: number; resets_at: string };
-	paused_until: string | null;
-	pause_reason: string | null;
+	day: { used: number; limit: number; resetsAt: string | null };
+	pausedUntil: string | null;
+	pauseReason: string | null;
 	held: number;
 };
 
-export type Overview = {
-	queue_depth: number;
-	oldest_waiting_at: string | null;
-	providers: ProviderStatus[];
+export type Overview = { providers: ProviderStatus[] };
+
+export type ProbeChannel = {
+	channel: Channel;
+	enabled: boolean;
+	provider: string | null;
+	sender: string | null;
 };
+export type ProbeOptions = { app: string; available: boolean; channels: ProbeChannel[] };
 
-// Spec 12.7; mirrored by ui/e2e/stub-api.ts and the Go producers (CG-01).
-export type AuthMode = 'local' | 'oidc' | 'both';
-
-export type User = { id: string; username: string; role: 'admin' };
-
-export type Session = { token: string; expires_at: string; user: User };
-
-export type SessionInfo = {
-	user: User;
-	kind: 'local' | 'oidc';
-	expires_at: string;
-	sso_linked: boolean;
-};
+/** Why a section could not load: the API refused this person, has no such record, did not answer, or failed. */
+export type FailReason = 'forbidden' | 'not_found' | 'unavailable' | 'error';
+export type Section<T> = { ok: true; data: T } | { ok: false; reason: FailReason };

@@ -3,11 +3,15 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/davcs86/commsgun/api/tools/record-goldens/golden"
 )
@@ -18,8 +22,9 @@ const (
 	legacyDir  = "../../../testdata/legacy"
 )
 
-// TestEveryGoldenReproduced replays each golden on a fresh in-process server serving this package's notFound and
-// requires the recorded file byte for byte after the recorder's normalisation (tools/record-goldens/README.md).
+// TestEveryGoldenReproduced replays each golden on a fresh process as serve builds it, through the enqueue and SMTP
+// listeners listeners.List returns, and requires the recorded file byte for byte after the recorder's normalisation
+// (tools/record-goldens/README.md).
 func TestEveryGoldenReproduced(t *testing.T) {
 	for _, family := range golden.Families {
 		files, err := golden.Files(goldensDir, family)
@@ -37,7 +42,7 @@ func TestEveryGoldenReproduced(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := golden.Run(family, g, golden.Options{NotFound: notFound})
+				got, err := golden.Run(family, g, golden.Options{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -49,33 +54,81 @@ func TestEveryGoldenReproduced(t *testing.T) {
 	}
 }
 
-// routingGoldens answer the same whatever the clock and the store hold, so run itself must reproduce them: this
-// holds the harness's enqueue mux and notFound to main.go's.
+// routingGoldens answer the same whatever the clock and the store hold, so serve itself must reproduce them: this
+// holds the harness's wiring to what run builds.
 var routingGoldens = []string{
 	"enqueue/method_not_allowed", "enqueue/not_found_unknown_path", "enqueue/not_found_messages_subpath",
 	"health/healthz_ok", "health/healthz_method_not_allowed", "health/healthz_trailing_slash_not_found",
 	"health/backlog_ok_empty", "health/backlog_method_not_allowed",
 }
 
+// TestRoutingGoldensReproducedByRun replays routingGoldens against run serve, on 9200 at 127.0.0.1, with the kit
+// settings the generated serve tests use and smoke-contract.sh's COMMSGUN_CONFIG (TestMain).
 func TestRoutingGoldensReproducedByRun(t *testing.T) {
-	p := start(t, nil)
-	waitHealthy(t, p.enq)
+	env := map[string]string{"AUDIT_KEY": testAuditKey, "SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken,
+		"OIDC_ISSUER": testIssuer, "DATA_DIR": t.TempDir(), "ENQUEUE_ADDR": "127.0.0.1:9200", "ADMIN_ADDR": "127.0.0.1:9201",
+		"SMTP_ADDR": ""}
+	getenv := func(k string) string {
+		if v := ldapEnv(k); v != "" {
+			return v
+		}
+		if v, ok := env[k]; ok {
+			return v
+		}
+		return os.Getenv(k)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, []string{"serve"}, getenv, nil, io.Discard, io.Discard) }()
+	const enq = "127.0.0.1:9200"
+	for {
+		if res, err := http.Get("http://" + enq + "/healthz"); err == nil {
+			_ = res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				break
+			}
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("serve returned before 9200 was healthy: %v", err)
+		case <-ctx.Done():
+			t.Fatal("9200 was not healthy within 60 s")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 	for _, name := range routingGoldens {
 		t.Run(name, func(t *testing.T) {
 			g, err := golden.Read(filepath.Join(goldensDir, name+".json"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := golden.Send(p.enq, g.Request)
+			got, err := golden.Send(enq, g.Request)
 			if err != nil {
 				t.Fatal(err)
 			}
 			gotJSON, _ := golden.Marshal(&golden.Golden{Response: got})
 			wantJSON, _ := golden.Marshal(&golden.Golden{Response: g.Response})
 			if !bytes.Equal(gotJSON, wantJSON) {
-				t.Errorf("run answers differently: %s", firstDifference(gotJSON, wantJSON))
+				t.Errorf("serve answers differently: %s", firstDifference(gotJSON, wantJSON))
 			}
 		})
+	}
+	// The enqueue listener's paths are not served on the kit API's 9201 (legacy TestEndToEndWithFakeProvider's
+	// "enqueue path on admin listener" and "backlog on admin listener").
+	for _, path := range []string{"/v1/messages", "/healthz/backlog"} {
+		res, err := http.Post("http://127.0.0.1:9201"+path, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Errorf("POST 9201%s = %d, want 404", path, res.StatusCode)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("serve: %v", err)
 	}
 }
 

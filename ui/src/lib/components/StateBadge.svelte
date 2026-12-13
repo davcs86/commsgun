@@ -1,16 +1,8 @@
 <script lang="ts">
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Badge } from '@hom3lab/tenant-kit-ui';
 
+	// The state is in the words: the design system's badge never carries a status colour.
 	let { state }: { state: string } = $props();
-
-	const TOKENS = ['sent', 'delivered', 'bounced', 'complained', 'failed', 'expired'];
-	const color = $derived(
-		TOKENS.includes(state) ? `var(--outcome-${state})` : 'var(--muted-foreground)'
-	);
 </script>
 
-<Badge variant="outline" data-testid="state-badge">
-	<span aria-hidden="true" class="size-2 shrink-0 rounded-full" style:background-color={color}
-	></span>
-	{state}
-</Badge>
+<Badge data-testid="state-badge">{state}</Badge>

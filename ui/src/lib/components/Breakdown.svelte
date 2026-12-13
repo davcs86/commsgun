@@ -1,21 +1,22 @@
 <script lang="ts">
-	import * as Card from '#lib/components/ui/card/index.js';
+	import { Card } from '@hom3lab/tenant-kit-ui';
+	import type { Count } from '../types.js';
 
-	let { title, rows }: { title: string; rows: { label: string; count: number }[] } = $props();
+	let { title, rows }: { title: string; rows: Count[] } = $props();
 	const id = $props.id();
 </script>
 
 <Card.Root role="region" aria-labelledby={id}>
 	<Card.Header>
-		<h2 {id} class="text-base font-medium">{title}</h2>
+		<Card.Title {id}>{title}</Card.Title>
 	</Card.Header>
 	<Card.Content>
 		{#if rows.length > 0}
-			<ul class="flex flex-col gap-1">
+			<ul class="flex flex-col">
 				{#each rows as row, i (i)}
-					<li class="flex items-baseline justify-between gap-3">
-						<span class="min-w-0 break-all">{row.label}</span>
-						<span class="shrink-0 font-medium tabular-nums">{row.count}</span>
+					<li class="flex items-baseline justify-between gap-3 border-b py-2 last:border-b-0">
+						<span class="min-w-0 wrap-anywhere">{row.key}</span>
+						<span class="shrink-0 font-(--control-weight) tabular-nums">{row.count}</span>
 					</li>
 				{/each}
 			</ul>

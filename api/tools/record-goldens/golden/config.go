@@ -15,17 +15,17 @@ var T0 = time.Date(2026, 12, 12, 10, 20, 30, 250_000_000, time.UTC)
 // SMTPServerName is the name on the submission listener's certificate; the client checks it.
 const SMTPServerName = "smtp.commsgun.test"
 
-// ResendAPIKey, AdminAPIToken and the app keys are obvious test values; outputs are checked to hold none of them.
+// ResendAPIKey and the app keys are obvious test values; outputs are checked to hold none of them.
 const (
-	ResendAPIKey  = "re_test_golden_not_a_real_key_0000000000"
-	AdminAPIToken = "golden-test-admin-token-not-a-secret-0000"
-	wrongKey      = "golden-test-wrong-key-not-a-secret-000000"
+	ResendAPIKey = "re_test_golden_not_a_real_key_0000000000"
+	wrongKey     = "golden-test-wrong-key-not-a-secret-000000"
 )
 
-// app is one COMMSGUN_CONFIG app; each exists for the cases its comment names.
+// app is one COMMSGUN_CONFIG app, and its SERVICE_KEYS entry (Key, class smtp when SMTP); each exists for the cases its
+// comment names.
 type app struct {
 	ID       string         `json:"id"`
-	Key      string         `json:"key"`
+	Key      string         `json:"-"`
 	SMTP     bool           `json:"smtp_submission,omitempty"`
 	Window   int            `json:"send_window_seconds,omitempty"`
 	Channels map[string]any `json:"channels"`
@@ -84,16 +84,33 @@ func ConfigJSON() string {
 	return string(raw)
 }
 
+// ServiceKeysJSON is SERVICE_KEYS for every case: each app's key, class smtp for an smtp_submission app, else app.
+func ServiceKeysJSON() string {
+	keys := map[string]map[string]string{}
+	for _, a := range apps {
+		class := "app"
+		if a.SMTP {
+			class = "smtp"
+		}
+		keys[a.ID] = map[string]string{"key": a.Key, "class": class}
+	}
+	raw, err := json.Marshal(keys)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
+
 func env(k string) string {
 	return map[string]string{
 		"COMMSGUN_CONFIG": ConfigJSON(),
+		"SERVICE_KEYS":    ServiceKeysJSON(),
 		"RESEND_API_KEY":  ResendAPIKey,
-		"ADMIN_API_TOKEN": AdminAPIToken,
 	}[k]
 }
 
 func secrets() []string {
-	out := []string{ResendAPIKey, AdminAPIToken, wrongKey}
+	out := []string{ResendAPIKey, wrongKey}
 	for _, a := range apps {
 		out = append(out, a.Key)
 	}

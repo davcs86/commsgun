@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-//go:embed migrations/*.sql
+//go:embed legacy/*.sql
 var migrationFiles embed.FS
 
 var migrationName = regexp.MustCompile(`^([0-9]{4})_[^/]+\.sql$`)
