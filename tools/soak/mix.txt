@@ -1,0 +1,17 @@
+# The rehearsal soak's synthetic request mix (migration spec §7.3), played by tools/soak in proportion to the weights.
+# Each line: <class> <weight> <as>. A class acts as a service class's dummy key (service:app enqueues on 9200,
+# service:smtp submits on 9203), as a synthetic user of a role (role:<role>, signed in through the kit's
+# CreateOIDCSession), or as nobody (none). It names roles and classes only: never a person, an app or an address.
+# Every class tools/soak knows is listed; it refuses a mix that leaves one out.
+enqueue              36  service:app
+enqueue-repeat        6  service:app
+enqueue-wrong-key     2  service:app
+smtp-submit          10  service:smtp
+sign-in               4  role:admin
+dashboard-overview    8  role:admin
+dashboard-stats       6  role:admin
+dashboard-messages    8  role:admin
+dashboard-facets      4  role:admin
+dashboard-probes      2  role:admin
+probe-send            2  role:admin
+health               12  none
