@@ -345,9 +345,11 @@ serve() { # legacy, then docker options: the data volume's mount, any other
     -v "${legacy}:/legacy:ro" "${IMPORT_ENV[@]}" --env-file "${WORK}/serve.env" "${LDAP[@]}" "$@" "$IMAGE" >/dev/null
 }
 log_count() { docker logs "$CURRENT" 2>&1 | grep -c "$1" || true; }
-# until_swept waits for the sweeper's n-th completion line. The start-up sweep ends in one full PRAGMA
+# until_swept waits for the sweeper's n-th "sweep" line. The start-up sweep ends in one full PRAGMA
 # incremental_vacuum on the store's only writer, and a container stopped during it rolls the vacuum back, so the next
-# start repeats it and the worker's first tick (and with it /healthz) waits behind it.
+# start repeats it and the worker's first tick (and with it /healthz) waits behind it. A sweep that finds nothing logs
+# nothing, so only the serve import's first sweep is waited for: on this source it always expires the fill's messages
+# and deletes the fixture's stale rate counters, and once it has committed later starts have nothing to vacuum.
 until_swept() { # n step seconds
   local _
   for _ in $(seq 1 "$3"); do
@@ -367,7 +369,6 @@ until_swept 1 "serve import" 900
 [ "$(log_count '"msg":"import complete: marker written"')" = 1 ] || fail "serve import" "not one line: import complete: marker written"
 docker restart "$CURRENT" >/dev/null
 until_status http://127.0.0.1:9200/healthz 200 "restart"
-until_swept 2 "restart" 900
 [ "$(log_count '"msg":"import complete: marker written"')" = 1 ] || fail "restart" "the restart imported again"
 [ "$(log_count '"msg":"import refused"')" = 0 ] || fail "restart" "an import was refused"
 peak "serve import and restart" 1
