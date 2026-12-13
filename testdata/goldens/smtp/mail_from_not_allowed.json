@@ -1,0 +1,27 @@
+{
+  "request": {
+    "commands": [
+      "<connect>",
+      "EHLO client.example\r\n",
+      "STARTTLS\r\n",
+      "<tls>",
+      "EHLO client.example\r\n",
+      "AUTH PLAIN {{plain::authelia:authelia}}\r\n",
+      "MAIL FROM:<other@golden.example>\r\n",
+      "QUIT\r\n"
+    ]
+  },
+  "response": {
+    "replies": [
+      "220  ESMTP Service Ready\r\n",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-STARTTLS\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "220 2.0.0 Ready to start TLS\r\n",
+      "<TLS 1.3>",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-AUTH PLAIN\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "235 2.0.0 Authentication succeeded\r\n",
+      "550 5.7.1 Not allowed for this app\r\n",
+      "221 2.0.0 Bye\r\n"
+    ]
+  },
+  "stored": {}
+}

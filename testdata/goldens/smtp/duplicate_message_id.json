@@ -1,0 +1,97 @@
+{
+  "request": {
+    "commands": [
+      "<connect>",
+      "EHLO client.example\r\n",
+      "STARTTLS\r\n",
+      "<tls>",
+      "EHLO client.example\r\n",
+      "AUTH PLAIN {{plain::authelia:authelia}}\r\n",
+      "MAIL FROM:<authelia@golden.example>\r\n",
+      "RCPT TO:<user@golden.example>\r\n",
+      "DATA\r\n",
+      "From: Authelia <authelia@golden.example>\r\nTo: user@golden.example\r\nSubject: Golden reset link\r\nMessage-ID: <golden-1@golden.example>\r\n\r\nGolden body.\r\n.\r\n",
+      "MAIL FROM:<authelia@golden.example>\r\n",
+      "RCPT TO:<user@golden.example>\r\n",
+      "DATA\r\n",
+      "From: Authelia <authelia@golden.example>\r\nTo: user@golden.example\r\nSubject: Golden reset link\r\nMessage-ID: <golden-1@golden.example>\r\n\r\nGolden body.\r\n.\r\n",
+      "QUIT\r\n"
+    ]
+  },
+  "response": {
+    "replies": [
+      "220  ESMTP Service Ready\r\n",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-STARTTLS\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "220 2.0.0 Ready to start TLS\r\n",
+      "<TLS 1.3>",
+      "250-Hello client.example\r\n250-PIPELINING\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n250-CHUNKING\r\n250-AUTH PLAIN\r\n250-SIZE 262144\r\n250 LIMITS RCPTMAX=10\r\n",
+      "235 2.0.0 Authentication succeeded\r\n",
+      "250 2.0.0 Roger, accepting mail from <authelia@golden.example>\r\n",
+      "250 2.0.0 I'll make sure <user@golden.example> gets this\r\n",
+      "354 Go ahead. End your data with <CR><LF>.<CR><LF>\r\n",
+      "250 2.0.0 Message queued\r\n",
+      "250 2.0.0 Roger, accepting mail from <authelia@golden.example>\r\n",
+      "250 2.0.0 I'll make sure <user@golden.example> gets this\r\n",
+      "354 Go ahead. End your data with <CR><LF>.<CR><LF>\r\n",
+      "250 2.0.0 Message queued\r\n",
+      "221 2.0.0 Bye\r\n"
+    ]
+  },
+  "stored": {
+    "messages": [
+      {
+        "app": "authelia",
+        "attempts": 0,
+        "body_bytes": 31,
+        "body_html": null,
+        "body_text": "Golden body.\r\n",
+        "channel": "email",
+        "created_at": 1797070830250,
+        "error_type": null,
+        "expires_at": 1797074430250,
+        "final_at": null,
+        "hold_reason": null,
+        "id": "{{message_id:1}}",
+        "locked_until": null,
+        "next_attempt_at": 1797070830250,
+        "next_poll_at": null,
+        "poll_count": 0,
+        "provider": "resend",
+        "provider_message_id": null,
+        "recipient": "user@golden.example",
+        "reply_to": null,
+        "request_id": "{{request_id:1}}",
+        "sender": "\"Authelia\" <authelia@golden.example>",
+        "sent_at": null,
+        "sms_body": null,
+        "source_ip": "127.0.0.1",
+        "state": "queued",
+        "subject": "Golden reset link",
+        "updated_at": 1797070830250
+      }
+    ],
+    "rate_counters": [
+      {
+        "count": 1,
+        "scope": "app:authelia:email",
+        "window_kind": "minute",
+        "window_start": 1797070800000
+      },
+      {
+        "count": 1,
+        "scope": "app:authelia:email",
+        "window_kind": "day",
+        "window_start": 1797033600000
+      }
+    ],
+    "requests": [
+      {
+        "app": "authelia",
+        "body_hash": "hex:b761ef32883a27eab03e8d2934bc3e4b4a6fff3ab81611fbb29fd35b82bd6da4",
+        "created_at": 1797070830250,
+        "id": "{{request_id:1}}",
+        "idempotency_key": "smtp/876e242f3d7375afe1052f371702913508dac1ff54a967863a27e292152dc567"
+      }
+    ]
+  }
+}

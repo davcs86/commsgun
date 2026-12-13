@@ -1,0 +1,22 @@
+{
+  "setup": [
+    {
+      "hold_smtp_sessions": 8
+    }
+  ],
+  "request": {
+    "commands": [
+      "<connect>",
+      "EHLO client.example\r\n",
+      "QUIT\r\n"
+    ]
+  },
+  "response": {
+    "replies": [
+      "220  ESMTP Service Ready\r\n",
+      "451 4.3.2 Busy, try again later\r\n",
+      "221 2.0.0 Bye\r\n"
+    ]
+  },
+  "stored": {}
+}

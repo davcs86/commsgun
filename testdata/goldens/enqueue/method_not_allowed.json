@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/messages"
+  },
+  "response": {
+    "status": 405,
+    "headers": {
+      "allow": "POST",
+      "content-length": "0"
+    }
+  },
+  "stored": {}
+}

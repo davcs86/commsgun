@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/messages",
+    "headers": {
+      "authorization": "Bearer {{key:golden}}",
+      "content-type": "application/json",
+      "idempotency-key": "k-422",
+      "x-commsgun-app": "golden"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"r1@golden.example\",\"r2@golden.example\",\"r3@golden.example\",\"r4@golden.example\",\"r5@golden.example\",\"r6@golden.example\",\"r7@golden.example\",\"r8@golden.example\",\"r9@golden.example\",\"r10@golden.example\",\"r11@golden.example\"],\"subject\":\"s\",\"text\":\"t\"}"
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-length": "49",
+      "content-type": "application/json"
+    },
+    "body": "{\"error\":\"invalid_recipient_count\",\"field\":\"to\"}\n"
+  },
+  "stored": {}
+}

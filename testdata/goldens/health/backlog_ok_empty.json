@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/healthz/backlog"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-length": "16",
+      "content-type": "application/json"
+    },
+    "body": "{\"status\":\"ok\"}\n"
+  }
+}
