@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.3.3
+  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.3.4
 
 jobs:
   contracts:

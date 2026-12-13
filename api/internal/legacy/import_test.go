@@ -647,7 +647,9 @@ func TestPreFlightReportsByID(t *testing.T) {
 	if refusalCode(err) != importer.CodeCheckFailed {
 		t.Errorf("users check: %v, want %s", err, importer.CodeCheckFailed)
 	}
-	want = "source schema_version 2\nproblems: 2\ntype users/" + carolID + "\nforeign_key identities/gone\n"
+	// Kit v1.3.4 prints decision 21's renames between the version and the problems, in import order.
+	want = "source schema_version 2\nrenamed: _alice -> alice-a05f92\nrenamed: .ops -> ops\nproblems: 2\ntype users/" + carolID +
+		"\nforeign_key identities/gone\n"
 	if out != want {
 		t.Errorf("printed:\n%s\nwant:\n%s", out, want)
 	}

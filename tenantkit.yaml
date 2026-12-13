@@ -1,4 +1,4 @@
-kit: v1.3.3
+kit: v1.3.4
 name: commsgun
 repository: github.com/davcs86/commsgun
 image: {registry: ghcr.io/davcs86, repositories: {api: ghcr.io/davcs86/commsgun-api, ui: ghcr.io/davcs86/commsgun-ui}}

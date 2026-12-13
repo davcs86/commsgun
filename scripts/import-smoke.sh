@@ -27,9 +27,9 @@ FIXTURES="${ROOT}/testdata/legacy"
 CONFIG="${ROOT}/testdata/rehearsal/config.json"
 SAMPLER="${ROOT}/scripts/mem-sampler.sh"
 DIRECTORY="${ROOT}/scripts/directory.sh"
-# Kit v1.3.3 prints no renames; kit v1.3.4 (kit PR #69) prints one "renamed: <old> -> <new>" line per renamed user in
-# --import-check and --import. Moving commsgun to v1.3.4: set this to yes, and the smoke asserts the fixture's renames.
-RENAMES_PRINTED=no
+# Since kit v1.3.4 (kit PR #69), --import-check and --import print one "renamed: <old> -> <new>" line per renamed user,
+# and the smoke asserts they are exactly the fixture's renames, in order. Set it to no only on a kit before v1.3.4.
+RENAMES_PRINTED=yes
 # The fixtures' identities' issuer (testdata/legacy/README.md), which the importer holds them to (OQ-20).
 ISSUER=https://auth.legacy.example
 LIMIT=$((128 * 1024 * 1024))
