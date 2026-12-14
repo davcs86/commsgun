@@ -71,3 +71,27 @@ jobs:
       - run: shellcheck scripts/soak.sh scripts/mem-sampler.sh
       - run: docker build -f api/Dockerfile -t commsgun-api:soak .
       - run: scripts/soak.sh commsgun-api:soak 3m
+
+  # The offline rollback (scripts/rollback/*.sql, Phase 5b Task 13): its SQL on databases built from the fixtures and
+  # the kit's migrations, then end to end between the release/legacy image the edge runs before the cutover and the API
+  # image built from this commit, with the host's sqlite3 as uid 10001 as the runbook runs it.
+  rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tests build tools/soak and api/tools/legacy-source, and read the kit module's migrations, with Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: shellcheck scripts/rollback-sql-test.sh scripts/rollback-test.sh
+      - name: The host's sqlite3, as the edge host runs the rollback
+        run: |
+          command -v sqlite3 >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3; }
+          sqlite3 --version
+      - run: scripts/rollback-sql-test.sh
+      - run: docker build -f api/Dockerfile -t commsgun-api:rollback .
+      - run: scripts/rollback-test.sh commsgun-api:rollback
