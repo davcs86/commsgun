@@ -140,11 +140,15 @@ services:
       SMTP_ADDR: "${service.api.address.smtp}:9203"
       SMTP_TLS_CERT_FILE: /smtp-tls/server.crt
       SMTP_TLS_KEY_FILE: /smtp-tls/server.key
+      # The legacy volume, mounted read-only, is imported once (tenant-kit migration spec 7.2); dropped when the mount
+      # retires.
+      IMPORT_FROM: /legacy
+      IMPORT_FILE: commsgun.db
     # Read once at start (commsgun spec 12.8): the tenant role's hash-compare restart applies a change.
     files:
       - {path: /smtp-tls/server.crt, secret: smtp_tls.server_crt, uid: 10001, mode: "0444"}
       - {path: /smtp-tls/server.key, secret: smtp_tls.server_key, uid: 10001, mode: "0400"}
-    volumes: {data: /data}
+    volumes: {data: /data, legacy: {path: /legacy, read_only: true}}
     addresses: {default: 172.16.200.10}
     needs_sso_issuer: true
     mem_limit: 96m
