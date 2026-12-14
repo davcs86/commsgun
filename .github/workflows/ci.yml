@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.3.4
+  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.3.5
 
 jobs:
   contracts:
@@ -92,7 +92,17 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check
       - name: End-to-end tests against the API built from this commit
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-failure
         run: pnpm test:e2e
+      - name: The failed end-to-end run's logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failure
+          path: ${{ runner.temp }}/e2e-failure
+          retention-days: 7
+          if-no-files-found: ignore
 
   image:
     needs: [contracts, api, ui]

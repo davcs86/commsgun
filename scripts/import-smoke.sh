@@ -60,6 +60,8 @@ fail() {
   echo "FAIL $1${2:+: $2}" >&2
   # The API's log holds codes and counts only.
   [ -z "$CURRENT" ] || docker logs "$CURRENT" >&2 || true
+  # The kernel's OOM-killer lines, if the runner lets us read them, tell a cgroup kill from any other SIGKILL.
+  sudo -n dmesg 2>/dev/null | grep -iE 'oom|killed process' | tail -n 20 | sed 's/^/kernel| /' >&2 || true
   exit 1
 }
 
@@ -99,17 +101,30 @@ source_in() {
 }
 
 # kit runs the API image's command, hardened at 128m and one CPU, over data volume $1 and legacy volume $2 (read-only),
-# with the extra docker options up to --, and prints its stdout and stderr.
+# with the extra docker options up to --, and prints its stdout and stderr. On a non-zero exit it also writes to stderr
+# the exit code, Docker's OOMKilled and Error for the container, and the output's last 20 lines, which hold codes and
+# counts only: the caller captures stdout, so without these a kill (137) leaves no trace in the job's log.
 kit() {
-  local data="$1" legacy="$2" opts=()
+  local data="$1" legacy="$2" opts=() name rc=0
   shift 2
   while [ "$1" != -- ]; do
     opts+=("$1")
     shift
   done
   shift
-  docker run --rm "${HARDENED[@]}" --memory "$MEMORY" --cpus 1 -v "${data}:/data" -v "${legacy}:/legacy:ro" \
-    "${IMPORT_ENV[@]}" "${opts[@]}" "$IMAGE" "$@" 2>&1
+  name="${P}-kit-$(random 4)"
+  docker run --name "$name" "${HARDENED[@]}" --memory "$MEMORY" --cpus 1 -v "${data}:/data" -v "${legacy}:/legacy:ro" \
+    "${IMPORT_ENV[@]}" "${opts[@]}" "$IMAGE" "$@" >"${WORK}/kit.out" 2>&1 || rc=$?
+  cat "${WORK}/kit.out"
+  if [ "$rc" != 0 ]; then
+    {
+      echo "kit: $* exited ${rc}; $(docker inspect --format 'oom_killed={{.State.OOMKilled}} error={{json .State.Error}}' \
+        "$name" 2>&1)"
+      tail -n 20 "${WORK}/kit.out" | sed 's/^/kit|   /'
+    } >&2
+  fi
+  docker rm "$name" >/dev/null 2>&1 || true
+  return "$rc"
 }
 
 # sample starts the sampler on container $1; peak stops it and checks what it saw against 75% of 128m.
