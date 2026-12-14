@@ -2,8 +2,11 @@
 # tenantkit: generated, do not edit
 # Starts the API with fresh accounts, a stub OpenID provider, a test directory and the built UI, runs the UI's end-to-end tests, then stops the API for the api-down project. `visual [args]` runs the visual
 # tests instead. Needs Go, pnpm and ui/ installed, and Docker and openssl.
+# On a failure it prints the end of each log; with E2E_ARTIFACTS set it also copies the whole logs and Playwright's
+# test-results (a screenshot and the error context of each failed test) there, for CI to keep.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT="$PWD"
 
 WORK="$(mktemp -d)"
 API_PID=""
@@ -22,6 +25,11 @@ cleanup() {
   bash "$DIRECTORY_SH" stop "$DIRECTORY" || true
   if [ "$code" -ne 0 ]; then
     for log in "$WORK"/*.log; do [ -f "$log" ] && { echo "== $log" >&2; tail -n 50 "$log" >&2; }; done
+    if [ -n "${E2E_ARTIFACTS:-}" ] && mkdir -p "$E2E_ARTIFACTS"; then
+      for log in "$WORK"/*.log; do [ ! -f "$log" ] || cp "$log" "$E2E_ARTIFACTS/" || true; done
+      [ ! -d "$ROOT/ui/test-results" ] || cp -R "$ROOT/ui/test-results" "$E2E_ARTIFACTS/" || true
+      echo "ui-e2e: the logs and test-results are in $E2E_ARTIFACTS" >&2
+    fi
   fi
   rm -rf "$WORK"
 }

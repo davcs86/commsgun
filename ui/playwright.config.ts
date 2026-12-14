@@ -20,6 +20,9 @@ export default defineConfig({
 		// scripts/ui-e2e.sh starts the UI reading the client address from this header, as the image does.
 		extraHTTPHeaders: { 'x-forwarded-for': '198.51.100.10' },
 		reducedMotion: 'reduce',
+		// A failed test leaves a screenshot next to its error context in test-results/, which scripts/ui-e2e.sh copies
+		// to E2E_ARTIFACTS for CI to keep.
+		screenshot: 'only-on-failure',
 		launchOptions: executablePath ? { executablePath } : {}
 	},
 	projects: [
