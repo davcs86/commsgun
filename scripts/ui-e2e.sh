@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tenantkit: generated, do not edit
-# Starts the API with fresh accounts, a stub OpenID provider, a test directory and the built UI, runs the UI's end-to-end tests, then stops the API for the api-down project. `visual [args]` runs the visual
+# Starts the API with fresh accounts, a stub OpenID provider, a test directory and the built UI on two origins, runs the UI's end-to-end tests, then stops the API for the api-down project. `visual [args]` runs the visual
 # tests instead. Needs Go, pnpm and ui/ installed, and Docker and openssl.
 # On a failure it prints the end of each log; with E2E_ARTIFACTS set it also copies the whole logs and Playwright's
 # test-results (a screenshot and the error context of each failed test) there, for CI to keep.
@@ -11,15 +11,19 @@ ROOT="$PWD"
 WORK="$(mktemp -d)"
 API_PID=""
 UI_PID=""
+SECOND_UI_PID=""
 ISSUER_PID=""
 DIRECTORY="$WORK/directory"
 DIRECTORY_SH="$PWD/scripts/directory.sh"
 API_URL="http://127.0.0.1:9201"
 export E2E_ORIGIN="http://localhost:${E2E_UI_PORT:-13000}"
+# A second UI on its own origin, as a tenant's own test may start one: the harness's sign-in must work there too.
+export E2E_SECOND_ORIGIN="http://localhost:${E2E_SECOND_UI_PORT:-13002}"
 
 cleanup() {
   local code=$?
   [ -z "$UI_PID" ] || kill "$UI_PID" 2>/dev/null || true
+  [ -z "$SECOND_UI_PID" ] || kill "$SECOND_UI_PID" 2>/dev/null || true
   [ -z "$API_PID" ] || kill "$API_PID" 2>/dev/null || true
   [ -z "$ISSUER_PID" ] || kill "$ISSUER_PID" 2>/dev/null || true
   bash "$DIRECTORY_SH" stop "$DIRECTORY" || true
@@ -187,7 +191,13 @@ PORT="${E2E_UI_PORT:-13000}" ORIGIN="$E2E_ORIGIN" API_BASE_URL="$API_URL" INTERN
   OIDC_CLIENT_ID="$E2E_OIDC_CLIENT_ID" OIDC_CLIENT_SECRET="$E2E_OIDC_CLIENT_SECRET" SESSION_SEAL_KEY="$(random 24)" \
   node ui/build >"$WORK/ui.log" 2>&1 &
 UI_PID=$!
+PORT="${E2E_SECOND_UI_PORT:-13002}" ORIGIN="$E2E_SECOND_ORIGIN" API_BASE_URL="$API_URL" INTERNAL_API_TOKEN="$TOKEN" \
+  ADDRESS_HEADER=x-forwarded-for XFF_DEPTH=1 \
+  OIDC_CLIENT_ID="$E2E_OIDC_CLIENT_ID" OIDC_CLIENT_SECRET="$E2E_OIDC_CLIENT_SECRET" SESSION_SEAL_KEY="$(random 24)" \
+  node ui/build >"$WORK/second-ui.log" 2>&1 &
+SECOND_UI_PID=$!
 wait_for "$E2E_ORIGIN/healthz"
+wait_for "$E2E_SECOND_ORIGIN/healthz"
 
 cd ui
 if [ "${1:-}" = visual ]; then

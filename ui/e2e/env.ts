@@ -30,14 +30,28 @@ export const linker = {
 	password: required('E2E_LINKER_PASSWORD')
 };
 export const origin = required('E2E_ORIGIN');
+/** The same UI on an origin of its own (scripts/ui-e2e.sh); auth.spec.ts signs in there. */
+export const secondOrigin = process.env.E2E_SECOND_ORIGIN;
 export const sessionCookie = '__Host-commsgun_session';
+
+/**
+ * Waits for the tenant's landing, wherever it is, back on app (the origin the sign-in started on, which a test's own
+ * context can set), with a session; a test that cares asserts the landing itself.
+ */
+async function signedIn(page: Page, app: string) {
+	await page.waitForURL(
+		(url) => url.origin === app && url.pathname !== '/login' && !url.pathname.startsWith('/auth/')
+	);
+	expect((await page.context().cookies()).map((c) => c.name)).toContain(sessionCookie);
+}
 
 export async function signIn(page: Page, who: { username: string; password: string }) {
 	await page.goto('/login');
+	const app = new URL(page.url()).origin;
 	await page.getByLabel('Username').fill(who.username);
 	await page.getByLabel('Password').fill(who.password);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(page).toHaveURL('/');
+	await signedIn(page, app);
 }
 
 /** A username no account holds, so a failed sign-in with it counts against no one else's limit. */
@@ -104,8 +118,9 @@ export async function lastAuthorize(): Promise<Record<string, string>> {
 export async function ssoSignIn(page: Page, who: SsoPerson) {
 	await atProvider(who);
 	await page.goto('/login');
+	const app = new URL(page.url()).origin;
 	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
-	await expect(page).toHaveURL('/');
+	await signedIn(page, app);
 }
 
 /**

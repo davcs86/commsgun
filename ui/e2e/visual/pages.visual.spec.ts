@@ -32,6 +32,7 @@ test('login', async ({ page }) => {
 
 test('home and account', async ({ page }) => {
 	await signIn(page, person);
+	await expect(page).toHaveURL('/');
 	await fixedUsername(page);
 	await expectScreenshot(page, 'home.png');
 	await page.goto('/account');
