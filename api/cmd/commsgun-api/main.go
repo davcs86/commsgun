@@ -132,6 +132,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if err != nil {
 		return err
 	}
+	// The tenant's user-created hook runs inside every creation's transaction: the admin CLI's, the admin RPCs', a first
+	// sign-in's and identity.CreateUserTx's.
+	identity.SetUserCreatedHook(hooks.UserCreated)
 	// tenantkit.yaml's directory: the import's pre-flight resolves every enabled imported directory user before the
 	// marker (spec 2026-12-09 §6.3, §7.2). serve and migrate --import-check --directory need the directory's settings;
 	// migrate --import runs it only with them, so the rehearsal, with no network and no settings, skips it.
@@ -283,7 +286,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return err
 			}
 			env := admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
-				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, UsesDirectory: true, Tenant: "commsgun",
+				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, PreChange: hooks.PreChange, UsesDirectory: true, Tenant: "commsgun",
 				Issuer: cfg.OIDCIssuer}
 			// The directory's verbs need its settings, which a network-less admin service lacks: there they are refused,
 			// pointing to the running API container (spec 2026-12-09 §6.8).
@@ -432,7 +435,8 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 	if err != nil {
 		return nil, err
 	}
-	admin, err := adminsvc.New(db, roles, authMode, log, adminsvc.WithRoleLossHook(hooks.RoleLoss))
+	admin, err := adminsvc.New(db, roles, authMode, log, adminsvc.WithRoleLossHook(hooks.RoleLoss),
+		adminsvc.WithPreChangeHook(hooks.PreChange))
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +447,8 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 		}
 		methods[procedure] = rule
 	}
-	chain := rpc.NewHandler(methods, []rpc.Authenticator{internal, sessions}, acl.NewAuthorizer(db, roles), rpc.WithLogger(log))
+	chain := rpc.NewHandler(methods, []rpc.Authenticator{internal, sessions}, acl.NewAuthorizer(db, roles), rpc.WithLogger(log),
+		rpc.WithReplay(db))
 	mux := http.NewServeMux()
 	mux.Handle(apiv1connect.NewCommsgunServiceHandler(svc, chain))
 	mux.Handle(identityv1connect.NewSessionServiceHandler(sessionService, chain))

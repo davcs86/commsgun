@@ -30,6 +30,11 @@ themes:
    (the kit's README, "Accessible names changed on purpose").
 5. The product font is loaded before measuring (a fallback font hides overflow); `tailwind.css` loads Geist.
 6. Every form works with JavaScript off, through its page and form action, with the same messages.
+7. A tenant with offline screens also shows, and checks as above, each word of `SyncStatus` (with and without
+   `deferSignIn`), `SyncSheet` with a waiting entry, a group row, a refused entry, a stuck entry, "Update ready" and the
+   unpersisted-storage note, and its Discard confirmation. An `(offline)` screen is checked loaded with the network
+   cut, and with JavaScript off for its "This screen needs JavaScript" notice (the no-JS rule of item 6 does not apply
+   under the group).
 
 In a generated tenant, `pnpm test:e2e` runs the kit-owned specs that do this for the kit's pages and every sheet and
 dialog they open: `a11y.spec.ts` (axe at 390, 980 and 1280 px, light and dark), `targets.spec.ts` (targets, text and

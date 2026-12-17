@@ -86,6 +86,11 @@ heading of `SOURCE` to one row here, and every kit section named to a heading th
 | AGENTS Rules                                                               | AGENTS.md Rules                                                               | generic rule                    |
 | AGENTS Done means                                                          | AGENTS.md Done means                                                          | generic rule                    |
 
+## Sections the kit adds
+
+Not in the source, so not rows above: DESIGN §1 principle 4's exception for `(offline)` screens, DESIGN §8.2's second
+table and DESIGN §8.7, COMPONENTS §19, PATTERNS P15 and VERIFICATION §2 item 7 (offline changes and the sync sheet).
+
 ## Rules adapted or left out
 
 Each rule the kit does not carry as written, and why:

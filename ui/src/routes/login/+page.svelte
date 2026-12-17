@@ -1,6 +1,7 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
 	import { applyAction, deserialize } from '$app/forms';
+	import { page } from '$app/state';
 	import { LoginScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 
@@ -8,6 +9,9 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	let error = $state<string>();
+	// The page asked for (hooks.server.ts), passed on to the sign-in, which goes there only if it is this app's.
+	const next = $derived(page.url.searchParams.get('next'));
+	const query = $derived(next === null ? '' : `?${new URLSearchParams({ next })}`);
 
 	async function signIn(credentials: { username: string; password: string }) {
 		busy = true;
@@ -16,7 +20,7 @@
 			const body = new FormData();
 			body.set('username', credentials.username);
 			body.set('password', credentials.password);
-			const res = await fetch('/login', {
+			const res = await fetch(`/login${query}`, {
 				method: 'POST',
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
@@ -38,7 +42,7 @@
 		error = undefined;
 		const form = document.createElement('form');
 		form.method = 'POST';
-		form.action = '/auth/login';
+		form.action = `/auth/login${query}`;
 		document.body.append(form);
 		form.submit();
 	}
@@ -55,5 +59,5 @@
 	ssoAvailable={data.offer.sso}
 	onSubmit={signIn}
 	onSso={signInWithSso}
-	ssoAction="/auth/login"
+	ssoAction={`/auth/login${query}`}
 />

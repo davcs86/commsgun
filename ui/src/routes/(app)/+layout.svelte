@@ -1,8 +1,9 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
-	import { AppShell, drawerRoutes } from '@hom3lab/tenant-kit-ui';
+	import { drawerRoutes } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
+	import Layout from '../../lib/slots/Layout.svelte';
 
 	let { data, children } = $props();
 
@@ -29,6 +30,7 @@
 	);
 </script>
 
-<AppShell {appName} {entries} {drawer}>
+<!-- The app's shell (lib/slots/Layout.svelte): the kit's AppShell unless the app draws its own. -->
+<Layout {appName} {entries} {drawer} user={data.user}>
 	{@render children()}
-</AppShell>
+</Layout>

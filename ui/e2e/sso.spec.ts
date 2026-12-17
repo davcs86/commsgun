@@ -115,6 +115,32 @@ test('a cross-origin POST starts no sign-in and no link, even with the session',
 	expect(same.status()).toBe(303);
 	expect(same.headers().location ?? '').toMatch(new RegExp(`^(${issuer}/authorize\\?|/account)`));
 });
+
+test('single sign-on returns to the page asked for, and never leaves the app', async ({ page, browser }) => {
+	const who = ssoSigner(memberGroup());
+	await page.goto('/account?from=e2e');
+	await expect(page).toHaveURL(`/login?next=${encodeURIComponent('/account?from=e2e')}`);
+	await atProvider(who);
+	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await expect(page).toHaveURL('/account?from=e2e');
+	for (const next of ['//elsewhere.example/x', '/\\elsewhere.example/x', 'https://elsewhere.example/x', '/auth/login']) {
+		await page.context().clearCookies();
+		await atProvider(who);
+		await page.goto(`/login?next=${encodeURIComponent(next)}`);
+		await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+		await expect(page, next).toHaveURL('/');
+	}
+
+	// The same without JavaScript: the form posts the page's next to /auth/login.
+	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+	const plain = await plainContext.newPage();
+	await plain.goto('/account');
+	await expect(plain).toHaveURL('/login?next=%2Faccount');
+	await atProvider(who);
+	await plain.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await expect(plain).toHaveURL('/account');
+	await plainContext.close();
+});
 test('a first sign-in under a local username creates nothing and is refused', async ({ page }) => {
 	await atProvider({ ...ssoPerson(memberGroup()), username: member.username.toUpperCase() });
 	await startAtLogin(page);

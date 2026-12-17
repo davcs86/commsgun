@@ -330,11 +330,64 @@ func TestEveryNonPublicMethodRefusesAnonymousCallers(t *testing.T) {
 	}
 }
 
+// TestEveryMethodRefusesAnOversizedBody (kit v1.4.2): the API reads at most rpc.MaxRequestBytes (1 MiB) of a request.
+// A body one byte over is refused with resource_exhausted (HTTP 429) for every method, before any credential is
+// read; a body at the cap gets past the cap, to the method's own answer.
+func TestEveryMethodRefusesAnOversizedBody(t *testing.T) {
+	srv, _ := newServer(t)
+	methods := maps.Clone(apiv1.Methods)
+	maps.Copy(methods, identityv1.Methods)
+	body := func(size int) string {
+		const head, tail = `{"padding":"`, `"}`
+		return head + strings.Repeat("p", size-len(head)-len(tail)) + tail
+	}
+	post := func(procedure, body string) (int, string) {
+		res, err := http.Post(srv.URL+procedure, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, string(b)
+	}
+	for procedure := range methods {
+		status, answer := post(procedure, body(rpc.MaxRequestBytes+1))
+		if status != http.StatusTooManyRequests || !strings.Contains(answer, `"code":"resource_exhausted"`) {
+			t.Errorf("%s, one byte over the cap: status %d, %.200s; want 429 resource_exhausted", procedure, status, answer)
+		}
+		if status, answer = post(procedure, body(rpc.MaxRequestBytes)); strings.Contains(answer, "resource_exhausted") {
+			t.Errorf("%s, at the cap: status %d, %.200s", procedure, status, answer)
+		}
+	}
+}
+
+// TestSignInGivesASessionForTheAPI signs in with a role that lists users if roles.yaml has one, else with the first
+// role it gives other than by a grant, and then lists users only when that role may.
 func TestSignInGivesASessionForTheAPI(t *testing.T) {
 	srv, db := newServer(t)
 	ctx := context.Background()
+	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	perms := roles.Roles()
+	names := slices.Sorted(maps.Keys(perms))
+	i := slices.IndexFunc(names, func(r string) bool {
+		return !roles.IsGrantOnly(r) && slices.Contains(perms[r], identityv1.PermTenantkitUsersRead)
+	})
+	lists := i >= 0
+	if !lists {
+		i = slices.IndexFunc(names, func(r string) bool { return !roles.IsGrantOnly(r) })
+	}
+	if i < 0 {
+		t.Fatal("roles.yaml gives no role other than by a grant")
+	}
+	role := names[i]
 	const password = "a test password, long enough"
-	if _, err := local.Create(ctx, db, "tester", password, "admin"); err != nil {
+	if _, err := local.Create(ctx, db, "tester", password, role); err != nil {
 		t.Fatal(err)
 	}
 	signIn := connect.NewRequest(&identityv1.SignInRequest{Username: "tester", Password: password, ClientAddress: "192.0.2.1"})
@@ -353,16 +406,21 @@ func TestSignInGivesASessionForTheAPI(t *testing.T) {
 	if u := me.Msg.GetUser().GetUsername(); u != "tester" {
 		t.Fatalf("the session is %q's, want tester's", u)
 	}
-	users := connect.NewRequest(&identityv1.ListUsersRequest{Limit: 10})
-	users.Header().Set("Authorization", "Bearer "+testInternalToken)
-	users.Header().Set(rpc.SessionHeader, res.Msg.GetSessionToken())
-	got, err := identityv1connect.NewAdminServiceClient(srv.Client(), srv.URL).ListUsers(ctx, users)
-	if err != nil {
-		t.Fatalf("the admin role cannot list users: %v", err)
-	}
-	if u := got.Msg.GetUsers(); len(u) != 1 || u[0].GetUsername() != "tester" {
-		t.Fatalf("ListUsers = %v", u)
-	}
+	t.Run("ListUsers", func(t *testing.T) {
+		if !lists {
+			t.Skip("roles.yaml gives no role tenantkit_users:read")
+		}
+		users := connect.NewRequest(&identityv1.ListUsersRequest{Limit: 10})
+		users.Header().Set("Authorization", "Bearer "+testInternalToken)
+		users.Header().Set(rpc.SessionHeader, res.Msg.GetSessionToken())
+		got, err := identityv1connect.NewAdminServiceClient(srv.Client(), srv.URL).ListUsers(ctx, users)
+		if err != nil {
+			t.Fatalf("the %s role cannot list users: %v", role, err)
+		}
+		if u := got.Msg.GetUsers(); len(u) != 1 || u[0].GetUsername() != "tester" {
+			t.Fatalf("ListUsers = %v", u)
+		}
+	})
 }
 
 // ssoSignIn asks CreateOIDCSession, as the UI server does once the provider has proved the person.

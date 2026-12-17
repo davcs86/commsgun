@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tenantkit/auth/v1/options.proto.
  */
 export const file_tenantkit_auth_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIksKB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkSEwoLcHlfZnVuY3Rpb24YAiABKAkSFgoOdW50eXBlZF9yZXN1bHQYAyABKAgiGAoIUmVzb3VyY2USDAoEdHlwZRgBIAEoCSprCghQcmVzZW5jZRIYChRQUkVTRU5DRV9VTlNQRUNJRklFRBAAEhMKD1BSRVNFTkNFX0FMV0FZUxABEhcKE1BSRVNFTkNFX09NSVRfVU5TRVQQAhIXChNQUkVTRU5DRV9OVUxMX1VOU0VUEAM6UwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzIZLnRlbmFudGtpdC5hdXRoLnYxLkFjY2Vzc1IGYWNjZXNzOlcKCG1jcF90b29sEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0oYDIAEoCzIaLnRlbmFudGtpdC5hdXRoLnYxLk1jcFRvb2xSB21jcFRvb2w6WAoIcmVzb3VyY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNGGAyABKAsyGy50ZW5hbnRraXQuYXV0aC52MS5SZXNvdXJjZVIIcmVzb3VyY2U6WAoIcHJlc2VuY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKA4yGy50ZW5hbnRraXQuYXV0aC52MS5QcmVzZW5jZVIIcHJlc2VuY2U6OgoIcmF3X2pzb24SHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNOGAyABKAhSB3Jhd0pzb246PgoKcHlfZGVmYXVsdBIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY1IYDIAEoCVIJcHlEZWZhdWx0QkdaRWdpdGh1Yi5jb20vZGF2Y3M4Ni9ob21lbGFiLXRlbmFudC1raXQvZ28vZ2VuL3RlbmFudGtpdC9hdXRoL3YxO2F1dGh2MWIGcHJvdG8z", [file_google_protobuf_descriptor]);
+  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIksKB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkSEwoLcHlfZnVuY3Rpb24YAiABKAkSFgoOdW50eXBlZF9yZXN1bHQYAyABKAgiCAoGUmVwbGF5IhgKCFJlc291cmNlEgwKBHR5cGUYASABKAkqawoIUHJlc2VuY2USGAoUUFJFU0VOQ0VfVU5TUEVDSUZJRUQQABITCg9QUkVTRU5DRV9BTFdBWVMQARIXChNQUkVTRU5DRV9PTUlUX1VOU0VUEAISFwoTUFJFU0VOQ0VfTlVMTF9VTlNFVBADOlMKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNGGAyABKAsyGS50ZW5hbnRraXQuYXV0aC52MS5BY2Nlc3NSBmFjY2VzczpXCghtY3BfdG9vbBIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNKGAyABKAsyGi50ZW5hbnRraXQuYXV0aC52MS5NY3BUb29sUgdtY3BUb29sOlMKBnJlcGxheRIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNOGAyABKAsyGS50ZW5hbnRraXQuYXV0aC52MS5SZXBsYXlSBnJlcGxheTpYCghyZXNvdXJjZRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0YYDIAEoCzIbLnRlbmFudGtpdC5hdXRoLnYxLlJlc291cmNlUghyZXNvdXJjZTpYCghwcmVzZW5jZRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0oYDIAEoDjIbLnRlbmFudGtpdC5hdXRoLnYxLlByZXNlbmNlUghwcmVzZW5jZTo6CghyYXdfanNvbhIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY04YDIAEoCFIHcmF3SnNvbjo+CgpweV9kZWZhdWx0Eh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjUhgMgASgJUglweURlZmF1bHRCR1pFZ2l0aHViLmNvbS9kYXZjczg2L2hvbWVsYWItdGVuYW50LWtpdC9nby9nZW4vdGVuYW50a2l0L2F1dGgvdjE7YXV0aHYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * Who may call a method. Every method must set exactly one rule.
@@ -113,6 +113,22 @@ export const McpToolSchema: GenMessage<McpTool> = /*@__PURE__*/
   messageDesc(file_tenantkit_auth_v1_options, 1);
 
 /**
+ * The method may be replayed by a UI's outbox: with an Idempotency-Key, a repeat returns the first answer. Not on a
+ * streaming, public or service method.
+ *
+ * @generated from message tenantkit.auth.v1.Replay
+ */
+export type Replay = Message<"tenantkit.auth.v1.Replay"> & {
+};
+
+/**
+ * Describes the message tenantkit.auth.v1.Replay.
+ * Use `create(ReplaySchema)` to create a new message.
+ */
+export const ReplaySchema: GenMessage<Replay> = /*@__PURE__*/
+  messageDesc(file_tenantkit_auth_v1_options, 2);
+
+/**
  * Marks the request field that carries the id of the resource the call acts on.
  *
  * @generated from message tenantkit.auth.v1.Resource
@@ -131,7 +147,7 @@ export type Resource = Message<"tenantkit.auth.v1.Resource"> & {
  * Use `create(ResourceSchema)` to create a new message.
  */
 export const ResourceSchema: GenMessage<Resource> = /*@__PURE__*/
-  messageDesc(file_tenantkit_auth_v1_options, 2);
+  messageDesc(file_tenantkit_auth_v1_options, 3);
 
 /**
  * How the compat MCP wire writes a result field (mcp.wire: compat); only on fields an MCP tool's result reaches.
@@ -187,16 +203,22 @@ export const mcp_tool: GenExtension<MethodOptions, McpTool> = /*@__PURE__*/
   extDesc(file_tenantkit_auth_v1_options, 1);
 
 /**
+ * @generated from extension: tenantkit.auth.v1.Replay replay = 50003;
+ */
+export const replay: GenExtension<MethodOptions, Replay> = /*@__PURE__*/
+  extDesc(file_tenantkit_auth_v1_options, 2);
+
+/**
  * @generated from extension: tenantkit.auth.v1.Resource resource = 50001;
  */
 export const resource: GenExtension<FieldOptions, Resource> = /*@__PURE__*/
-  extDesc(file_tenantkit_auth_v1_options, 2);
+  extDesc(file_tenantkit_auth_v1_options, 3);
 
 /**
  * @generated from extension: tenantkit.auth.v1.Presence presence = 50002;
  */
 export const presence: GenExtension<FieldOptions, Presence> = /*@__PURE__*/
-  extDesc(file_tenantkit_auth_v1_options, 3);
+  extDesc(file_tenantkit_auth_v1_options, 4);
 
 /**
  * A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
@@ -204,7 +226,7 @@ export const presence: GenExtension<FieldOptions, Presence> = /*@__PURE__*/
  * @generated from extension: bool raw_json = 50003;
  */
 export const raw_json: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
-  extDesc(file_tenantkit_auth_v1_options, 4);
+  extDesc(file_tenantkit_auth_v1_options, 5);
 
 /**
  * The default of an MCP tool's request field under the compat MCP wire (mcp.wire: compat only), as a JSON literal of
@@ -214,5 +236,5 @@ export const raw_json: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
  * @generated from extension: string py_default = 50004;
  */
 export const py_default: GenExtension<FieldOptions, string> = /*@__PURE__*/
-  extDesc(file_tenantkit_auth_v1_options, 5);
+  extDesc(file_tenantkit_auth_v1_options, 6);
 

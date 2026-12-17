@@ -1,7 +1,7 @@
 ---
 # tenantkit: generated, do not edit
 name: configure-identity
-description: Choose and configure how people sign in to a tenant-kit tenant - local passwords, single sign-on through the edge platform's OpenID provider, the platform's LDAP directory, or several - including AUTH_MODE, role groups, external_accounts, linking, unlinking and relinking an account, role refresh from the directory with its role-loss hook and verbs, audit hashing, and what the platform must provide. Use when a tenant adds or changes sso, ldap or directory, AUTH_MODE, roles for directory users, who may get an account, or how refused sign-ins are audited.
+description: Choose and configure how people sign in to a tenant-kit tenant - local passwords, single sign-on through the edge platform's OpenID provider, the platform's LDAP directory, or several - including AUTH_MODE, role groups, external_accounts, linking, unlinking and relinking an account, role refresh from the directory with its role-loss hook and verbs, audit hashing, session lifetimes, a tenant page's own single sign-on step and the transaction-scoped identity calls, and what the platform must provide. Use when a tenant adds or changes sso, ldap or directory, AUTH_MODE, roles for directory users, who may get an account, how refused sign-ins are audited, how long sessions last, or an invitation that a person redeems through single sign-on.
 ---
 
 # Configure identity
@@ -84,10 +84,12 @@ every other group is ignored. So:
 
 1. Every role must be a valid group name: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters (no `_` or `.`).
    `go tool tenantkit check` fails and names the role otherwise. Rename it in `roles.yaml` (and in the contracts'
-   permissions only if they named it).
-2. `platform-tenant.yml` lists every role under `roles` and, with `sso`, sets `groups: true` on each `oidc` client; the
-   platform then creates the groups and releases the `groups` claim. `tenantkit check` prints a notice naming a missing one. If the
-   tenant's `.agents/tenantkit.md` says the vendored schema lacks the keys, add them by hand once the platform has them.
+   permissions only if they named it). A grant-only role is exempt: no group gives it (the `add-role-or-permission`
+   skill).
+2. `platform-tenant.yml` lists every role but the grant-only ones under `roles` and, with `sso`, sets `groups: true` on
+   each `oidc` client; the platform then creates the groups and releases the `groups` claim. `tenantkit check` prints
+   a notice naming a missing one. If the tenant's `.agents/tenantkit.md` says the vendored schema lacks the keys, add
+   them by hand once the platform has them.
 3. An operator puts people in the groups in the platform's directory, and also in the group named after the tenant:
    the provider admits nobody to the tenant without it, and with `ldap` the kit counts no role group without it.
 
@@ -124,7 +126,9 @@ The guard that refuses leaving nobody able to manage users counts a directory us
 their last sign-in gave a role with `tenantkit_users:manage`. A sign-in is never refused for it: a manager who loses the
 group stops counting at their next sign-in. Where nobody signs in with a local password (no `local` source, or
 `AUTH_MODE=oidc`), a local user's assigned roles count for nothing, and `admin create` and `admin reset-password` are
-refused. Recover by putting someone in the managing role's group, or with `admin enable` for a disabled manager.
+refused. Recover by putting someone in the managing role's group, or with `admin enable` for a disabled manager. The
+guard counts recorded roles: someone holding both roles of an `exclusive` pair still counts as a manager, though they
+cannot sign in.
 
 ## Role refresh from the directory (`directory`)
 
@@ -176,7 +180,8 @@ oldRoles, newRoles)` deletes or changes the tenant's own data a person must not 
   the record is held. More cleanups due within 24 hours than the cap holds them all. A held record runs only when the
   owner applies it. The kit task `tenantkit-cleanup` runs the due ones every minute;
 - **at once, on disable and on unlinking a user's last single sign-on or directory identity,** in the same
-  transaction, with every role the user held (and a pending record's) as `oldRoles` and none as `newRoles`; an error
+  transaction, after the pre-change hook (`api/internal/hooks/prechange.go`, the `add-role-or-permission` skill), with
+  every role the user held (and a pending record's) as `oldRoles` and none as `newRoles`; an error from either hook
   aborts the change. A pending record is then dropped.
 
 The verbs, in the running API container:
@@ -198,8 +203,11 @@ sign-on for {user}", a form in a sheet) or with the CLI:
   URL as the service is configured with it, or `ldap` for the directory; with `directory`, `--issuer` defaults to the
   service's single sign-on issuer, or `ldap` without `sso`) and ends the user's sessions. The users screen unlinks the
   identity from the UI's `OIDC_ISSUER`. Removing their last single sign-on or directory identity also
-  clears their roles and runs the role-loss hook in the same transaction; leaving another, or removing nothing, keeps
-  their roles. It is refused, like disable, when nobody would be left able to manage users.
+  clears their roles and runs the pre-change and role-loss hooks in the same transaction; leaving another, or removing
+  nothing, keeps their roles. It is refused, like disable, when nobody would be left able to manage users. With
+  `admin_cli: {unlink: false}` in `tenantkit.yaml`, `<name>-api admin unlink` refuses and changes nothing, for a
+  tenant that unlinks people only through its own path, which also removes what it keeps for them; `admin relink`
+  and the `UnlinkIdentity` RPC, which the users screen uses, are unchanged.
 - `<name>-api admin relink <username> --issuer <issuer> --subject <subject>` replaces the identity from that issuer
   with the new subject in one change, keeping the roles and the last-check time and running no hook. The new
   identity has no recorded directory ids, so the next check resolves the person afresh by the new `sso-sub` (for the
@@ -223,6 +231,80 @@ and no username in any form. It needs a password source (`local` or `ldap`). The
 secret `audit_key` and passes `AUDIT_KEY: "${secret.audit_key}"` to the API (`go tool tenantkit check` names both);
 serve refuses to start without it or with one shorter than 32 characters. The kit's smoke and end-to-end scripts give
 the API a throwaway key of their own.
+
+## Sessions
+
+`sessions` in `tenantkit.yaml` sets how long a session lasts; left out, 12 hours and fixed, as before:
+
+```yaml
+sessions: {ttl: 720h, sliding: true, touch_interval: 1h, roles: {admin: {ttl: 12h, sliding: false}}}
+```
+
+- `ttl` (default `12h`), `sliding` (default `false`) and `touch_interval` (default `1h`) are every role's policy, and
+  `roles` overrides them per role, a field left out taking the top level's. Each duration is positive whole seconds,
+  a sliding policy's touch interval is shorter than its lifetime, and `go tool tenantkit check` refuses a role
+  `api/acl/roles.yaml` does not define.
+- A session follows the shortest policy among its person's roles (a role `roles` does not name has the top level's),
+  read at sign-in and at each use. A grant-only role never sets one: nobody holds it but by a grant.
+- A fixed session ends its lifetime after sign-in. A sliding one moves its expiry to a full lifetime from now on a use
+  once less than its lifetime minus its touch interval remains, so it is written at most once per touch interval; a
+  failed write keeps the old expiry and is logged. `WhoAmI` answers `expires_at` and `sliding`, and the UI server
+  re-sets its cookie to a sliding session's new expiry, so the cookie follows the slide; a fixed session's cookie is
+  set once, at sign-in.
+- Each session has an id, a device label the UI server names from the browser ("Firefox on Linux", never the browser's
+  own text), and its creation and last-use times (kit migration 0006 keeps existing sessions). A signed-in person
+  lists their own with `ListSessions` and ends one, the calling one included, with `RevokeSession`, in the kit's
+  `SessionService`; another person's id answers `not_found`, as an unknown one does. The kit draws no screen for
+  them: an account section of your own can (the `add-screen` skill).
+
+## A tenant page's own single sign-on step
+
+With `sso` and `ui`, a page of yours can have a person prove who they are at the provider without signing them in,
+for example to redeem an invitation:
+
+1. A server route of the page calls `oidc.start(event, { tenant: 'invite' }, returnTo)`, `oidc` being `server().oidc`
+   (`ui/src/lib/server/api.ts`), and redirects to the URL it returns. The name is 1 to 32 of `a-z`, `0-9` and `-`,
+   starting with a letter; `returnTo` is required, a same-origin path outside `/auth/`; otherwise it returns null. The
+   provider is asked for a fresh sign-in, as for linking: an ID token whose `auth_time` is missing, or more than 30 s
+   before the flow started, is refused back to `returnTo` with `sso=failed`, so a provider session left open cannot
+   redeem without signing in again. In end-to-end tests, `atProvider({ ...ssoPerson(), authTimeAgo: 120 })` (the
+   stub provider, `ui/e2e/env.ts`) signs that person in 120 s earlier.
+2. The kit's `/auth/callback` creates no session and asks the API nothing: it seals the provider's `iss`, `sub`,
+   `preferred_username`, `groups` and `auth_time` into a cookie for that path only, for 300 s, and sends the person
+   back there. A refusal comes back to `returnTo` with `sso=<reason>`.
+3. On that page, `oidc.claims(event, 'invite')` clears the cookie and returns the claims, or null when they are
+   absent, expired, tampered with, another purpose's or another path's, or already opened.
+4. The page hands them, with what it redeems, to a service-only RPC of yours, which decides.
+
+Make the page reachable without a session with `ui.public_paths` (for example `/invite/*`; the `add-screen` skill),
+or the kit sends an anonymous visitor to `/login`.
+
+**"Once" is one UI process's memory.** The process that opens a value remembers it and opens it no more, but after
+a restart of the UI, or on another UI process, a value someone kept opens again within its 300 s. The claims prove who
+signed in at the provider, not what that person may do. The replay guard is your RPC: it spends what the page redeems
+(the invitation's token) atomically, in the transaction that links and admits the person, so a second redemption
+finds it spent and changes nothing.
+
+Each call below writes only inside the caller's `tx`, so the RPC can spend the invitation, `identity.Link` the claims'
+identity to the user it names, admit them and start their session in one transaction, and any refusal or later
+failure leaves nothing behind, the invitation still usable:
+
+- `(*useradmin.Admin).AdmitTx(ctx, tx, res, groupPrefix)`: the admission a sign-in through the provider makes, with
+  the roles of the groups `<groupPrefix><role>`, `roles.yaml`'s rules and the sign-in record filled in. It never
+  creates a user: an identity linked to nobody is `identity.ErrNotLinked`. It writes no audit line: run it in
+  `Guarded`, or audit the redemption yourself.
+- `identity.AdmitTx(ctx, tx, a)`: the same decision with every field yours to fill. Unlike `identity.Admit`, it does
+  not retry a lost race to a first use: `identity.ErrLinkRequired` or `identity.ErrIdentityTaken` then leaves the
+  transaction unusable on PostgreSQL, so run the whole transaction again in a new one.
+- `session.Manager.CreateTx(ctx, tx, userID, source, meta)`: the session, with the lifetime of the roles written
+  earlier in the same transaction.
+- `identity.CreateUserTx(ctx, tx, username, roles...)`: a user with no identity, password or session, the roles
+  assigned. It applies no `grant_only` or `exclusive` rule: call `RoleSet.CheckRoles` on the roles first.
+- `local.SetPasswordTx(ctx, tx, userID, password, keepSession)`: sets the password and ends the person's access tokens
+  and every session but `keepSession`; it hashes inside the transaction.
+- `(*useradmin.Admin).Guarded(ctx, actor, action, target, change)`: runs `change` in one transaction behind the
+  lock-out guard and writes one audit line for it. Inside it, `UnlinkTx`, `SetDisabledTx` and `RelinkTx` are
+  `Unlink`, `SetDisabled` and `Relink` with the hooks they run, without a guard or audit line of their own.
 
 ## MCP
 

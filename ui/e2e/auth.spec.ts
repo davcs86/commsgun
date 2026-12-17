@@ -2,10 +2,12 @@
 import { expect, test } from '@playwright/test';
 import { nobody, origin, ownAddress, person, sessionCookie, signIn } from './env';
 
-test('an anonymous visitor is sent to /login', async ({ page }) => {
-	for (const path of ['/', '/account', '/no-such-page']) {
+test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
+	await page.goto('/');
+	await expect(page).toHaveURL('/login');
+	for (const path of ['/account', '/account?from=e2e', '/no-such-page']) {
 		await page.goto(path);
-		await expect(page).toHaveURL('/login');
+		await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
 	}
 	await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
@@ -23,6 +25,34 @@ test.describe(() => {
 		await expect(page.getByLabel('Username')).toHaveValue(person.username);
 		expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
 	});
+});
+
+/** Next values that leave the app or enter the sign-in flow: each signs in to the home page instead. */
+const ELSEWHERE = [
+	'//elsewhere.example/x',
+	'/\\elsewhere.example/x',
+	'https://elsewhere.example/x',
+	'javascript:alert(1)',
+	'/auth/callback?code=x',
+	'account'
+];
+
+test('signing in returns to the page asked for, and never leaves the app', async ({ page }) => {
+	const signInHere = async () => {
+		await page.getByLabel('Username').fill(person.username);
+		await page.getByLabel('Password').fill(person.password);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	};
+	await page.goto('/account?from=e2e');
+	await signInHere();
+	await expect(page).toHaveURL('/account?from=e2e');
+	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+	for (const next of ELSEWHERE) {
+		await page.context().clearCookies();
+		await page.goto(`/login?next=${encodeURIComponent(next)}`);
+		await signInHere();
+		await expect(page, next).toHaveURL('/');
+	}
 });
 
 test('signing in lands on the home page, which names the user', async ({ page }) => {
