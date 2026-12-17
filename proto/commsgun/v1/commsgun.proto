@@ -52,6 +52,8 @@ service CommsgunService {
   // Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
   rpc SendProbe(SendProbeRequest) returns (SendProbeResponse) {
     option (tenantkit.auth.v1.access) = {permission: "probe:send"};
+    // The probe's key is the method's own Idempotency-Key (namespace probe in the store), never the kit's replay.
+    option (tenantkit.auth.v1.own_idempotency_key) = {};
   }
 }
 
