@@ -3,7 +3,7 @@
 
 A pattern is a combination of components with a fixed behaviour. Each pattern lists its states, the wording rules, the
 no-JS route and the checks. Components are in `COMPONENTS.md`; wording in `DESIGN.md` section 9. P1 to P8 hold in
-every tenant; P9 to P14 hold in a tenant that has the feature they describe, and are written in the placeholder terms
+every tenant; P9 to P15 hold in a tenant that has the feature they describe, and are written in the placeholder terms
 of `DESIGN.md` §0.1.
 
 ## P1. Record form (add/edit) in a sheet, page as the fallback
@@ -26,12 +26,19 @@ The kit's parts:
   back link, shown only as a page), uses `FormCancel` (`href` of the list: a link as a page, Close in a sheet) and
   submits with `use:enhance={savedAs('Item added')}`: in a sheet a saved result closes it, refreshes the page under it
   and toasts the message; a refusal stays with the page's answer; a failure keeps every value (`failedSave`). `isEmbed`
-  says whether the page is in a sheet; `closeDrawer` closes it (Back).
+  says whether the page is in a sheet; `closeDrawer` closes it (Back). `savedAs` also takes `SavedOptions`:
+  `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
+  where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
+  `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
+  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
+  refreshes and toasts `message` ("Undone"). Without JavaScript the action redirects to a page that shows `UndoAlert`
+  (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
-  matches one path segment and a `(group)` none; rest and optional parameters and matchers are refused by name. In a
-  tenant the kit-owned layout lists the kit's own form pages only.
+  matches one path segment and a `(group)` none; a `[param=matcher]` segment matches one the matcher takes, passed as
+  `drawerRoutes(pages, { matchers: { name: match } })` from `src/params/<name>.ts` (`DrawerRoutesOptions`,
+  `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.
 - **A tenant's own list** opens its own form pages in its own `FormSheet`: a click on the Add or Edit link calls
   `preloadData`, then a shallow `goto` that keeps the page's data in `page.state` under the list's own key; while it
   is set the list renders `FormSheet` (`title`, `open`, `onClose={() => history.back()}`) with the form page
@@ -46,7 +53,9 @@ high-impact (delete a subject) adds a second step: list consequences, then type 
 changes use Undo in a toast instead of a confirm. After confirm: toast "Removed" (+ Undo if reversible). Last-manager
 and access rules are enforced by the server and stated in the UI where they apply (DESIGN 8.6). In the kit: Disable and
 Enable a user are direct, with Undo; Revoke an access token and Unlink single sign-on for a user ask first, in an
-`AlertDialog` with JS and on the page without.
+`AlertDialog` with JS and on the page without. A save or a confirm answered 404 (the item was deleted elsewhere while
+the form was open) shows the Not found page, in a sheet or not: retrying cannot help, so it is not `failedSave`'s
+"try again", which stays for a server error or a lost connection.
 
 ## P3. Toast outcomes
 
@@ -135,3 +144,31 @@ the only active manager of any subject cannot be disabled and the server says wh
 lives inside the app at `/admin/users` and `/admin/roles` (`UsersScreen`, `RolesScreen`), for the roles that grant it
 (a tenant may switch these screens off); with single sign-on a user's identity is unlinked or changed there too;
 an access token is shown once with a copy action (`AccessTokensScreen`).
+
+## P15. Offline changes and the sync sheet
+
+For a tenant with `ui.offline`. A screen under the `(offline)` route group saves to the device first and sends later
+(`DESIGN.md` §8.2, second table; principle 4's exception for JavaScript). `SyncStatus` in the header (`COMPONENTS.md`
+§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `updateReady`, `onUpdate`), a sheet titled "Sync".
+
+| Part                  | Content                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting entry         | the display name from `names` (the method's own name when it has none) and its age; no actions                                  |
+| Group                 | entries that share a group, a state and a refusal are one row with a `Badge` "N changes"; its actions act on all of them        |
+| Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                                     |
+| Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it                  |
+| Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                                         |
+| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted                                  |
+| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn't read what is saved on this phone." with "Try again" |
+| Nothing to show       | "Nothing is waiting to be sent." (only after a successful read)                                                                 |
+
+- **Discard** asks first, in an `AlertDialog` (P2): the title names the change, and for a group row its count ("N
+  changes"), the consequence sentence follows, then "Discard" (the word of the button that opened it) and "Keep it".
+  It removes exactly the entries the row showed. Afterwards focus moves to the sheet's title. Nothing is dropped
+  without the person.
+- **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
+  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button; a failed Discard or Try again says "Couldn't discard" or "Couldn't try again" the same way.
+- **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
+- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
+  one of them.
+- **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.

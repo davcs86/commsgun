@@ -2,3 +2,4 @@
 
 export const PermMessageRead = "message:read";
 export const PermProbeSend = "probe:send";
+export const replayProcedures: readonly string[] = [];

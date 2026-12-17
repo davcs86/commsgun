@@ -40,6 +40,22 @@ test.describe(() => {
 	});
 });
 
+test('the sign-in form returns to the page asked for, and never leaves the app', async ({ page }) => {
+	const signInHere = async () => {
+		await page.getByLabel('Username').fill(person.username);
+		await page.getByLabel('Password').fill(person.password);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	};
+	await page.goto('/account');
+	await expect(page).toHaveURL('/login?next=%2Faccount');
+	await signInHere();
+	await expect(page).toHaveURL('/account');
+	await page.context().clearCookies();
+	await page.goto(`/login?next=${encodeURIComponent('//elsewhere.example/x')}`);
+	await signInHere();
+	await expect(page).toHaveURL('/');
+});
+
 test('Sign in with SSO posts to the provider: someone in none of the role groups is refused', async ({ page }) => {
 	await atProvider(ssoPerson('other-commsgun-x'));
 	await page.goto('/login');

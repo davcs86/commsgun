@@ -57,7 +57,10 @@ apply.
    filter, one way to switch subject, one way to confirm a destructive action.
 4. **Server is the source of truth, JavaScript is an enhancement.** Every interaction has a stated no-JS fallback
    that works by navigation or a form POST. The enhanced behaviour (sheet, toast, live theme) must not change what
-   the server accepts or refuses.
+   the server accepts or refuses. _(owner decision: a screen under the `(offline)` route group is client-rendered and
+   needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and nothing else. Every
+   screen outside the group keeps this rule, and so do the kit's own forms. What the API accepts is unchanged by where
+   a command was queued.)_
 5. **One definition, many views.** Data, dates, copy, navigation lists and tokens each have one definition that every
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two
    hand-written copies of the same thing are a defect.
@@ -349,7 +352,21 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
 Optimistic UI is not used for writes whose refusal is possible; the control shows its busy state until the server
-answers.
+answers. The one exception is a screen under the `(offline)` route group, below.
+
+**Write outcomes under `(offline)`** _(owner decision)_. A write there is the opposite: saved on the device at once,
+sent later, possibly refused later. These sentences are used only under the group; every other screen keeps the table
+above.
+
+| Outcome                          | Sentence                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| Saved on the device              | "Saved on this phone. It will be sent when you're back online."                           |
+| Sent                             | no message: the sync status changes (section 8.7)                                         |
+| Refused later                    | "This couldn't be saved to your account: <refusal>. It's kept here until you discard it." |
+| Stuck (the server keeps failing) | "Something went wrong on our side and this hasn't been sent. Try again, or discard it."   |
+
+`<refusal>` is the name the API gave, and the field when it named one. A refused or stuck change is kept until the
+person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 
 ### 8.3 Page states
 
@@ -377,6 +394,14 @@ the rule where it would apply ("A [subject] needs at least one manager.") and do
 contributor. Leaving is for contributors only. The kit applies the same rule to user administration: a disable or a
 role revocation that would leave no enabled user holding `tenantkit_users:manage` is refused, and `UsersScreen` shows
 why (`lockedOut`).
+
+### 8.7 Sync status
+
+In a tenant with offline screens a status in the shell header says where the person's changes are, in one word and a
+count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync"
+or "N not accepted" (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
+Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices are "You are
+offline" and "Sign in needs a connection".
 
 ## 9. Copy and voice
 

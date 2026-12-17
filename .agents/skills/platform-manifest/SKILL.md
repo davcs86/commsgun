@@ -67,6 +67,8 @@ updating the tenant; the platform decides where it runs and under which host nam
   never a key. A setting with no default needs its registry value before the first deploy. The manifest is the one
   place a tenant sets it: the kit's smoke and end-to-end scripts give the API they start a throwaway key of each
   class.
+- With `ui: {offline: true}` the UI's route keeps `body_limit: 64KB` or more (generated so): the outbox uploads up to
+  56 KB at once. `check` names a route below it.
 - The UI's `mem_limit` is yours (128m as generated); `check` accepts any value the platform's schema does, and the UI
   smoke runs at it.
 

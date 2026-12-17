@@ -1,6 +1,6 @@
 // tenantkit: generated, do not edit
 import { fail, isHttpError, redirect } from '@sveltejs/kit';
-import { auth, sessionCookie } from '@hom3lab/tenant-kit-server';
+import { auth, safeReturnTo, sessionCookie } from '@hom3lab/tenant-kit-server';
 import { appName } from '../../lib/app.js';
 import { server } from '../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -67,6 +67,7 @@ export const actions: Actions = {
 				.session.signOut({ sessionToken: previous })
 				.catch(() => {});
 		}
-		redirect(303, '/');
+		// Back to the page asked for (next, from hooks.server.ts), only if it is a path of this app outside /auth/.
+		redirect(303, safeReturnTo(event.url.searchParams.get('next'), server().env.origin));
 	}
 };

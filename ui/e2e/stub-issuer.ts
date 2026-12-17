@@ -4,7 +4,9 @@
 import { createHash, generateKeyPairSync, randomBytes, sign, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-type Person = { subject: string; username: string; groups: string[] | null };
+// authTimeAgo, in seconds, dates the person's sign-in here that long before the authorization (auth_time), for a
+// test of a stale sign-in; unset, they signed in just now.
+type Person = { subject: string; username: string; groups: string[] | null; authTimeAgo?: number };
 type Grant = { redirectUri: string; challenge: string; nonce: string; person: Person; authTime: number };
 
 function required(name: string): string {
@@ -79,7 +81,7 @@ function authorize(url: URL, res: ServerResponse) {
 		challenge: q.code_challenge,
 		nonce: q.nonce,
 		person: next,
-		authTime: nowS()
+		authTime: nowS() - (next.authTimeAgo ?? 0)
 	});
 	const back = new URL(q.redirect_uri);
 	back.searchParams.set('code', code);
