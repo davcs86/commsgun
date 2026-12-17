@@ -1,6 +1,6 @@
 // tenantkit: generated, do not edit
 import { expect, test } from '@playwright/test';
-import { nobody, origin, ownAddress, person, sessionCookie, signIn } from './env';
+import { nobody, origin, ownAddress, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -59,6 +59,18 @@ test('signing in lands on the home page, which names the user', async ({ page })
 	await signIn(page, person);
 	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+});
+
+test('signing in works on another origin, as a test that starts its own UI signs in there', async ({ browser }) => {
+	expect(secondOrigin, 'scripts/ui-e2e.sh starts a second UI and sets E2E_SECOND_ORIGIN').toBeTruthy();
+	const context = await browser.newContext({ baseURL: secondOrigin });
+	try {
+		const page = await context.newPage();
+		await signIn(page, person);
+		expect(new URL(page.url()).origin).toBe(secondOrigin);
+	} finally {
+		await context.close();
+	}
 });
 
 test('signing out returns to /login and removes the session cookie', async ({ page }) => {
