@@ -20,7 +20,7 @@ var Methods = map[string]rpc.MethodAccess{
 	"/commsgun.v1.CommsgunService/GetFacets":    {Permission: PermMessageRead},
 	"/commsgun.v1.CommsgunService/GetOverview":  {Permission: PermMessageRead},
 	"/commsgun.v1.CommsgunService/ListProbes":   {Permission: PermProbeSend},
-	"/commsgun.v1.CommsgunService/SendProbe":    {Permission: PermProbeSend},
+	"/commsgun.v1.CommsgunService/SendProbe":    {Permission: PermProbeSend, OwnIdempotencyKey: true},
 }
 
 // MCPTools is mcp_tools.gen.json: the package's methods exposed as MCP tools.

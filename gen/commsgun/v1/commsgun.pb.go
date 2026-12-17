@@ -2034,7 +2034,7 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\vmessage_ids\x18\x02 \x03(\tR\n" +
 	"messageIds\x12\x1c\n" +
 	"\tduplicate\x18\x03 \x01(\bR\tduplicate\x12\x12\n" +
-	"\x04held\x18\x04 \x01(\bR\x04held2\x93\x06\n" +
+	"\x04held\x18\x04 \x01(\bR\x04held2\x97\x06\n" +
 	"\x0fCommsgunService\x12R\n" +
 	"\tGetStatus\x12\x1d.commsgun.v1.GetStatusRequest\x1a\x1e.commsgun.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\x10\x01\x12[\n" +
 	"\bGetStats\x12\x1c.commsgun.v1.GetStatsRequest\x1a\x1d.commsgun.v1.GetStatsResponse\"\x12\x8a\xb5\x18\x0e\n" +
@@ -2051,10 +2051,10 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\n" +
 	"ListProbes\x12\x1e.commsgun.v1.ListProbesRequest\x1a\x1f.commsgun.v1.ListProbesResponse\"\x10\x8a\xb5\x18\f\n" +
 	"\n" +
-	"probe:send\x12\\\n" +
-	"\tSendProbe\x12\x1d.commsgun.v1.SendProbeRequest\x1a\x1e.commsgun.v1.SendProbeResponse\"\x10\x8a\xb5\x18\f\n" +
+	"probe:send\x12`\n" +
+	"\tSendProbe\x12\x1d.commsgun.v1.SendProbeRequest\x1a\x1e.commsgun.v1.SendProbeResponse\"\x14\x8a\xb5\x18\f\n" +
 	"\n" +
-	"probe:sendB8Z6github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1b\x06proto3"
+	"probe:send\xa2\xb5\x18\x00B8Z6github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1b\x06proto3"
 
 var (
 	file_commsgun_v1_commsgun_proto_rawDescOnce sync.Once
