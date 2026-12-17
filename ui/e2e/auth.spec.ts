@@ -57,6 +57,7 @@ test('signing in returns to the page asked for, and never leaves the app', async
 
 test('signing in lands on the home page, which names the user', async ({ page }) => {
 	await signIn(page, person);
+	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
 });
 

@@ -41,6 +41,7 @@ test('the provider signs a person in, with a session token the browser did not h
 	await page.context().addCookies([{ ...planted, domain: new URL(origin).hostname }]);
 	const who = ssoSigner(memberGroup());
 	await ssoSignIn(page, who);
+	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
 	expect(await session(page)).not.toBe('planted-elsewhere');
 
@@ -48,6 +49,7 @@ test('the provider signs a person in, with a session token the browser did not h
 	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
 	const plain = await plainContext.newPage();
 	await ssoSignIn(plain, who);
+	await expect(plain).toHaveURL('/');
 	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
 	await plainContext.close();
 });
@@ -166,5 +168,6 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 
 	await page.context().clearCookies();
 	await ssoSignIn(page, who);
+	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${linker.username}`)).toBeVisible();
 });
