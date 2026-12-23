@@ -5,7 +5,8 @@ import { toMessageFilter } from '../../lib/server/filter.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const filters = parseFilters(event.url.searchParams, new Date());
+	const now = new Date();
+	const filters = parseFilters(event.url.searchParams, now);
 	const api = commsgun(event);
 	const [user, statsSection, overviewSection, facetsSection] = await Promise.all([
 		event.locals.user,
@@ -14,6 +15,7 @@ export const load: PageServerLoad = async (event) => {
 		section('GetFacets', api.getFacets({}), facets)
 	]);
 	return {
+		now,
 		filters,
 		stats: statsSection,
 		overview: overviewSection,
