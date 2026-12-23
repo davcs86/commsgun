@@ -39,12 +39,10 @@
 	const NO_TIME = 'Enter a date and time';
 
 	const id = $props.id();
-	// A form opened before the script ran goes on in its sheet.
-	const wasOpen = (form: string) =>
-		typeof document !== 'undefined' &&
-		(document.getElementById(`${id}-${form}`) as HTMLDetailsElement | null)?.open === true;
-	let open = $state(wasOpen('filters'));
-	let customOpen = $state(wasOpen('range'));
+	// A form opened before the script ran goes on in its sheet, with what its controls hold.
+	const typed = { filters: opened('filters'), range: opened('range') };
+	let open = $state(typed.filters !== null);
+	let customOpen = $state(typed.range !== null);
 	let hydrated = $state(false);
 	onMount(() => {
 		hydrated = true;
@@ -54,7 +52,7 @@
 	let fromInput = $state<HTMLInputElement | null>(null);
 	let toInput = $state<HTMLInputElement | null>(null);
 	// Seeded from the URL on navigation only: a refresh replaces `filters` and must not reset edits.
-	let fields = $state(seed(false));
+	let fields = $state({ ...seed(false), ...typed.filters, ...typed.range });
 
 	$effect(() => {
 		editing = open || customOpen;
@@ -71,24 +69,46 @@
 		values.map((value) => ({ value, label: text(value) }));
 
 	afterNavigate(({ type }) => {
-		if (type !== 'enter') open = customOpen = false;
 		errors = {};
 		fields = seed(true);
+		if (type !== 'enter') {
+			open = customOpen = false;
+			return;
+		}
+		Object.assign(fields, typed.filters);
+		if (!typed.range) return;
+		// The form said UTC until now.
+		const local = (utc: string) => utc && inputTime(new Date(`${utc}Z`), true);
+		fields.from = local(typed.range.from);
+		fields.to = local(typed.range.to);
 	});
 
+	/** The values of the form's controls, by name, or null when it is not open or not on the page. */
+	function opened(form: string): Record<string, string> | null {
+		if (typeof document === 'undefined') return null;
+		const details = document.getElementById(`${id}-${form}`) as HTMLDetailsElement | null;
+		if (!details?.open) return null;
+		const controls = details.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+			'input:not([type="hidden"]), select'
+		);
+		return Object.fromEntries([...controls].map((c) => [c.name, c.value]));
+	}
+
+	/** d as a datetime-local input holds it: in the browser's zone, or in UTC. */
+	function inputTime(d: Date, local: boolean): string {
+		const offset = local ? d.getTimezoneOffset() * 60_000 : 0;
+		return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+	}
+
+	/** The filters by the names of their controls. */
 	function seed(local: boolean) {
 		const f = filters;
-		const input = (d: Date) =>
-			f.range !== 'custom'
-				? ''
-				: local
-					? new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-					: d.toISOString().slice(0, 16);
+		const input = (d: Date) => (f.range === 'custom' ? inputTime(d, local) : '');
 		return {
 			channel: f.channel ?? '',
 			app: f.app ?? '',
 			state: f.state ?? '',
-			errorType: f.errorType ?? '',
+			error_type: f.errorType ?? '',
 			sender: f.sender ?? '',
 			recipient: f.recipient ?? '',
 			from: input(f.from),
@@ -203,10 +223,10 @@
 						name="error_type"
 						anyLabel="Any"
 						options={options(facets.data.errorTypes, errorLabel)}
-						bind:value={fields.errorType}
+						bind:value={fields.error_type}
 					/>
 				{:else}
-					<Input {...control} name="error_type" bind:value={fields.errorType} />
+					<Input {...control} name="error_type" bind:value={fields.error_type} />
 				{/if}
 			{/snippet}
 		</Field>

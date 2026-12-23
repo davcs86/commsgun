@@ -2,8 +2,8 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test as base } from '@playwright/test';
 
-// A real fault between the browser and the UI: a forward proxy that passes every request on until a test names one
-// ("HEAD /account") to hold, to lose or to refuse. It makes up no answer of the app's.
+// A real fault between the browser and the UI: a forward proxy that passes every request on until a test names some,
+// by method and start of the path ("HEAD /account"), to hold, to lose or to refuse. It makes up no answer of the app's.
 
 type Fault = { asked: number; answered: number[]; held?: Promise<void>; lose?: true; status?: number };
 
@@ -29,7 +29,8 @@ export const test = base.extend<{ edge: Edge & { server: string } }>({
 		};
 		const server = http.createServer(async (req, res) => {
 			const url = new URL(req.url ?? '');
-			const fault = faults.get(`${req.method} ${url.pathname}`);
+			const asked = `${req.method} ${url.pathname}`;
+			const fault = [...faults].find(([request]) => asked.startsWith(request))?.[1];
 			if (fault) fault.asked++;
 			await fault?.held;
 			if (fault?.status) {

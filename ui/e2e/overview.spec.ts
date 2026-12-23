@@ -12,7 +12,7 @@ import {
 	sideways,
 	tag
 } from './commsgun';
-import { test as throughEdge } from './edge';
+import { test as throughEdge, type Edge } from './edge';
 import { member, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
@@ -271,6 +271,49 @@ test.describe('in Mexico City', () => {
 		await openSheet(page, 'Custom range');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
 		await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-11-12T20:30');
+	});
+});
+
+test.describe('before the script has run', () => {
+	test.use({ timezoneId: 'America/Mexico_City' });
+
+	/** The overview in a browser without its scripts yet, and what lets them arrive. */
+	async function early(page: Page, edge: Edge) {
+		const script = edge.hold('GET /_app/immutable/entry/');
+		const storageState = await page.context().storageState();
+		const context = await page.context().browser()!.newContext({ storageState });
+		const fresh = await context.newPage();
+		await fresh.goto('/?range=24h', { waitUntil: 'commit' });
+		await expect.poll(() => script.asked).toBeGreaterThan(0);
+		return { page: fresh, release: script.release, close: () => context.close() };
+	}
+
+	throughEdge('the choices and the text of an open form go on in its sheet', async ({ page, edge }) => {
+		const { page: fresh, release, close } = await early(page, edge);
+		await fresh.getByText('Filters', { exact: true }).click();
+		await filters(fresh).getByLabel('Message type').selectOption('email');
+		await filters(fresh).getByLabel('Sender').fill('alerts');
+		release();
+		const sheet = fresh.getByRole('dialog', { name: 'Filters' });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByLabel('Message type')).toHaveValue('email');
+		await expect(sheet.getByLabel('Sender')).toHaveValue('alerts');
+		await sheet.getByRole('button', { name: 'Apply' }).click();
+		await expect(fresh).toHaveURL('/?range=24h&channel=email&sender=alerts');
+		await close();
+	});
+
+	throughEdge('a time typed as UTC stays that time, in the browser zone', async ({ page, edge }) => {
+		const { page: fresh, release, close } = await early(page, edge);
+		await fresh.getByText('Custom range', { exact: true }).click();
+		await expect(fresh.getByText('Times in UTC')).toBeVisible();
+		await fresh.getByLabel('From', { exact: true }).fill('2026-11-12T14:00');
+		release();
+		const sheet = fresh.getByRole('dialog', { name: 'Custom range' });
+		await expect(sheet).toContainText('Times in Central Standard Time');
+		await expect(sheet.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
+		await expect(sheet.getByLabel('To', { exact: true })).toHaveValue('');
+		await close();
 	});
 });
 
