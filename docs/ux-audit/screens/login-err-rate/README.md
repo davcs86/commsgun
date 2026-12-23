@@ -1,0 +1,43 @@
+# Sign in, too many attempts
+
+`/login` · signed out · kit-owned screen
+
+[All findings of commsgun](../../README.md)
+
+**What works:** The username is kept and no hint is given whether it exists.
+
+**Verdict:** It says "later" where the design says how long, and clears the password.
+
+## Findings on this screen
+
+| Severity | Finding | Status |
+|---|---|---|
+| minor | [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several | open |
+| minor | [CG-63](../../README.md#cg-63) One thing has several names | open |
+| minor | [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem | open |
+
+## Screenshots
+
+### phone-390-light
+
+- **minor:** [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several; [CG-63](../../README.md#cg-63) One thing has several names; [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem
+
+<img src="before/phone-390-light.webp" width="260" alt="Sign in, too many attempts, phone-390-light">
+
+### phone-390-dark
+
+- **minor:** [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several; [CG-63](../../README.md#cg-63) One thing has several names; [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem
+
+<img src="before/phone-390-dark.webp" width="260" alt="Sign in, too many attempts, phone-390-dark">
+
+### tablet-768-light
+
+- **minor:** [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several; [CG-63](../../README.md#cg-63) One thing has several names; [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem
+
+<img src="before/tablet-768-light.webp" width="720" alt="Sign in, too many attempts, tablet-768-light">
+
+### desktop-1280-light
+
+- **minor:** [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several; [CG-63](../../README.md#cg-63) One thing has several names; [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem
+
+<img src="before/desktop-1280-light.webp" width="720" alt="Sign in, too many attempts, desktop-1280-light">

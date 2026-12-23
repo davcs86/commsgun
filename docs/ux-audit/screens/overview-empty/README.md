@@ -1,0 +1,87 @@
+# Overview, a range with no messages
+
+`/?from=…&to=…` · operator (admin)
+
+[All findings of commsgun](../../README.md)
+
+**What works:** The chart is replaced by a sentence instead of an empty plot.
+
+**Verdict:** A page of zeros that does not say which days it covers.
+
+## Findings on this screen
+
+| Severity | Finding | Status |
+|---|---|---|
+| major | [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows | open |
+| major | [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone | open |
+| major | [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
+| major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
+| minor | [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so | open |
+| minor | [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is | open |
+| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | open |
+| minor | [CG-26](../../README.md#cg-26) The first tile breaks its label in two at 768 px | open |
+| minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | open |
+| minor | [CG-54](../../README.md#cg-54) Page titles sit at different heights | open |
+| minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
+| minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | open |
+| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | open |
+
+## Screenshots
+
+### phone-390-light
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/phone-390-light.webp" width="260" alt="Overview, a range with no messages, phone-390-light">
+
+### phone-390-dark
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/phone-390-dark.webp" width="260" alt="Overview, a range with no messages, phone-390-dark">
+
+### phone-360-light
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/phone-360-light.webp" width="260" alt="Overview, a range with no messages, phone-360-light">
+
+### tablet-768-light
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-26](../../README.md#cg-26) The first tile breaks its label in two at 768 px; [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/tablet-768-light.webp" width="720" alt="Overview, a range with no messages, tablet-768-light">
+
+### desktop-1280-light
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/desktop-1280-light.webp" width="720" alt="Overview, a range with no messages, desktop-1280-light">
+
+### desktop-1280-dark
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/desktop-1280-dark.webp" width="720" alt="Overview, a range with no messages, desktop-1280-dark">
+
+### desktop-1920-light
+
+- **major:** [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows; [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px; [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so; [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is; [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action; [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
+- **polish:** [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title
+
+<img src="before/desktop-1920-light.webp" width="720" alt="Overview, a range with no messages, desktop-1920-light">
