@@ -1,9 +1,11 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test as base } from '@playwright/test';
+import { origin } from './env';
 
 // A real fault between the browser and the UI: a forward proxy that passes every request on until a test names some,
 // by method and start of the path ("HEAD /account"), to hold, to lose or to refuse. It makes up no answer of the app's.
+// It reaches the UI under test and no other address.
 
 type Fault = { asked: number; answered: number[]; held?: Promise<void>; lose?: true; status?: number };
 
@@ -27,8 +29,10 @@ export const test = base.extend<{ edge: Edge & { server: string } }>({
 			faults.set(request, fault);
 			return fault;
 		};
+		const ui = new URL(origin);
 		const server = http.createServer(async (req, res) => {
-			const url = new URL(req.url ?? '');
+			const url = new URL(req.url ?? '', ui);
+			if (url.origin !== ui.origin) return void res.writeHead(502).end();
 			const asked = `${req.method} ${url.pathname}`;
 			const fault = [...faults].find(([request]) => asked.startsWith(request))?.[1];
 			if (fault) fault.asked++;
@@ -40,7 +44,8 @@ export const test = base.extend<{ edge: Edge & { server: string } }>({
 			}
 			// One connection per request, on both sides: the browser sends a request again when a used one breaks.
 			const headers = { ...req.headers, connection: 'close' };
-			const passed = http.request(url, { method: req.method, headers, agent: false }, (answer) => {
+			const to = { hostname: ui.hostname, port: ui.port, path: url.pathname + url.search };
+			const passed = http.request({ ...to, method: req.method, headers, agent: false }, (answer) => {
 				fault?.answered.push(answer.statusCode ?? 0);
 				if (fault?.lose) return void answer.resume().on('end', () => req.socket.destroy());
 				res.writeHead(answer.statusCode ?? 502, answer.headers);
