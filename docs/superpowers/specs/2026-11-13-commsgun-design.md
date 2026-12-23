@@ -439,16 +439,19 @@ Amended 2026-11-24: replaced by section 12 once built. Until then, as below.
 | `/probe` | JSON endpoint behind the session for the header's "Send probe" dialog (amended) |
 | `/healthz` | Unauthenticated liveness for Gatus |
 
-Phone-width sketch of the overview:
+Phone-width sketch of the overview (amended after the UX audit):
 
 ```
 ┌──────────────────────────────────┐
-│ commsgun                 ⟳  ⎋    │
+│ commsgun                         │
 ├──────────────────────────────────┤
+│ Overview         [⟳] [Send probe]│
+│ Last hour · updated 16:12        │
 │ [1h] 3h 6h 12h 24h 3d 7d 14d 30d │  ← scrolls sideways; 1h is the default
-│ [ Filters · 2 ]  [ Custom range ]│  ← filters open in a bottom sheet
+│ [ Filters · 1 ]  [ Custom range ]│  ← each opens in a bottom sheet
+│ [ Email × ]  Clear               │  ← the active filters, each one removable
 ├──────────────────────────────────┤
-│ Delivered   Sent      Queued     │
+│ Delivered   Sent      Queued now │
 │   41        44          0        │
 │ Bounced     Failed    Retries    │
 │    1         0          4        │
@@ -456,23 +459,36 @@ Phone-width sketch of the overview:
 │ ▂▃▅▇▅▃▂▁▂▃  stacked by outcome   │
 ├──────────────────────────────────┤
 │ Resend   47 / 100 today          │
-│ ████████░░░░░░░░   resets 00:00Z │
+│ ████████░░░░░░░░    resets 00:00 │
 │ SMS      no provider · 2 held    │
 ├──────────────────────────────────┤
 │ Errors by type                   │
-│ timeout ............ 3           │
-│ bounced ............ 1           │
+│ Timed out .......... 3           │
+│ Bounced ............ 1           │
 ├──────────────────────────────────┤
-│ By app                           │
+│ Messages by app                  │
 │ xstockstrat ........ 44          │
 └──────────────────────────────────┘
 ```
 
+From 1280 px the content is a block of 920 px, centred, that the title, the actions and a refusal stand on too:
+
+| Page | Across the block | Left | Right |
+|---|---|---|---|
+| Overview | alert, controls | tiles, Outcomes, View messages | Provider usage, Errors by type, Messages by app |
+| Messages | controls, the table, Newest and Older | none | none |
+| Message | state and recipient, alert | Attempts | Timeline, details |
+
 - Filters: message type, subscriber app, state, error type, sender, recipient, date range.
 - All filter and range state lives in the URL query, so a view can be bookmarked and the back button
   works. A quick range is relative to "now"; a custom range is two instants.
-- The overview refreshes itself every 30 seconds while the tab is visible **(call)**.
-- Messages are cards on a phone and a table from tablet width up; tapping one opens its detail.
+- The overview refreshes itself every 30 seconds while the tab is visible **(call)**. While the server cannot be
+  reached the numbers it has stay, with the time they were loaded; an open sheet holds the refresh.
+- Messages are cards on a phone and a table from tablet width up, in groups by day; tapping one opens its detail. The
+  state filter has a row of its own there. A message's link carries its list's query, so its page leads back to the
+  same list after a reload, in a new tab and without JavaScript; only the list's own parameters are taken from it.
+- A message opens with its state and recipient, and with why it was not delivered; its last attempt comes first.
+- A custom range is 30 days at most, as long as messages are kept; a refusal is shown on its field.
 - Charts use shadcn-svelte's chart components; counts are also given as numbers, never by colour
   alone. Light and dark follow the system setting.
 - **(Amended in the final review.)** The chart stacks only the five final outcomes (delivered,
@@ -483,9 +499,10 @@ Phone-width sketch of the overview:
 
 ### 7.4 Time
 
-The server renders times in UTC. In the browser they are re-formatted in the browser's timezone with
-the zone shown; the custom range picker works in that zone and puts UTC instants in the URL. Chart
-buckets are fixed UTC intervals, labelled in local time.
+The server renders times in UTC. In the browser they are re-formatted in the browser's timezone; the zone is named
+once per page, not at every time, and a day is written only when it is not today. The custom range picker works in
+that zone and puts UTC instants in the URL. Chart buckets are fixed UTC intervals: labelled in local time, but a bar
+that is a day is a day of UTC, and is labelled and explained as one.
 
 ### 7.5 Configuration
 
