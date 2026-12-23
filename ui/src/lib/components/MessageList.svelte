@@ -30,6 +30,10 @@
 	const error = (m: Message) =>
 		m.errorType && m.errorType !== m.state ? errorLabel(m.errorType) : '';
 	const appAndError = (m: Message) => [m.app, error(m)].filter(Boolean).join(' · ');
+	const atDomain = ({ recipient }: Message) => {
+		const at = recipient.lastIndexOf('@') + 1;
+		return [recipient.slice(0, at), recipient.slice(at)];
+	};
 	const clockOnly = (d: Date, _now: Date, timeZone?: string) => clock(d, timeZone);
 </script>
 
@@ -92,6 +96,7 @@
 				<DayRow {day} columns={3} class="xl:hidden" />
 				<DayRow {day} columns={6} class="hidden xl:table-row" />
 				{#each items as m (m.id)}
+					{@const [local, domain] = atDomain(m)}
 					<Table.Row data-testid="message-row">
 						<Table.Cell class="py-1 tabular-nums">
 							<LocalTime iso={m.createdAt ?? ''} format={clockOnly} />
@@ -107,14 +112,20 @@
 								href={href(m)}
 								class="inline-flex min-h-(--target-min) items-center font-(--control-weight) hover:underline"
 							>
-								{m.recipient}
+								<!-- A long address breaks before its domain, so that the channel stays beside it.
+								Not hidden, the break is a space in the link's name. -->
+								<span>
+									{local}<wbr aria-hidden="true" />{domain}
+									<span class="font-normal text-muted-foreground">
+										· {channelLabel(m.channel)}
+									</span>
+								</span>
 							</a>
-							<span class="text-muted-foreground"> · {channelLabel(m.channel)}</span>
 							<div class="pb-2 text-muted-foreground xl:hidden">{appAndError(m)}</div>
 						</Table.Cell>
 						<Table.Cell class="hidden py-1 xl:table-cell">{m.app}</Table.Cell>
 						<Table.Cell class="hidden py-1 tabular-nums xl:table-cell">{m.attempts}</Table.Cell>
-						<Table.Cell class="hidden py-1 xl:table-cell">{error(m)}</Table.Cell>
+						<Table.Cell class="hidden min-w-28 py-1 xl:table-cell">{error(m)}</Table.Cell>
 					</Table.Row>
 				{/each}
 			</Table.Body>

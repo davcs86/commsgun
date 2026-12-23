@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	appSender,
 	dayName,
@@ -103,6 +103,44 @@ test('from 768 px the list is a table, and no address makes it scroll sideways',
 			await table.evaluate((el) => el.scrollWidth - el.clientWidth),
 			`the table at ${width} px`
 		).toBe(0);
+	}
+});
+
+test('a long recipient and an error take two lines each, with the channel on the last one', async ({
+	page
+}) => {
+	record({
+		app: 'trackstand-notices',
+		recipient: LONG,
+		state: 'failed',
+		createdAt: Date.now() - 60_000,
+		errorType: 'provider_rejected',
+		attempts: ['provider_rejected']
+	});
+	/** Where the lines of text in it begin, from the top of the page. */
+	const lines = (text: Locator) =>
+		text.evaluate((el) => {
+			const tops = new Set<number>();
+			const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			while (texts.nextNode()) {
+				const range = document.createRange();
+				range.selectNodeContents(texts.currentNode);
+				for (const box of range.getClientRects()) if (box.width > 0) tops.add(Math.round(box.top));
+			}
+			return [...tops].sort((a, b) => a - b);
+		});
+	for (const width of [1280, 1920]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(`/messages?recipient=${encodeURIComponent(LONG)}`);
+		// The other tests' recipients end like this one.
+		const row = rows(page)
+			.filter({ hasText: /Failed\s+alexandra/ })
+			.first();
+		const error = row.getByRole('cell', { name: 'Refused by the provider', exact: true });
+		expect((await lines(error)).length, `the error at ${width} px`).toBeLessThanOrEqual(2);
+		const recipient = await lines(row.getByRole('cell', { name: LONG }));
+		expect(recipient, `the recipient at ${width} px`).toHaveLength(2);
+		expect(await lines(row.getByText('· Email'))).toEqual(recipient.slice(1));
 	}
 });
 

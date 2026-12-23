@@ -79,31 +79,34 @@ type Recorded = {
 	createdAt: number;
 	finalAt?: number;
 	errorType?: string;
+	/** Without it, app `app`. */
+	app?: string;
 	/** One attempt per entry: its error type, or null for an accepted one. */
 	attempts?: (string | null)[];
 };
 
 /**
- * Writes a message of app `app` as the run's fake provider never leaves one (failed, bounced, days old) to the API's
+ * Writes a message as the run's fake provider never leaves one (failed, bounced, days old) to the API's
  * database, and returns its id. The worker takes no message in a final state.
  */
 export function record(m: Recorded): string {
 	expect(process.env.DATA_DIR, 'scripts/ui-e2e.sh exports DATA_DIR').toBeTruthy();
 	const id = randomUUID();
-	const attempts = m.attempts ?? [];
+	const { app = 'app', attempts = [] } = m;
 	const finalAt = m.finalAt ?? m.createdAt + 1000;
 	const db = new DatabaseSync(`${process.env.DATA_DIR}/commsgun.db`);
 	try {
 		db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
 		db.prepare(
 			'INSERT INTO requests (id, app, idempotency_key, body_hash, created_at) VALUES (?, ?, ?, ?, ?)'
-		).run(id, 'app', id, new Uint8Array(32), m.createdAt);
+		).run(id, app, id, new Uint8Array(32), m.createdAt);
 		db.prepare(
 			`INSERT INTO messages (id, request_id, app, channel, recipient, sender, state, attempts, error_type, provider,
-				created_at, updated_at, final_at, expires_at) VALUES (?, ?, 'app', 'email', ?, ?, ?, ?, ?, 'fake', ?, ?, ?, ?)`
+				created_at, updated_at, final_at, expires_at) VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?, 'fake', ?, ?, ?, ?)`
 		).run(
 			id,
 			id,
+			app,
 			m.recipient,
 			appSender,
 			m.state,
