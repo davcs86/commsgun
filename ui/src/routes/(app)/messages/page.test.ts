@@ -149,6 +149,16 @@ describe('the message list', () => {
 		expect(textOf(listed('/messages?range=30d'))).not.toContain('Show the last 30 days');
 	});
 
+	it('past its last page says that there are no more, and offers the newest page alone', () => {
+		for (const qs of ['range=1h', 'range=1h&state=failed']) {
+			const body = listed(`/messages?${qs}&cursor=c9`);
+			const text = textOf(body);
+			expect(text).toMatch(/ No more messages here Newest$/);
+			expect(text).not.toMatch(/No messages|Show the last|Clear filters/);
+			expect(href(body, 'Newest')).toBe(`/messages?${qs}`);
+		}
+	});
+
 	it('says which range it shows, a custom one with its dates', () => {
 		expect(textOf(listed('/messages'))).toContain('Created in the last hour');
 		expect(

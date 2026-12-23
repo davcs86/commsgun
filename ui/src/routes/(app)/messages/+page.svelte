@@ -69,7 +69,10 @@
 			<div
 				class="flex flex-col items-center gap-3 rounded-(--radius-card-summary) border border-dashed p-5.5 text-center text-muted-foreground"
 			>
-				{#if filtered}
+				{#if paged}
+					<p>No more messages here</p>
+					<Button variant="outline" href={newestHref}>Newest</Button>
+				{:else if filtered}
 					<p>No messages match these filters</p>
 					<Button variant="outline" href="/messages?{toSearchParams({ range, from, to })}">
 						Clear filters
@@ -82,7 +85,7 @@
 				{/if}
 			</div>
 		{/if}
-		{#if paged || olderHref}
+		{#if data.messages.data.items.length > 0 && (paged || olderHref)}
 			<nav aria-label="Pages" class="flex flex-wrap gap-2">
 				{#if paged}
 					<Button variant="outline" href={newestHref}>Newest</Button>
