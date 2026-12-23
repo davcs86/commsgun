@@ -18,6 +18,7 @@
 		"@bufbuild/protobuf": "2.17.0",
 		"@hom3lab/tenant-kit-server": "1.5.3",
 		"@hom3lab/tenant-kit-ui": "1.5.3",
+		"@lucide/svelte": "1.75.0",
 		"@playwright/test": "1.65.1",
 		"@sveltejs/adapter-node": "6.0.4",
 		"@sveltejs/kit": "3.3.1",

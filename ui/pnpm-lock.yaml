@@ -23,6 +23,9 @@ importers:
       '@hom3lab/tenant-kit-ui':
         specifier: 1.5.3
         version: 1.5.3(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
+      '@lucide/svelte':
+        specifier: 1.75.0
+        version: 1.75.0(svelte@5.58.0)
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
