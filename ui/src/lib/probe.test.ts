@@ -122,16 +122,22 @@ describe('refusedProbe', () => {
 		expect(refusedProbe({ status: 409, name: 'idempotency_conflict' })).toEqual({ kind: 'error' });
 		expect(refusedProbe({ status: 500, name: 'internal' })).toEqual({ kind: 'error' });
 	});
+
+	it('is no answer when the API may have taken it, whatever status the failure has', () => {
+		for (const status of [500, 503])
+			expect(refusedProbe({ status, unanswered: true })).toEqual({ kind: 'no_answer' });
+	});
 });
 
 describe('failedProbe', () => {
 	it('tells no connection, no answer and an answer that is a failure apart', () => {
 		expect(failedProbe(undefined, false)).toEqual({ kind: 'offline' });
 		expect(failedProbe(undefined, true)).toEqual({ kind: 'no_answer' });
-		// A gateway that gave up waiting does not know whether the message left.
-		expect(failedProbe(504, true)).toEqual({ kind: 'no_answer' });
+		// A gateway that lost the answer, or gave up waiting, does not know whether the message left.
+		for (const status of [500, 502, 504])
+			expect(failedProbe(status, true)).toEqual({ kind: 'no_answer' });
 		expect(failedProbe(503, true)).toEqual({ kind: 'unavailable' });
-		expect(failedProbe(500, false)).toEqual({ kind: 'error' });
+		expect(failedProbe(413, true)).toEqual({ kind: 'error' });
 	});
 });
 

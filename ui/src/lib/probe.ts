@@ -12,9 +12,11 @@ export type ProbeResult =
 	| { kind: 'no_answer' }
 	| { kind: 'error' };
 
-/** A refused SendProbe: the HTTP status toHttpError gives its code, and refusalOf's name and details. */
+/** A failed SendProbe: the HTTP status toHttpError gives its code, and refusalOf's name and details. */
 export type ProbeRefusal = {
 	status: number;
+	/** The API may have taken it: a connection was made, and what failed is not the API's answer. */
+	unanswered?: boolean;
 	name?: string;
 	field?: string;
 	quota?: string;
@@ -47,6 +49,7 @@ export function parseProbeInput(form: FormData): ProbeInput | null {
 
 /** The legacy probe's outcomes, by the refusal's status and error name (CG-05). */
 export function refusedProbe(r: ProbeRefusal): ProbeResult {
+	if (r.unanswered) return { kind: 'no_answer' };
 	if (r.status === 400) {
 		const field = r.field === 'to' ? 'to' : r.name === 'sender_required' ? 'from' : 'other';
 		return { kind: 'invalid', field };
@@ -70,8 +73,8 @@ export function refusedProbe(r: ProbeRefusal): ProbeResult {
  */
 export function failedProbe(status: number | undefined, online: boolean): ProbeResult {
 	if (status === undefined) return { kind: online ? 'no_answer' : 'offline' };
-	if (status === 504) return { kind: 'no_answer' };
-	return { kind: status === 503 ? 'unavailable' : 'error' };
+	if (status === 503) return { kind: 'unavailable' };
+	return { kind: status >= 500 ? 'no_answer' : 'error' };
 }
 
 const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";

@@ -62,11 +62,28 @@ export async function section<R, T>(
 	}
 }
 
-/** A refused SendProbe as the probe's outcome mapping reads it. */
+// The codes of a connection that was never made; after any other failure the API may have the request.
+const NOT_CONNECTED: unknown[] = [
+	'ECONNREFUSED',
+	'ENOTFOUND',
+	'EAI_AGAIN',
+	'EHOSTUNREACH',
+	'ENETUNREACH',
+	'UND_ERR_CONNECT_TIMEOUT'
+];
+
+// fetch gives the network's error as the cause of its own, and Connect gives fetch's as the cause of its own.
+function unanswered(err: unknown): boolean {
+	const e = err as { isWireError?: boolean; cause?: { cause?: { code?: unknown } } };
+	return !e.isWireError && !NOT_CONNECTED.includes(e.cause?.cause?.code);
+}
+
+/** A failed SendProbe as the probe's outcome mapping reads it. */
 export function probeRefusal(err: unknown): ProbeRefusal {
 	const r = refusalOf(err);
 	return {
 		status: toHttpError(err).status,
+		unanswered: unanswered(err),
 		name: r?.name,
 		field: r?.field,
 		quota: r?.quota,

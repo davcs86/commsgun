@@ -19,7 +19,8 @@ const STATUS: Partial<Record<ProbeResult['kind'], number>> = {
 	invalid: 400,
 	rate_limited: 429,
 	stale: 409,
-	unavailable: 503
+	unavailable: 503,
+	no_answer: 503
 };
 
 export const actions: Actions = {
@@ -46,9 +47,11 @@ export const actions: Actions = {
 				{ headers: { 'idempotency-key': input.key, 'x-forwarded-for': event.getClientAddress() } }
 			);
 			const messageId = res.messageIds[0];
-			const result: ProbeResult = messageId
-				? { kind: 'queued', messageId, held: res.held }
-				: { kind: 'error' };
+			if (!messageId) {
+				const result: ProbeResult = { kind: 'no_answer' };
+				return fail(503, { values, key: input.key, result, options: undefined });
+			}
+			const result: ProbeResult = { kind: 'queued', messageId, held: res.held };
 			return { values, key: randomUUID(), result, options: undefined };
 		} catch (err) {
 			const result = refusedProbe(probeRefusal(err));
