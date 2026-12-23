@@ -92,7 +92,7 @@ describe('MessageList', () => {
 		expect(body).not.toContain('<script>');
 		expect(body).not.toContain('<img');
 		expect(body).not.toContain('<b>');
-		expect(body).toContain('&lt;script>alert(1)&lt;/script>@x.io');
+		expect(textOf(body)).toContain('&lt;script>alert(1)&lt;/script>@x.io');
 		expect(textOf(body)).toContain('· &lt;b>boom&lt;/b>');
 	});
 });

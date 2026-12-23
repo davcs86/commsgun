@@ -30,12 +30,14 @@
 	const error = (m: Message) =>
 		m.errorType && m.errorType !== m.state ? errorLabel(m.errorType) : '';
 	const appAndError = (m: Message) => [m.app, error(m)].filter(Boolean).join(' · ');
-	const atDomain = ({ recipient }: Message) => {
-		const at = recipient.lastIndexOf('@') + 1;
-		return [recipient.slice(0, at), recipient.slice(at)];
-	};
 	const clockOnly = (d: Date, _now: Date, timeZone?: string) => clock(d, timeZone);
 </script>
+
+<!-- A long address breaks before its domain. Not hidden, the break is a space in the link's name. -->
+{#snippet address({ recipient }: Message)}
+	{@const domain = recipient.lastIndexOf('@') + 1}
+	{recipient.slice(0, domain)}<wbr aria-hidden="true" />{recipient.slice(domain)}
+{/snippet}
 
 <div class="flex flex-col gap-4.5 md:hidden">
 	{#each days as { day, items }, i (i)}
@@ -65,7 +67,7 @@
 									<LocalTime iso={m.createdAt ?? ''} format={clockOnly} />
 								</span>
 							</span>
-							<span class="font-(--control-weight) wrap-anywhere">{m.recipient}</span>
+							<span class="font-(--control-weight) wrap-anywhere">{@render address(m)}</span>
 							<span
 								class="text-(length:--font-size-secondary) wrap-anywhere text-muted-foreground"
 							>
@@ -96,7 +98,6 @@
 				<DayRow {day} columns={3} class="xl:hidden" />
 				<DayRow {day} columns={6} class="hidden xl:table-row" />
 				{#each items as m (m.id)}
-					{@const [local, domain] = atDomain(m)}
 					<Table.Row data-testid="message-row">
 						<Table.Cell class="py-1 tabular-nums">
 							<LocalTime iso={m.createdAt ?? ''} format={clockOnly} />
@@ -112,10 +113,8 @@
 								href={href(m)}
 								class="inline-flex min-h-(--target-min) items-center font-(--control-weight) hover:underline"
 							>
-								<!-- A long address breaks before its domain, so that the channel stays beside it.
-								Not hidden, the break is a space in the link's name. -->
 								<span>
-									{local}<wbr aria-hidden="true" />{domain}
+									{@render address(m)}
 									<span class="font-normal text-muted-foreground">
 										· {channelLabel(m.channel)}
 									</span>
