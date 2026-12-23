@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatWait, parseProbeInput, refusedProbe, validDestination } from './probe.js';
+import {
+	failedProbe,
+	formatWait,
+	parseProbeInput,
+	probeFailure,
+	refusedProbe,
+	validDestination,
+	type ProbeResult
+} from './probe.js';
 
 const KEY = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
 
@@ -113,6 +121,55 @@ describe('refusedProbe', () => {
 		});
 		expect(refusedProbe({ status: 409, name: 'idempotency_conflict' })).toEqual({ kind: 'error' });
 		expect(refusedProbe({ status: 500, name: 'internal' })).toEqual({ kind: 'error' });
+	});
+});
+
+describe('failedProbe', () => {
+	it('tells no connection, no answer and an answer that is a failure apart', () => {
+		expect(failedProbe(undefined, false)).toEqual({ kind: 'offline' });
+		expect(failedProbe(undefined, true)).toEqual({ kind: 'no_answer' });
+		// A gateway that gave up waiting does not know whether the message left.
+		expect(failedProbe(504, true)).toEqual({ kind: 'no_answer' });
+		expect(failedProbe(503, true)).toEqual({ kind: 'unavailable' });
+		expect(failedProbe(500, false)).toEqual({ kind: 'error' });
+	});
+});
+
+describe('probeFailure', () => {
+	const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
+	it.each<[ProbeResult, boolean, string]>([
+		[
+			{ kind: 'rate_limited', window: 'minute', retryAfterSeconds: 42 },
+			true,
+			'The ops per-minute limit is reached. Try again in 42 s.'
+		],
+		[
+			{ kind: 'rate_limited', window: 'day', retryAfterSeconds: 3600 },
+			true,
+			'The ops daily limit is reached. Try again in 1 h.'
+		],
+		[
+			{ kind: 'stale' },
+			true,
+			'The configuration changed. Options were reloaded; check them and send again.'
+		],
+		[{ kind: 'invalid', field: 'from' }, true, 'App ops has no default sender configured.'],
+		[{ kind: 'invalid', field: 'other' }, true, SERVER],
+		[{ kind: 'unavailable' }, true, SERVER],
+		[{ kind: 'error' }, true, SERVER],
+		[
+			{ kind: 'offline' },
+			true,
+			"No connection, so this wasn't sent. Try again when you're back online."
+		],
+		[{ kind: 'no_answer' }, false, 'No answer. This may not be sent. Send again.']
+	])('%j', (result, lead, text) => {
+		expect(probeFailure(result, 'ops')).toEqual({ lead, text });
+	});
+
+	it('is nothing for a probe that was sent, or one that its field refuses', () => {
+		expect(probeFailure({ kind: 'queued', messageId: 'm', held: false }, 'ops')).toBeNull();
+		expect(probeFailure({ kind: 'invalid', field: 'to' }, 'ops')).toBeNull();
 	});
 });
 

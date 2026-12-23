@@ -44,22 +44,38 @@ describe('the probe page', () => {
 		expect(body).toContain('action="/probe"');
 	});
 
-	it('with the probes down says the API is not responding, with Retry, and offers no form', () => {
+	it('with the choices down says that they are missing, with Try again, and offers no form', () => {
 		const body = page({ ok: false, reason: 'unavailable' });
-		expect(textOf(body)).toContain('The delivery API is not responding Retry');
+		expect(textOf(body)).toContain(
+			"Couldn't load the choices. Try again in a moment. Try again"
+		);
 		expect(elements(body, 'a')).toContainEqual(expect.objectContaining({ href: '/probe' }));
 		expect(body).not.toContain('action="/probe"');
 	});
 
 	it('a send the API did not answer says so, and the form stays to send again', () => {
 		const text = answered({ kind: 'unavailable' });
-		expect(text).toContain('The API is unavailable. Try again.');
-		expect(text).toContain('Send');
+		expect(text).toContain(
+			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment. Sends a fixed"
+		);
+		expect(text).toMatch(/ Send Cancel$/);
 	});
 
 	it('an app without a default sender is reported', () => {
 		expect(answered({ kind: 'invalid', field: 'from' })).toContain(
-			'App ops has no default sender configured.'
+			"Couldn't send. App ops has no default sender configured."
+		);
+	});
+
+	it('a probe that was sent has Close where Cancel was; without JavaScript Send stays, for another one', () => {
+		const text = answered({ kind: 'queued', messageId: 'm-1', held: false });
+		expect(text).toMatch(/ Probe queued\. View message Send Close$/);
+		expect(text).not.toContain("Couldn't send");
+	});
+
+	it('an account that may not send probes is told so', () => {
+		expect(textOf(page({ ok: false, reason: 'forbidden' }))).toContain(
+			'Your account can sign in but cannot send probes. Ask an administrator for access.'
 		);
 	});
 });

@@ -8,6 +8,8 @@ export type ProbeResult =
 	| { kind: 'rate_limited'; window: 'minute' | 'day'; retryAfterSeconds: number }
 	| { kind: 'stale' }
 	| { kind: 'unavailable' }
+	| { kind: 'offline' }
+	| { kind: 'no_answer' }
 	| { kind: 'error' };
 
 /** A refused SendProbe: the HTTP status toHttpError gives its code, and refusalOf's name and details. */
@@ -60,6 +62,49 @@ export function refusedProbe(r: ProbeRefusal): ProbeResult {
 		return { kind: 'stale' };
 	}
 	return { kind: r.status === 503 ? 'unavailable' : 'error' };
+}
+
+/**
+ * A send that brought back no result: the status of the answer, if one came, and whether the browser had a connection
+ * when Send was pressed. Without one nothing left; with one the message may have.
+ */
+export function failedProbe(status: number | undefined, online: boolean): ProbeResult {
+	if (status === undefined) return { kind: online ? 'no_answer' : 'offline' };
+	if (status === 504) return { kind: 'no_answer' };
+	return { kind: status === 503 ? 'unavailable' : 'error' };
+}
+
+const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
+
+/** What the alert says of a probe that was not sent; null when it was, or when its field says it. */
+export function probeFailure(r: ProbeResult, app: string): { lead: boolean; text: string } | null {
+	const couldNotSend = (text: string) => ({ lead: true, text });
+	switch (r.kind) {
+		case 'queued':
+			return null;
+		case 'invalid':
+			if (r.field === 'to') return null;
+			return couldNotSend(
+				r.field === 'from' ? `App ${app} has no default sender configured.` : SERVER
+			);
+		case 'rate_limited': {
+			const limit = r.window === 'day' ? 'daily' : 'per-minute';
+			const wait = formatWait(r.retryAfterSeconds);
+			return couldNotSend(`The ${app} ${limit} limit is reached. Try again in ${wait}.`);
+		}
+		case 'stale':
+			return couldNotSend(
+				'The configuration changed. Options were reloaded; check them and send again.'
+			);
+		case 'offline':
+			return couldNotSend(
+				"No connection, so this wasn't sent. Try again when you're back online."
+			);
+		case 'no_answer':
+			return { lead: false, text: 'No answer. This may not be sent. Send again.' };
+		default:
+			return couldNotSend(SERVER);
+	}
 }
 
 // Rounds up, so the wait shown is never shorter than the real one.
