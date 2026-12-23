@@ -14,5 +14,5 @@ export const load: PageServerLoad = async (event) => {
 	if ((!detail.ok && detail.reason === 'not_found') || (detail.ok && !detail.data.message)) {
 		error(404, 'Not found');
 	}
-	return { detail };
+	return { now: new Date(), detail };
 };
