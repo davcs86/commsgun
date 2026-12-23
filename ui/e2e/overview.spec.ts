@@ -12,6 +12,7 @@ import {
 	sideways,
 	tag
 } from './commsgun';
+import { test as throughEdge } from './edge';
 import { member, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
@@ -412,42 +413,38 @@ test('an open filter sheet keeps its choices and holds the refresh', async ({ pa
 	await expect(filters(page).getByLabel('Sender')).toHaveValue('alerts');
 });
 
-/** Holds the check that comes before a reload until the returned function is called. */
-async function holdCheck(page: Page) {
-	let release = () => {};
-	const held = new Promise<void>((done) => (release = done));
-	let asked = 0;
-	await page.route('**/account', async (route) => {
-		if (route.request().method() !== 'HEAD') return route.fallback();
-		asked++;
-		await held;
-		await route.continue();
-	});
-	return { release, asked: () => asked };
-}
+// The request that tries the connection and the session before a reload.
+const CHECK = 'HEAD /account';
 
-test('Refresh reloads the data, and is busy until the answer is here', async ({ page }) => {
+throughEdge('Refresh reloads the data, and is busy until the answer is here', async ({
+	page,
+	edge
+}) => {
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 	const seen = dataRequests(page);
-	const check = await holdCheck(page);
+	const check = edge.hold(CHECK);
 	const refresh = page.getByRole('link', { name: 'Refresh' });
 	await refresh.click();
 	await expect(refresh).toHaveAttribute('aria-busy', 'true');
 	await refresh.dispatchEvent('click');
-	expect(check.asked()).toBe(1);
+	await expect.poll(() => check.asked).toBe(1);
 	expect(seen).toEqual([]);
 	check.release();
 	await expect.poll(() => seen.length).toBe(1);
 	await expect(refresh).toHaveAttribute('aria-busy', 'false');
+	expect(check.asked).toBe(1);
 	await expect(page).toHaveURL('/');
 });
 
-test('a sheet that opens while a refresh waits for its answer stays open', async ({ page }) => {
+throughEdge('a sheet that opens while a refresh waits for its answer stays open', async ({
+	page,
+	edge
+}) => {
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 	const seen = dataRequests(page);
-	const check = await holdCheck(page);
+	const check = edge.hold(CHECK);
 	const refresh = page.getByRole('link', { name: 'Refresh' });
 	await refresh.click();
 	await openSheet(page, 'Filters');
@@ -488,11 +485,11 @@ test('without a connection the numbers stay, and the page says how old they are'
 	await expect(tileValue(page, 'Sent')).toHaveText('2');
 });
 
-test('a server that does not respond leaves the numbers too', async ({ page }) => {
+throughEdge('a server that does not respond leaves the numbers too', async ({ page, edge }) => {
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 	const seen = dataRequests(page);
-	await page.route('**/account', (route) => route.fulfill({ status: 503 }));
+	edge.refuse(CHECK, 503);
 	await page.getByRole('link', { name: 'Refresh' }).click();
 	await expect(shows(page).getByRole('status')).toHaveText('The server is not responding.');
 	await expect(page.getByTestId('stat-tiles')).toBeVisible();
