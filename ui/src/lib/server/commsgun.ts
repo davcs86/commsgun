@@ -35,6 +35,7 @@ const iso = (t: Timestamp | undefined) => (t ? timestampDate(t).toISOString() : 
 const num = (n: bigint | undefined) => (n === undefined ? 0 : Number(n));
 
 const REASONS: Record<number, FailReason> = {
+	400: 'invalid',
 	403: 'forbidden',
 	404: 'not_found',
 	503: 'unavailable'
@@ -56,7 +57,7 @@ export async function section<R, T>(
 	} catch (err) {
 		const status = toHttpError(err).status;
 		const reason = REASONS[status] ?? 'error';
-		if (reason === 'unavailable' || reason === 'error') logFailure(rpc, status);
+		if (reason !== 'forbidden' && reason !== 'not_found') logFailure(rpc, status);
 		return { ok: false, reason };
 	}
 }

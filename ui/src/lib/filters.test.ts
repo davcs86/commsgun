@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_RANGE,
 	RANGES,
-	activeFilterCount,
+	activeFilters,
+	listQuery,
+	messagesHref,
 	parseFilters,
+	rangeText,
+	rangeTooLong,
 	toSearchParams,
 	type Filters
 } from './filters.js';
@@ -176,9 +180,102 @@ describe('toSearchParams', () => {
 	});
 });
 
-describe('activeFilterCount', () => {
-	it('excludes the range and counts set filters', () => {
-		expect(activeFilterCount(parse('range=7d'))).toBe(0);
-		expect(activeFilterCount(parse('channel=sms&app=x&recipient=r'))).toBe(3);
+describe('activeFilters', () => {
+	it('names each filter that is set by its URL parameter, without the range', () => {
+		expect(activeFilters(parse('range=7d'))).toEqual([]);
+		expect(activeFilters(parse('range=7d&channel=sms&app=x&error_type=timeout&recipient=r'))).toEqual(
+			[
+				['channel', 'sms'],
+				['app', 'x'],
+				['error_type', 'timeout'],
+				['recipient', 'r']
+			]
+		);
+	});
+});
+
+describe('rangeText', () => {
+	it.each([
+		['1h', 'Last hour'],
+		['3h', 'Last 3 hours'],
+		['24h', 'Last 24 hours'],
+		['3d', 'Last 3 days'],
+		['30d', 'Last 30 days']
+	])('names the quick range %s "%s"', (range, text) => {
+		expect(rangeText(parse(`range=${range}`), now)).toBe(text);
+	});
+
+	it('names both ends of a custom range in the zone given', () => {
+		const f = parse('from=2026-01-05T00:00:00Z&to=2026-01-06T00:00:00Z');
+		expect(rangeText(f, now, 'Europe/Madrid')).toBe('5 Jan, 01:00 to 6 Jan, 01:00');
+		expect(rangeText(f, now, 'America/New_York')).toBe('4 Jan, 19:00 to 5 Jan, 19:00');
+		expect(rangeText(f, now, 'Asia/Tokyo')).toBe('5 Jan, 09:00 to 6 Jan, 09:00');
+	});
+
+	it('names the day once when a custom range stays within it', () => {
+		const f = parse('from=2026-01-05T00:00:00Z&to=2026-01-05T06:00:00Z');
+		expect(rangeText(f, now, 'UTC')).toBe('5 Jan, 00:00 to 06:00');
+		expect(rangeText(f, now, 'America/New_York')).toBe('4 Jan, 19:00 to 5 Jan, 01:00');
+	});
+});
+
+describe('rangeTooLong', () => {
+	it('lets 30 calendar days through, also those that end daylight saving time', () => {
+		const long = (from: string, to: string) => rangeTooLong(new Date(from), new Date(to));
+		expect(long('2026-11-01T10:00:00Z', '2026-12-01T10:00:00Z')).toBe(false);
+		// 25 September, 10:00 to 25 October, 10:00 in Madrid is 30 days and an hour.
+		expect(long('2026-09-25T08:00:00Z', '2026-10-25T09:00:00Z')).toBe(false);
+		expect(long('2026-09-25T08:00:00Z', '2026-10-25T09:01:00Z')).toBe(true);
+		expect(parse('from=2026-09-25T08:00:00Z&to=2026-10-25T09:00:00Z').from.toISOString()).toBe(
+			'2026-09-25T08:00:00.000Z'
+		);
+	});
+});
+
+describe('the way back to the list', () => {
+	const list = (qs: string) => listQuery(new URLSearchParams(qs));
+
+	it('carries every filter of the list and its page, in the order the list writes them', () => {
+		const qs =
+			'range=30d&channel=email&state=failed&app=trackstand&error_type=timeout&sender=a%40x.test&recipient=b%40x.test&cursor=c1';
+		expect(list(qs)).toBe(qs);
+		expect(`${toSearchParams(parse(qs))}&cursor=c1`).toBe(qs);
+		expect(messagesHref(qs)).toBe(`/messages?${qs}`);
+		const custom = 'from=2026-01-05T00%3A00%3A00.000Z&to=2026-01-06T00%3A00%3A00.000Z';
+		expect(messagesHref(custom)).toBe(`/messages?${custom}`);
+	});
+
+	it('is the plain list without one', () => {
+		expect(messagesHref(null)).toBe('/messages');
+		expect(messagesHref('')).toBe('/messages');
+	});
+
+	it.each([
+		'https://evil.example/',
+		'//evil.example/?range=1h',
+		'/\\evil.example',
+		'javascript:alert(1)',
+		'#@evil.example',
+		'../../evil',
+		'next=https%3A%2F%2Fevil.example&list=x&redirect=//evil.example',
+		'%0d%0aLocation:%20https://evil.example'
+	])('never leads anywhere but /messages: %s', (hostile) => {
+		const href = messagesHref(hostile);
+		const url = new URL(href, 'https://commsgun.test/messages/m1');
+		expect(url.origin).toBe('https://commsgun.test');
+		expect(url.pathname).toBe('/messages');
+		expect(url.hash).toBe('');
+		expect(href).not.toContain('evil.example/');
+		expect(href).not.toContain('redirect');
+	});
+
+	it('keeps a hostile value inside its own parameter', () => {
+		const href = messagesHref('app=x%26state%3Dsent%23y&cursor=%2F%2Fevil.example');
+		const url = new URL(href, 'https://commsgun.test');
+		expect(url.pathname).toBe('/messages');
+		expect([...url.searchParams]).toEqual([
+			['app', 'x&state=sent#y'],
+			['cursor', '//evil.example']
+		]);
 	});
 });

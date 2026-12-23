@@ -1,25 +1,20 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { formatCompact, formatLocal, formatUtc } from '../time.js';
+	import { shortTime } from '../time.js';
+	import { pageZone } from '../zone.svelte.js';
 
-	let { iso, compact = false }: { iso: string; compact?: boolean } = $props();
+	let {
+		iso,
+		format = shortTime
+	}: { iso: string; format?: (d: Date, now: Date, timeZone?: string) => string } = $props();
 
+	const zone = pageZone();
 	const date = $derived(new Date(iso));
-	const valid = $derived(!Number.isNaN(date.getTime()));
-	let hydrated = $state(false);
-
-	const text = $derived.by(() => {
-		if (compact) return formatCompact(date, new Date(), hydrated ? undefined : 'UTC');
-		return hydrated ? formatLocal(date) : formatUtc(date);
-	});
-
-	onMount(() => {
-		hydrated = true;
-	});
 </script>
 
-{#if valid}
-	<time datetime={date.toISOString()} data-testid="utc-time">{text}</time>
-{:else}
+{#if Number.isNaN(date.getTime())}
 	<span>unknown</span>
+{:else}
+	<time datetime={date.toISOString()} data-testid="utc-time">
+		{format(date, new Date(), zone.current)}
+	</time>
 {/if}

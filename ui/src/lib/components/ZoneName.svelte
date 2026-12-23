@@ -1,12 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { zoneName } from '../time.js';
+	import { pageZone } from '../zone.svelte.js';
 
-	let zone = $state('UTC');
-
-	onMount(() => {
-		zone = zoneName();
-	});
+	const zone = pageZone();
 </script>
 
-<span data-testid="zone-name">{zone}</span>
+<span data-testid="zone-name">{zoneName(zone.current)}</span>
