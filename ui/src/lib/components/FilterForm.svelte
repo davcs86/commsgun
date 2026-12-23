@@ -1,31 +1,58 @@
 <script lang="ts">
+	import CheckIcon from '@lucide/svelte/icons/check';
+	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Button, Collapsible, Field, Input } from '@hom3lab/tenant-kit-ui';
+	import { Button, Collapsible, Field, Input, Sheet } from '@hom3lab/tenant-kit-ui';
 	import {
 		CHANNELS,
 		STATES,
-		activeFilterCount,
 		parseFilters,
+		rangeTooLong,
 		toSearchParams,
 		type Filters
 	} from '../filters.js';
-	import { CHANNEL_LABELS, type Facets, type Section } from '../types.js';
-	import ApiError from './ApiError.svelte';
+	import { channelLabel, errorLabel, stateLabel, type Facets, type Section } from '../types.js';
 	import Select from './Select.svelte';
 	import ZoneName from './ZoneName.svelte';
 
+	// Filters and Custom range, two cells of the grid in ListControls: buttons that open a sheet, and without JavaScript
+	// a details each.
 	let {
 		filters,
 		facets,
+		stateRow,
+		count,
+		clearHref,
 		editing = $bindable(false)
-	}: { filters: Filters; facets: Section<Facets>; editing?: boolean } = $props();
+	}: {
+		filters: Filters;
+		facets: Section<Facets>;
+		stateRow: boolean;
+		count: number;
+		clearHref: string;
+		editing?: boolean;
+	} = $props();
 
 	const RANGE_KEYS = ['range', 'from', 'to'];
+	const NO_TIME = 'Enter a date and time';
 
-	let open = $state(false);
-	let customOpen = $state(false);
-	let rangeError = $state('');
+	const id = $props.id();
+	// A form opened before the script ran goes on in its sheet.
+	const wasOpen = (form: string) =>
+		typeof document !== 'undefined' &&
+		(document.getElementById(`${id}-${form}`) as HTMLDetailsElement | null)?.open === true;
+	let open = $state(wasOpen('filters'));
+	let customOpen = $state(wasOpen('range'));
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
+
+	let errors = $state<{ from?: string; to?: string }>({});
+	let fromInput = $state<HTMLInputElement | null>(null);
+	let toInput = $state<HTMLInputElement | null>(null);
 	// Seeded from the URL on navigation only: a refresh replaces `filters` and must not reset edits.
 	let fields = $state(seed(false));
 
@@ -37,17 +64,15 @@
 	const params = $derived([...toSearchParams(filters)]);
 	const rangeParams = $derived(params.filter(([k]) => RANGE_KEYS.includes(k)));
 	const otherParams = $derived(params.filter(([k]) => !RANGE_KEYS.includes(k)));
-	const count = $derived(activeFilterCount(filters));
-	const clearHref = $derived(`${path}?${new URLSearchParams(rangeParams)}`);
+	const stateParam = $derived(params.filter(([k]) => stateRow && k === 'state'));
+	const custom = $derived(filters.range === 'custom');
 
 	const options = (values: readonly string[], text: (v: string) => string = (v) => v) =>
 		values.map((value) => ({ value, label: text(value) }));
-	const channelOptions = options(CHANNELS, (v) => CHANNEL_LABELS[v as keyof typeof CHANNEL_LABELS]);
-	const stateOptions = options(STATES);
 
-	afterNavigate(() => {
-		open = false;
-		customOpen = false;
+	afterNavigate(({ type }) => {
+		if (type !== 'enter') open = customOpen = false;
+		errors = {};
 		fields = seed(true);
 	});
 
@@ -85,16 +110,25 @@
 		navigate(entries);
 	}
 
+	function refused(from: Date, to: Date): typeof errors {
+		const missing = (d: Date) => (Number.isNaN(d.getTime()) ? NO_TIME : undefined);
+		if (missing(from) || missing(to)) return { from: missing(from), to: missing(to) };
+		if (from >= to) return { to: 'From must be before To.' };
+		if (rangeTooLong(from, to))
+			return { from: 'Choose 30 days or less. Messages are kept for 30 days.' };
+		return {};
+	}
+
 	// With JavaScript the inputs are local times; without it the server reads them as UTC.
 	function applyCustom(event: SubmitEvent) {
 		event.preventDefault();
 		const from = new Date(fields.from);
 		const to = new Date(fields.to);
-		if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) {
-			rangeError = 'From must be before To.';
+		errors = refused(from, to);
+		if (errors.from || errors.to) {
+			(errors.from ? fromInput : toInput)?.focus();
 			return;
 		}
-		rangeError = '';
 		navigate([...otherParams, ['from', from.toISOString()], ['to', to.toISOString()]]);
 	}
 </script>
@@ -105,124 +139,195 @@
 	{/each}
 {/snippet}
 
-<div class="flex flex-col gap-2">
-	<Collapsible.Root bind:open>
-		<Collapsible.Trigger>Filters{count > 0 ? ` · ${count}` : ''}</Collapsible.Trigger>
-		<Collapsible.Content>
-			<form
-				method="GET"
-				action={path}
-				onsubmit={applyFilters}
-				class="flex flex-col gap-3.5"
-				data-testid="filters"
-			>
-				{@render hidden(rangeParams)}
-				<Field label="Message type">
-					{#snippet children(control)}
-						<Select
-							{...control}
-							name="channel"
-							anyLabel="Any"
-							options={channelOptions}
-							bind:value={fields.channel}
-						/>
-					{/snippet}
-				</Field>
-				{#if !facets.ok}
-					<ApiError reason={facets.reason} />
+{#snippet filtersForm()}
+	<form
+		method="GET"
+		action={path}
+		onsubmit={applyFilters}
+		class="flex flex-col gap-3.5"
+		data-testid="filters"
+	>
+		{@render hidden([...rangeParams, ...stateParam])}
+		<Field label="Message type">
+			{#snippet children(control)}
+				<Select
+					{...control}
+					name="channel"
+					anyLabel="Any"
+					options={options(CHANNELS, channelLabel)}
+					bind:value={fields.channel}
+				/>
+			{/snippet}
+		</Field>
+		<Field
+			label="Subscriber app"
+			hint={facets.ok ? undefined : "The list of apps couldn't be loaded. Type the name."}
+		>
+			{#snippet children(control)}
+				{#if facets.ok}
+					<Select
+						{...control}
+						name="app"
+						anyLabel="Any"
+						options={options(facets.data.apps)}
+						bind:value={fields.app}
+					/>
+				{:else}
+					<Input {...control} name="app" bind:value={fields.app} />
 				{/if}
-				<Field label="Subscriber app">
-					{#snippet children(control)}
-						{#if facets.ok}
-							<Select
-								{...control}
-								name="app"
-								anyLabel="Any"
-								options={options(facets.data.apps)}
-								bind:value={fields.app}
-							/>
-						{:else}
-							<Input {...control} name="app" bind:value={fields.app} />
-						{/if}
-					{/snippet}
-				</Field>
-				<Field label="State">
-					{#snippet children(control)}
-						<Select
-							{...control}
-							name="state"
-							anyLabel="Any"
-							options={stateOptions}
-							bind:value={fields.state}
-						/>
-					{/snippet}
-				</Field>
-				<Field label="Error type">
-					{#snippet children(control)}
-						{#if facets.ok}
-							<Select
-								{...control}
-								name="error_type"
-								anyLabel="Any"
-								options={options(facets.data.errorTypes)}
-								bind:value={fields.errorType}
-							/>
-						{:else}
-							<Input {...control} name="error_type" bind:value={fields.errorType} />
-						{/if}
-					{/snippet}
-				</Field>
-				<Field label="Sender">
-					{#snippet children(control)}
-						<Input {...control} name="sender" autocomplete="off" bind:value={fields.sender} />
-					{/snippet}
-				</Field>
-				<Field label="Recipient">
-					{#snippet children(control)}
-						<Input {...control} name="recipient" autocomplete="off" bind:value={fields.recipient} />
-					{/snippet}
-				</Field>
-				<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
-					<Button type="submit">Apply</Button>
-					<Button variant="outline" href={clearHref}>Clear</Button>
-				</div>
-			</form>
-		</Collapsible.Content>
-	</Collapsible.Root>
+			{/snippet}
+		</Field>
+		{#if !stateRow}
+			<Field label="State">
+				{#snippet children(control)}
+					<Select
+						{...control}
+						name="state"
+						anyLabel="Any"
+						options={options(STATES, stateLabel)}
+						bind:value={fields.state}
+					/>
+				{/snippet}
+			</Field>
+		{/if}
+		<Field
+			label="Error type"
+			hint={facets.ok
+				? undefined
+				: "The list of error types couldn't be loaded. Type the code, such as timeout."}
+		>
+			{#snippet children(control)}
+				{#if facets.ok}
+					<Select
+						{...control}
+						name="error_type"
+						anyLabel="Any"
+						options={options(facets.data.errorTypes, errorLabel)}
+						bind:value={fields.errorType}
+					/>
+				{:else}
+					<Input {...control} name="error_type" bind:value={fields.errorType} />
+				{/if}
+			{/snippet}
+		</Field>
+		<Field label="Sender">
+			{#snippet children(control)}
+				<Input {...control} name="sender" autocomplete="off" bind:value={fields.sender} />
+			{/snippet}
+		</Field>
+		<Field label="Recipient">
+			{#snippet children(control)}
+				<Input {...control} name="recipient" autocomplete="off" bind:value={fields.recipient} />
+			{/snippet}
+		</Field>
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+			<Button type="submit">Apply</Button>
+			<Button variant="outline" href={clearHref}>Clear</Button>
+		</div>
+	</form>
+{/snippet}
 
-	<Collapsible.Root bind:open={customOpen}>
-		<Collapsible.Trigger>Custom range</Collapsible.Trigger>
-		<Collapsible.Content>
-			<form
-				method="GET"
-				action={path}
-				onsubmit={applyCustom}
-				class="flex flex-col gap-3.5"
-				data-testid="custom-range"
-				novalidate
-			>
-				{@render hidden(otherParams)}
-				<Field label="From">
-					{#snippet children(control)}
-						<Input {...control} name="from" type="datetime-local" bind:value={fields.from} />
-					{/snippet}
-				</Field>
-				<Field label="To">
-					{#snippet children(control)}
-						<Input {...control} name="to" type="datetime-local" bind:value={fields.to} />
-					{/snippet}
-				</Field>
-				<p class="text-(length:--font-size-meta) text-muted-foreground">Times in <ZoneName /></p>
-				{#if rangeError}
-					<p
-						role="alert"
-						class="text-(length:--font-size-meta) font-(--control-weight) text-destructive"
-					>
-						{rangeError}
-					</p>
-				{/if}
-				<Button type="submit">Show range</Button>
-			</form>
-		</Collapsible.Content>
+{#snippet rangeForm()}
+	<form
+		method="GET"
+		action={path}
+		onsubmit={applyCustom}
+		class="flex flex-col gap-3.5"
+		data-testid="custom-range"
+		novalidate
+	>
+		{@render hidden(otherParams)}
+		<Field label="From" error={errors.from}>
+			{#snippet children(control)}
+				<Input
+					{...control}
+					name="from"
+					type="datetime-local"
+					bind:value={fields.from}
+					bind:ref={fromInput}
+				/>
+			{/snippet}
+		</Field>
+		<Field label="To" error={errors.to}>
+			{#snippet children(control)}
+				<Input
+					{...control}
+					name="to"
+					type="datetime-local"
+					bind:value={fields.to}
+					bind:ref={toInput}
+				/>
+			{/snippet}
+		</Field>
+		<p class="text-(length:--font-size-meta) text-muted-foreground">Times in <ZoneName /></p>
+		<Button type="submit">Show range</Button>
+	</form>
+{/snippet}
+
+{#snippet trigger(text: string, pressed: boolean, isOpen: boolean, show: () => void)}
+	<Button
+		variant="outline"
+		aria-haspopup="dialog"
+		aria-expanded={isOpen}
+		aria-current={pressed ? 'true' : undefined}
+		onclick={show}
+		class={[
+			'min-w-0 shrink justify-between px-3.5 text-left whitespace-normal',
+			pressed && 'border-primary bg-accent text-accent-foreground'
+		]}
+	>
+		{text}
+		{#if pressed}<CheckIcon aria-hidden="true" />{:else}<ChevronDownIcon aria-hidden="true" />{/if}
+	</Button>
+{/snippet}
+
+{#snippet disclosure(form: string, text: string, pressed: boolean, content: Snippet)}
+	<Collapsible.Root
+		id="{id}-{form}"
+		class={[
+			'min-w-0 open:col-span-full xl:open:basis-full',
+			pressed && 'border-primary not-open:bg-accent'
+		]}
+	>
+		<Collapsible.Trigger class={['min-h-11.5', pressed && '[&>svg]:hidden']}>
+			<span class="flex items-center justify-between gap-2">
+				{text}
+				{#if pressed}<CheckIcon aria-hidden="true" class="size-4 shrink-0" />{/if}
+			</span>
+		</Collapsible.Trigger>
+		<Collapsible.Content class="max-w-112">{@render content()}</Collapsible.Content>
 	</Collapsible.Root>
-</div>
+{/snippet}
+
+{#snippet sheet(title: string, description: string, content: Snippet)}
+	<Sheet.Content>
+		<Sheet.Header>
+			<Sheet.Title>{title}</Sheet.Title>
+			<Sheet.Description>{description}</Sheet.Description>
+		</Sheet.Header>
+		{@render content()}
+	</Sheet.Content>
+{/snippet}
+
+{#if hydrated}
+	{@render trigger(
+		`Filters${count > 0 ? ` · ${count}` : ''}`,
+		false,
+		open,
+		() => (open = true)
+	)}
+	{@render trigger('Custom range', custom, customOpen, () => (customOpen = true))}
+	<Sheet.Root bind:open>
+		{@render sheet('Filters', 'Choose filters, then press Apply.', filtersForm)}
+	</Sheet.Root>
+	<Sheet.Root bind:open={customOpen}>
+		{@render sheet(
+			'Custom range',
+			'Choose a start and an end, then press Show range.',
+			rangeForm
+		)}
+	</Sheet.Root>
+{:else}
+	{@render disclosure('filters', `Filters${count > 0 ? ` · ${count}` : ''}`, false, filtersForm)}
+	{@render disclosure('range', 'Custom range', custom, rangeForm)}
+{/if}
