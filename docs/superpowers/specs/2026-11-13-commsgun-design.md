@@ -488,7 +488,8 @@ From 1280 px the content is a block of 920 px, centred, that the title, the acti
   state filter has a row of its own there. A message's link carries its list's query, so its page leads back to the
   same list after a reload, in a new tab and without JavaScript; only the list's own parameters are taken from it.
 - A message opens with its state and recipient, and with why it was not delivered; its last attempt comes first.
-- A custom range is 30 days at most, as long as messages are kept; a refusal is shown on its field.
+- A custom range is 30 days at most, as long as messages are kept; a refusal is shown on its field. A longer one in an
+  address is cut at the API's limit of 31 days, the whole days it counts for 30 days and some minutes.
 - Charts use shadcn-svelte's chart components; counts are also given as numbers, never by colour
   alone. Light and dark follow the system setting.
 - **(Amended in the final review.)** The chart stacks only the five final outcomes (delivered,

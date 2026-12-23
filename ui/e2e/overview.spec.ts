@@ -143,14 +143,25 @@ test('each active filter is named on the page, and its chip removes only that on
 test('an app leads to exactly the messages its number counts', async ({ page }) => {
 	const t = tag();
 	const now = Date.now();
+	const iso = (ms: number) => new Date(ms).toISOString();
+	// The first of the 31 days of UTC that the API counts for 30 days and some minutes; the sweep takes older ones.
+	const first = Math.min(now - 30 * DAY + 300_000, (Math.floor(now / DAY) - 29) * DAY - 1000);
+	record({ recipient: `${t}-first@example.test`, state: 'delivered', createdAt: first });
 	record({ recipient: `${t}-old@example.test`, state: 'delivered', createdAt: now - 3 * DAY });
 	await enqueue(recipients(t, 2));
-	await page.goto(`/?range=24h&recipient=${t}`);
-	const app = page.getByRole('region', { name: 'Messages by app' }).getByRole('link');
-	await expect(app).toHaveText(/app\s*2/);
-	await app.click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
-	await expect(rows(page)).toHaveCount(2);
+	const to = iso(now + 60_000);
+	for (const [range, count] of [
+		['range=24h', 2],
+		[`from=${iso(now - 30 * DAY - 600_000)}&to=${to}`, 4],
+		[`from=${iso(now - 90 * DAY)}&to=${to}`, 4]
+	] as const) {
+		await page.goto(`/?${range}&recipient=${t}`);
+		const app = page.getByRole('region', { name: 'Messages by app' }).getByRole('link');
+		await expect(app, range).toHaveText(new RegExp(`app\\s*${count}`));
+		await app.click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+		await expect(rows(page), range).toHaveCount(count);
+	}
 });
 
 test('state, error type and sender land in the URL and narrow what the API counts', async ({

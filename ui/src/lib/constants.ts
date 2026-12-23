@@ -2,6 +2,8 @@ export const TEXT_FILTER_MAX_BYTES = 200;
 export const MAX_CUSTOM_RANGE_MS = 30 * 24 * 60 * 60 * 1000;
 // 30 calendar days that end daylight saving time last an hour more.
 export const DAYLIGHT_SAVING_MS = 60 * 60 * 1000;
+// The API's AdminMaxRange: it counts 30 days and some minutes as 31 whole days, and refuses a longer range.
+export const API_MAX_RANGE_MS = 31 * 24 * 60 * 60 * 1000;
 
 export const DAY_SECONDS = 86400;
 export const RANGE_SECONDS = {

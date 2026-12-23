@@ -1,4 +1,5 @@
 import {
+	API_MAX_RANGE_MS,
 	DAYLIGHT_SAVING_MS,
 	MAX_CUSTOM_RANGE_MS,
 	RANGE_SECONDS,
@@ -74,10 +75,11 @@ function resolveRange(url: URLSearchParams, now: Date): Pick<Filters, 'range' | 
 	const from = instant(url.get('from'));
 	const to = instant(url.get('to'));
 	if (!from || !to || from.getTime() >= to.getTime()) return quick(DEFAULT_RANGE, now);
-	const cut = rangeTooLong(from, to);
-	return { range: 'custom', from: cut ? new Date(to.getTime() - MAX_CUSTOM_RANGE_MS) : from, to };
+	const earliest = to.getTime() - API_MAX_RANGE_MS;
+	return { range: 'custom', from: new Date(Math.max(from.getTime(), earliest)), to };
 }
 
+/** Whether the form refuses the range; one from an address is cut only at what the API takes. */
 export const rangeTooLong = (from: Date, to: Date) =>
 	to.getTime() - from.getTime() > MAX_CUSTOM_RANGE_MS + DAYLIGHT_SAVING_MS;
 

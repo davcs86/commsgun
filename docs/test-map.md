@@ -724,7 +724,7 @@ for f in files:
 | `parseFilters › treats years outside 1970..9999 as invalid` | kept | `ui/src/lib/filters.test.ts::parseFilters › treats years outside 1970..9999 as invalid` |  |
 | `parseFilters › parses a valid custom range` | kept | `ui/src/lib/filters.test.ts::parseFilters › parses a valid custom range` |  |
 | `parseFilters › reads zone-less datetime-local values as UTC whatever the server zone` | kept | `ui/src/lib/filters.test.ts::parseFilters › reads zone-less datetime-local values as UTC whatever the server zone` |  |
-| `` parseFilters › clamps a custom range longer than 30 days to 30 days ending at `to` `` | kept | `` ui/src/lib/filters.test.ts::parseFilters › clamps a custom range longer than 30 days to 30 days ending at `to` `` |  |
+| `` parseFilters › clamps a custom range longer than 30 days to 30 days ending at `to` `` | rewritten | `` ui/src/lib/filters.test.ts::parseFilters › clamps a custom range longer than the API's 31 days to 31 days ending at `to` `` | The form still refuses more than 30 days. An address is cut at the API's limit, since the overview's links carry the whole days it counted. |
 | `parseFilters › drops channel/state values outside the known sets` | kept | `ui/src/lib/filters.test.ts::parseFilters › drops channel/state values outside the known sets` |  |
 | `parseFilters › trims and truncates text filters to 200 UTF-8 bytes; empty means unset` | kept | `ui/src/lib/filters.test.ts::parseFilters › trims and truncates text filters to 200 UTF-8 bytes; empty means unset` |  |
 | `parseFilters › truncates CJK and emoji text on a code point boundary within 200 bytes` | kept | `ui/src/lib/filters.test.ts::parseFilters › truncates CJK and emoji text on a code point boundary within 200 bytes` |  |

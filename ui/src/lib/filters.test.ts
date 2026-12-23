@@ -104,11 +104,14 @@ describe('parseFilters', () => {
 		}
 	});
 
-	it('clamps a custom range longer than 30 days to 30 days ending at `to`', () => {
+	it("clamps a custom range longer than the API's 31 days to 31 days ending at `to`", () => {
 		const f = parse('from=2026-01-01T00:00:00Z&to=2026-11-01T00:00:00Z');
 		expect(f.range).toBe('custom');
 		expect(f.to.toISOString()).toBe('2026-11-01T00:00:00.000Z');
-		expect(f.to.getTime() - f.from.getTime()).toBe(30 * DAY_S * 1000);
+		expect(f.to.getTime() - f.from.getTime()).toBe(31 * DAY_S * 1000);
+		// The whole days that the API counted for 30 days and some minutes.
+		const counted = parse('from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z');
+		expect(counted.from.toISOString()).toBe('2026-10-01T00:00:00.000Z');
 	});
 
 	it('drops channel/state values outside the known sets', () => {
