@@ -1,15 +1,26 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { enqueue, floor, recipients, sideways, tag } from './commsgun';
+import {
+	dayName,
+	enqueue,
+	floor,
+	opener,
+	openSheet,
+	recipients,
+	record,
+	rows,
+	sideways,
+	tag
+} from './commsgun';
 import { member, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
 // The overview (legacy e2e/overview.spec.ts) against the API this checkout builds. Every test's messages carry its own
-// tag, and a recipient filter on it shows only them; scenarios only the legacy stub could make (a paused provider,
-// final outcomes, failing endpoints) are unit tests (src/lib/*.test.ts) or the kit's api-down project.
+// tag, and a recipient filter on it shows only them. A paused provider and failing endpoints are unit tests
+// (src/routes/(app)/page.test.ts, src/lib/components/*.test.ts) or the kit's api-down project.
 
-const COMPACT_TIME = (zone: string) =>
-	new RegExp(`^(\\d{4}-\\d{2}-\\d{2} )?\\d{2}:\\d{2} ${zone}$`);
+const DAY = 86_400_000;
+const shows = (page: Page) => page.getByTestId('shows');
 
 const tile = (page: Page, label: string) =>
 	page.getByTestId('stat-tiles').locator('div', { has: page.getByText(label, { exact: true }) });
@@ -17,6 +28,7 @@ const tileValue = (page: Page, label: string) => tile(page, label).locator('dd')
 const chip = (page: Page, range: string) =>
 	page.getByRole('navigation', { name: 'Range' }).getByRole('link', { name: range, exact: true });
 const filters = (page: Page) => page.getByTestId('filters');
+const active = (page: Page) => page.getByRole('navigation', { name: 'Active filters' });
 const dataRequests = (page: Page) => {
 	const seen: string[] = [];
 	page.on('request', (r) => {
@@ -45,12 +57,12 @@ test('default view: 1h is the current range and the tiles show the filtered tota
 	await enqueue(recipients(t, 3));
 	await sentShows(page, `/?recipient=${t}`, 3);
 	await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-	await expect(page).toHaveTitle('Overview');
+	await expect(page).toHaveTitle('Overview · commsgun');
 	await expect(chip(page, '1h')).toHaveAttribute('aria-current', 'page');
 	await expect(chip(page, '7d')).not.toHaveAttribute('aria-current');
 	for (const [label, value] of [
 		['Delivered', '0'],
-		['Queued', '0'],
+		['Queued now', '0'],
 		['Bounced', '0'],
 		['Failed', '0'],
 		['Retries', '0']
@@ -60,7 +72,8 @@ test('default view: 1h is the current range and the tiles show the filtered tota
 	await expect(
 		page.getByText('Sent = accepted by the provider; Delivered = confirmed later')
 	).toBeVisible();
-	const apps = page.getByRole('region', { name: 'By app' });
+	await expect(shows(page)).toHaveText(/^Last hour · updated \d{2}:\d{2}\s*$/);
+	const apps = page.getByRole('region', { name: 'Messages by app' });
 	await expect(apps.getByRole('listitem').filter({ hasText: 'app' })).toContainText('3');
 	await expect(page.getByRole('region', { name: 'Errors by type' })).toContainText(
 		'None in this range'
@@ -84,25 +97,59 @@ test('the filters put channel, app and recipient in the URL and reach the API; C
 	await enqueue(recipients(t, 2));
 	await sentShows(page, `/?recipient=${t}`, 2);
 	await page.goto('/');
-	await page.waitForLoadState('networkidle');
-	await page.getByText('Filters', { exact: true }).click();
+	await openSheet(page, 'Filters');
 	await filters(page).getByLabel('Message type').selectOption('email');
 	await filters(page).getByLabel('Subscriber app').selectOption('app');
 	await filters(page).getByLabel('Recipient').fill(t);
 	await filters(page).getByRole('button', { name: 'Apply' }).click();
 
 	await expect(page).toHaveURL(new RegExp(`/\\?range=1h&channel=email&app=app&recipient=${t}$`));
-	await expect(page.getByText('Filters · 3', { exact: true })).toBeVisible();
+	await expect(opener(page, 'Filters')).toHaveText('Filters · 3');
+	await expect(filters(page)).toHaveCount(0);
 	await expect(tileValue(page, 'Sent')).toHaveText('2');
 
-	await page.getByText('Filters · 3', { exact: true }).click();
+	await openSheet(page, 'Filters');
 	await filters(page).getByRole('link', { name: 'Clear' }).click();
 	await expect(page).toHaveURL(/\/\?range=1h$/);
-	await expect(page.getByText('Filters', { exact: true })).toBeVisible();
+	await expect(opener(page, 'Filters')).toHaveText('Filters');
+	await expect(active(page)).toHaveCount(0);
 
 	await page.goBack();
 	await expect(page).toHaveURL(new RegExp(`channel=email&app=app&recipient=${t}$`));
-	await expect(page.getByText('Filters · 3', { exact: true })).toBeVisible();
+	await expect(opener(page, 'Filters')).toHaveText('Filters · 3');
+});
+
+test('each active filter is named on the page, and its chip removes only that one', async ({
+	page
+}) => {
+	await page.goto('/?range=7d&channel=email&state=failed&app=app&error_type=provider_rejected');
+	const chips = active(page).getByRole('link');
+	await expect(chips).toHaveText([
+		/^\s*Email ×/,
+		/^\s*Failed ×/,
+		/^\s*app ×/,
+		/^\s*Refused by the provider ×/,
+		/^\s*Clear\s*$/
+	]);
+	await active(page).getByRole('link', { name: /remove the subscriber app filter/ }).click();
+	await expect(page).toHaveURL('/?range=7d&channel=email&state=failed&error_type=provider_rejected');
+	await expect(chips).toHaveCount(4);
+	await active(page).getByRole('link', { name: 'Clear', exact: true }).click();
+	await expect(page).toHaveURL('/?range=7d');
+	await expect(active(page)).toHaveCount(0);
+});
+
+test('an app leads to exactly the messages its number counts', async ({ page }) => {
+	const t = tag();
+	const now = Date.now();
+	record({ recipient: `${t}-old@example.test`, state: 'delivered', createdAt: now - 3 * DAY });
+	await enqueue(recipients(t, 2));
+	await page.goto(`/?range=24h&recipient=${t}`);
+	const app = page.getByRole('region', { name: 'Messages by app' }).getByRole('link');
+	await expect(app).toHaveText(/app\s*2/);
+	await app.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+	await expect(rows(page)).toHaveCount(2);
 });
 
 test('state, error type and sender land in the URL and narrow what the API counts', async ({
@@ -111,15 +158,14 @@ test('state, error type and sender land in the URL and narrow what the API count
 	const t = tag();
 	await enqueue(recipients(t, 1));
 	await sentShows(page, `/?recipient=${t}`, 1);
-	await page.waitForLoadState('networkidle');
-	await page.getByText('Filters · 1', { exact: true }).click();
+	await openSheet(page, 'Filters');
 	await filters(page).getByLabel('Sender').fill('nobody@');
 	await filters(page).getByRole('button', { name: 'Apply' }).click();
 	await expect(page).toHaveURL(new RegExp(`/\\?range=1h&sender=nobody%40&recipient=${t}$`));
 	await expect(tileValue(page, 'Sent')).toHaveText('0');
 
 	await page.goto(`/?state=bounced&error_type=timeout&recipient=${t}`);
-	await expect(page.getByText('Filters · 3', { exact: true })).toBeVisible();
+	await expect(opener(page, 'Filters')).toHaveText('Filters · 3');
 	await expect(tileValue(page, 'Sent')).toHaveText('0');
 });
 
@@ -136,12 +182,11 @@ test('range chips work without JavaScript', async ({ browser, baseURL }) => {
 test.describe('in Mexico City', () => {
 	test.use({ timezoneId: 'America/Mexico_City' });
 
-	test('custom range converts local inputs to ISO UTC and unpresses every chip', async ({
+	test('custom range converts local inputs to ISO UTC, and the page says which range it shows', async ({
 		page
 	}) => {
 		await page.goto('/?channel=email');
-		await page.waitForLoadState('networkidle');
-		await page.getByText('Custom range', { exact: true }).click();
+		await openSheet(page, 'Custom range');
 		await page.getByLabel('From', { exact: true }).fill('2026-11-12T08:00');
 		await page.getByLabel('To', { exact: true }).fill('2026-11-12T20:30');
 		await page.getByRole('button', { name: 'Show range' }).click();
@@ -155,45 +200,109 @@ test.describe('in Mexico City', () => {
 		await expect(
 			page.getByRole('navigation', { name: 'Range' }).locator('[aria-current]')
 		).toHaveCount(0);
+		await expect(opener(page, 'Custom range')).toHaveAttribute('aria-current', 'true');
+		await expect(shows(page)).toContainText(/^12 Nov( 2026)?, 08:00 to 20:30 · updated/);
 	});
 
-	test('a custom range ending before it starts is refused in words', async ({ page }) => {
+	test('a custom range that cannot be shown is refused on its field, and the sheet stays', async ({
+		page
+	}) => {
 		await page.goto('/');
-		await page.waitForLoadState('networkidle');
-		await page.getByText('Custom range', { exact: true }).click();
-		await page.getByLabel('From', { exact: true }).fill('2026-11-12T20:00');
-		await page.getByLabel('To', { exact: true }).fill('2026-11-12T08:00');
-		await page.getByRole('button', { name: 'Show range' }).click();
-		await expect(page.getByRole('alert')).toHaveText('From must be before To.');
-		await expect(page).toHaveURL('/');
+		const sheet = await openSheet(page, 'Custom range');
+		const from = sheet.getByLabel('From', { exact: true });
+		const to = sheet.getByLabel('To', { exact: true });
+		const show = sheet.getByRole('button', { name: 'Show range' });
+		const refused = async (field: typeof from, other: typeof from, text: string) => {
+			await expect(field).toHaveAccessibleDescription(text);
+			await expect(field).toHaveAttribute('aria-invalid', 'true');
+			await expect(field).toBeFocused();
+			await expect(other).not.toHaveAttribute('aria-invalid', 'true');
+			await expect(page).toHaveURL('/');
+		};
+		await show.click();
+		await expect(sheet.getByText('Enter a date and time')).toHaveCount(2);
+		await expect(from).toBeFocused();
+		await from.fill('2026-11-12T20:00');
+		await show.click();
+		await refused(to, from, 'Enter a date and time');
+		await to.fill('2026-11-12T08:00');
+		await show.click();
+		await refused(to, from, 'From must be before To.');
+		await from.fill('2026-10-10T08:00');
+		await show.click();
+		await refused(from, to, 'Choose 30 days or less. Messages are kept for 30 days.');
 	});
 
-	test('times and zone notes use the browser zone after hydration', async ({ page }) => {
+	test('times and the zone\'s name use the browser zone after hydration', async ({ page }) => {
 		await page.goto('/');
 		const usage = page.getByRole('region', { name: 'Provider usage' });
 		const time = usage.getByTestId('utc-time').first();
-		await expect(time).toHaveAttribute('datetime', /Z$/);
-		await expect(time).toHaveText(COMPACT_TIME('CST'));
-		await page.getByText('Custom range', { exact: true }).click();
-		await expect(page.getByTestId('custom-range')).toContainText('Times in CST');
+		await expect(time).toHaveAttribute('datetime', /T00:00:00.000Z$/);
+		// Midnight UTC is 18:00 here: today, or tomorrow once it has passed.
+		await expect(time).toHaveText(/^(\d+ \w{3}, )?18:00$/);
+		const sheet = await openSheet(page, 'Custom range');
+		await expect(sheet).toContainText('Times in Central Standard Time');
 	});
 
 	test('a refresh keeps the custom-range inputs in local time', async ({ page }) => {
 		await page.clock.install();
 		await page.goto('/?from=2026-11-12T14:00:00.000Z&to=2026-11-13T02:30:00.000Z');
 		await page.waitForLoadState('networkidle');
-		await page.getByText('Custom range', { exact: true }).click();
+		const sheet = await openSheet(page, 'Custom range');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
-		// An open disclosure holds the refresh, so close it and let the clock run.
-		await page.getByText('Custom range', { exact: true }).click();
+		// An open sheet holds the refresh, so close it and let the clock run.
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
 		const seen = dataRequests(page);
 		await page.clock.runFor(30_000);
 		await expect.poll(() => seen.length).toBe(1);
-		await page.getByText('Custom range', { exact: true }).click();
+		await openSheet(page, 'Custom range');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
 		await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-11-12T20:30');
 	});
 });
+
+test.describe('in Madrid, the night the clocks go forward', () => {
+	test.use({ timezoneId: 'Europe/Madrid' });
+
+	test('a custom range over the missing hour keeps what was typed', async ({ page }) => {
+		await page.goto('/');
+		await openSheet(page, 'Custom range');
+		await page.getByLabel('From', { exact: true }).fill('2026-03-29T01:30');
+		await page.getByLabel('To', { exact: true }).fill('2026-03-29T03:30');
+		await page.getByRole('button', { name: 'Show range' }).click();
+		await expect(page).toHaveURL(/from=/);
+		const params = new URL(page.url()).searchParams;
+		// Two hours on the clock, one hour of time.
+		expect(params.get('from')).toBe('2026-03-29T00:30:00.000Z');
+		expect(params.get('to')).toBe('2026-03-29T01:30:00.000Z');
+		await expect(shows(page)).toContainText(/^29 Mar( 2026)?, 01:30 to 03:30/);
+		await openSheet(page, 'Custom range');
+		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-03-29T01:30');
+		await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-03-29T03:30');
+	});
+});
+
+for (const timezoneId of ['America/New_York', 'Asia/Tokyo']) {
+	test.describe(`in ${timezoneId}`, () => {
+		test.use({ timezoneId });
+
+		test('the bars of 30 days are days of UTC, in the chart and in its table', async ({ page }) => {
+			const t = tag();
+			const today = Math.floor(Date.now() / DAY) * DAY;
+			record({ recipient: `${t}@example.test`, state: 'failed', createdAt: today - 5 * DAY });
+			await page.goto(`/?range=30d&recipient=${t}`);
+			await page.waitForLoadState('networkidle');
+			const chart = page.getByRole('region', { name: 'Outcomes' });
+			await expect(chart).toContainText('Messages per day, days in UTC');
+			await chart.getByText('Chart data').click();
+			await expect(chart.getByRole('row').last()).toHaveText(
+				new RegExp(`^\\s*${dayName(today - 5 * DAY)}\\s*1 failed\\s*$`)
+			);
+			await expect(chart.getByTestId('outcome-chart')).toContainText(dayName(Date.now()));
+		});
+	});
+}
 
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
@@ -201,7 +310,9 @@ test.describe('without JavaScript', () => {
 	test('times and zone notes are rendered in UTC', async ({ page }) => {
 		await page.goto('/');
 		const usage = page.getByRole('region', { name: 'Provider usage' });
-		await expect(usage.getByTestId('utc-time').first()).toHaveText(COMPACT_TIME('UTC'));
+		await expect(usage.getByTestId('utc-time').first()).toHaveText(
+			`${dayName(Date.now() + DAY)}, 00:00`
+		);
 		await expect(page.getByTestId('zone-name').first()).toHaveText('UTC');
 	});
 
@@ -212,6 +323,7 @@ test.describe('without JavaScript', () => {
 		await page.getByLabel('To', { exact: true }).fill('2026-11-12T20:30');
 		await page.getByRole('button', { name: 'Show range' }).click();
 		await expect(page).toHaveURL(/from=2026-11-12T08%3A00/);
+		await expect(shows(page)).toContainText(/^12 Nov( 2026)?, 08:00 to 20:30/);
 		await page.getByText('Custom range', { exact: true }).click();
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
 		await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-11-12T20:30');
@@ -225,6 +337,20 @@ test.describe('without JavaScript', () => {
 		await expect(page).toHaveURL(/range=3h/);
 		await expect(page).toHaveURL(/state=bounced/);
 		await expect(page.getByText('Filters · 1', { exact: true })).toBeVisible();
+		await expect(active(page).getByRole('link', { name: /^Bounced/ })).toBeVisible();
+	});
+
+	test('an open form takes a row of its own and does not widen the page', async ({ page }) => {
+		for (const width of [360, 768, 1280]) {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto('/');
+			const custom = page.locator('details', { hasText: 'Custom range' });
+			await page.getByText('Filters', { exact: true }).click();
+			const form = (await filters(page).boundingBox())!;
+			const other = (await custom.boundingBox())!;
+			expect(other.y, `${width} px`).toBeGreaterThan(form.y + form.height);
+			expect(await sideways(page), `${width} px`).toBe(0);
+		}
 	});
 });
 
@@ -271,11 +397,11 @@ test('auto-refresh reloads the data every 30 s only while the tab is visible', a
 	await expect.poll(() => seen.length).toBe(2);
 });
 
-test('an open filter disclosure keeps its choices and holds the refresh', async ({ page }) => {
+test('an open filter sheet keeps its choices and holds the refresh', async ({ page }) => {
 	await page.clock.install();
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
-	await page.getByText('Filters', { exact: true }).click();
+	await openSheet(page, 'Filters');
 	await filters(page).getByLabel('Message type').selectOption('sms');
 	await filters(page).getByLabel('Sender').fill('alerts');
 	const seen = dataRequests(page);
@@ -286,13 +412,91 @@ test('an open filter disclosure keeps its choices and holds the refresh', async 
 	await expect(filters(page).getByLabel('Sender')).toHaveValue('alerts');
 });
 
-test('Refresh reloads the data', async ({ page }) => {
+/** Holds the check that comes before a reload until the returned function is called. */
+async function holdCheck(page: Page) {
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
+	let asked = 0;
+	await page.route('**/account', async (route) => {
+		if (route.request().method() !== 'HEAD') return route.fallback();
+		asked++;
+		await held;
+		await route.continue();
+	});
+	return { release, asked: () => asked };
+}
+
+test('Refresh reloads the data, and is busy until the answer is here', async ({ page }) => {
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 	const seen = dataRequests(page);
-	await page.getByRole('link', { name: 'Refresh' }).click();
+	const check = await holdCheck(page);
+	const refresh = page.getByRole('link', { name: 'Refresh' });
+	await refresh.click();
+	await expect(refresh).toHaveAttribute('aria-busy', 'true');
+	await refresh.dispatchEvent('click');
+	expect(check.asked()).toBe(1);
+	expect(seen).toEqual([]);
+	check.release();
 	await expect.poll(() => seen.length).toBe(1);
+	await expect(refresh).toHaveAttribute('aria-busy', 'false');
 	await expect(page).toHaveURL('/');
+});
+
+test('a sheet that opens while a refresh waits for its answer stays open', async ({ page }) => {
+	await page.goto('/');
+	await page.waitForLoadState('networkidle');
+	const seen = dataRequests(page);
+	const check = await holdCheck(page);
+	const refresh = page.getByRole('link', { name: 'Refresh' });
+	await refresh.click();
+	await openSheet(page, 'Filters');
+	await filters(page).getByLabel('Sender').fill('alerts');
+	const answered = page.waitForResponse((r) => r.request().method() === 'HEAD');
+	check.release();
+	await answered;
+	await expect(refresh).toHaveAttribute('aria-busy', 'false');
+	await expect(filters(page).getByLabel('Sender')).toHaveValue('alerts');
+	expect(seen).toEqual([]);
+});
+
+test('without a connection the numbers stay, and the page says how old they are', async ({
+	page,
+	context
+}) => {
+	const t = tag();
+	await enqueue(recipients(t, 2));
+	await page.clock.install();
+	await sentShows(page, `/?recipient=${t}`, 2);
+	await page.waitForLoadState('networkidle');
+	const before = await shows(page).innerText();
+	const trouble = shows(page).getByRole('status');
+
+	await context.setOffline(true);
+	await page.clock.runFor(30_000);
+	await expect(trouble).toHaveText('No connection.');
+	await expect(shows(page)).toContainText(before.trim());
+	await expect(tileValue(page, 'Sent')).toHaveText('2');
+	await page.getByRole('link', { name: 'Refresh' }).click();
+	await expect(trouble).toHaveText('No connection.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+
+	// The next tick tries again by itself.
+	await context.setOffline(false);
+	await page.clock.runFor(30_000);
+	await expect(trouble).toHaveText('');
+	await expect(tileValue(page, 'Sent')).toHaveText('2');
+});
+
+test('a server that does not respond leaves the numbers too', async ({ page }) => {
+	await page.goto('/');
+	await page.waitForLoadState('networkidle');
+	const seen = dataRequests(page);
+	await page.route('**/account', (route) => route.fulfill({ status: 503 }));
+	await page.getByRole('link', { name: 'Refresh' }).click();
+	await expect(shows(page).getByRole('status')).toHaveText('The server is not responding.');
+	await expect(page.getByTestId('stat-tiles')).toBeVisible();
+	expect(seen).toEqual([]);
 });
 
 test('View messages carries the current filters', async ({ page }) => {
@@ -307,7 +511,7 @@ test('a range with no messages: zero tiles, an empty-chart sentence and no NaN',
 	page
 }) => {
 	await page.goto(`/?recipient=${tag()}`);
-	for (const label of ['Delivered', 'Sent', 'Queued', 'Bounced', 'Failed', 'Retries']) {
+	for (const label of ['Delivered', 'Sent', 'Queued now', 'Bounced', 'Failed', 'Retries']) {
 		await expect(tileValue(page, label)).toHaveText('0');
 	}
 	await expect(page.getByText('No messages in this range')).toBeVisible();
@@ -322,7 +526,8 @@ test('a hostile filter is shown as text and does not widen the page', async ({ p
 	});
 	await page.setViewportSize(viewport(390));
 	await page.goto(`/?app=${encodeURIComponent('<script>alert(1)</script>')}`);
-	await page.getByText('Filters · 1', { exact: true }).click();
+	await expect(active(page).getByRole('link').first()).toContainText('<script>alert(1)</script>');
+	await openSheet(page, 'Filters');
 	await expect(filters(page).getByLabel('Subscriber app')).toBeVisible();
 	expect(dialogs).toBe(0);
 	expect(await sideways(page)).toBe(0);
@@ -336,45 +541,98 @@ test('someone whose roles do not read messages is told so, with no Send probe', 
 	const page = await context.newPage();
 	await signIn(page, member);
 	await expect(page.getByText(`Signed in as ${member.username}`)).toBeVisible();
-	await expect(page.getByText('Your roles do not include reading messages.')).toBeVisible();
+	await expect(
+		page.getByText(
+			'Your account can sign in but cannot read messages. Ask an administrator for access.'
+		)
+	).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Range' })).toHaveCount(0);
 	await expect(page.getByTestId('stat-tiles')).toHaveCount(0);
 	await expect(page.getByRole('main').getByRole('link', { name: 'Send probe' })).toHaveCount(0);
 	await context.close();
+});
+
+test('the title stands on the content grid, and the controls leave the numbers on the first screen', async ({
+	page
+}) => {
+	for (const width of WIDTHS) {
+		await page.setViewportSize(viewport(width));
+		await page.goto('/?state=failed&recipient=nobody');
+		await page.evaluate(() => document.fonts.ready);
+		const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+		const title = await box(page.getByRole('heading', { level: 1 }));
+		const tiles = await box(page.getByTestId('stat-tiles'));
+		const probe = await box(page.getByRole('main').getByRole('link', { name: 'Send probe' }));
+		expect(title.x, `${width} px`).toBeCloseTo(tiles.x, 0);
+		expect(tiles.y, `${width} px`).toBeLessThan(width < 768 ? 330 : 400);
+		if (width >= 1280) {
+			const usage = await box(page.getByRole('region', { name: 'Provider usage' }));
+			expect(probe.x + probe.width, `${width} px`).toBeCloseTo(usage.x + usage.width, 0);
+		} else {
+			// Filters and Custom range share a row of their own and fill it.
+			const custom = await box(opener(page, 'Custom range'));
+			expect(custom.x + custom.width, `${width} px`).toBeCloseTo(tiles.x + tiles.width, 0);
+			expect(custom.y, `${width} px`).toBe((await box(opener(page, 'Filters'))).y);
+		}
+		expect(await sideways(page), `${width} px`).toBe(0);
+	}
+});
+
+test('on a phone the row of ranges starts with the current one in view', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/?range=30d');
+	await expect(chip(page, '30d')).toBeInViewport({ ratio: 1 });
+	await expect(chip(page, '1h')).not.toBeInViewport();
+	await page.goto('/?range=1h');
+	await expect(chip(page, '1h')).toBeInViewport({ ratio: 1 });
 });
 
 for (const theme of ['light', 'dark'] as const) {
 	test.describe(`${theme} theme`, () => {
 		test.use({ colorScheme: theme });
 
-		test('the overview, its filters open, passes axe at every width', async ({ page }) => {
+		test('the overview and its two sheets pass axe at every width', async ({ page }) => {
 			const t = tag();
 			await enqueue(recipients(t, 1));
+			record({ recipient: `${t}@example.test`, state: 'failed', createdAt: Date.now() - 60_000 });
+			const check = async (what: string) => {
+				expect.soft((await new AxeBuilder({ page }).analyze()).violations, what).toEqual([]);
+				expect.soft(await sideways(page), what).toBe(0);
+			};
 			for (const width of WIDTHS) {
 				await page.setViewportSize(viewport(width));
-				await page.goto(`/?recipient=${t}`);
+				await page.goto(`/?recipient=${t}&state=failed`);
 				await page.waitForLoadState('networkidle');
-				await page.getByText('Filters · 1', { exact: true }).click();
-				await page.getByText('Custom range', { exact: true }).click();
-				expect
-					.soft((await new AxeBuilder({ page }).analyze()).violations, `${width} px`)
-					.toEqual([]);
-				expect.soft(await sideways(page), `${width} px`).toBe(0);
+				await page.getByText('Chart data').click();
+				await check(`${width} px`);
+				await openSheet(page, 'Filters');
+				await check(`Filters at ${width} px`);
+				await page.keyboard.press('Escape');
+				await expect(page.getByRole('dialog')).toHaveCount(0);
+				const sheet = await openSheet(page, 'Custom range');
+				await sheet.getByRole('button', { name: 'Show range' }).click();
+				await check(`Custom range at ${width} px`);
 			}
 		});
 	});
 }
 
-test('at 390 px the open filters keep the floor: 44 px targets, 12 px text, no sideways scroll', async ({
+test('at 390 px the overview and its sheets keep the floor: 44 px targets, 12 px text, no sideways scroll', async ({
 	page
 }) => {
+	const t = tag();
+	record({ recipient: `${t}@example.test`, state: 'failed', createdAt: Date.now() - 60_000 });
 	await page.setViewportSize(viewport(390));
-	await page.goto('/');
-	await page.waitForLoadState('networkidle');
-	await page.getByText('Filters', { exact: true }).click();
-	await page.getByText('Custom range', { exact: true }).click();
+	await page.goto(`/?recipient=${t}`);
 	await page.evaluate(() => document.fonts.ready);
 	expect(await floor(page, 'main')).toEqual({ small: [], tiny: [] });
-	expect(await sideways(page)).toBe(0);
+	for (const name of ['Filters', 'Custom range'] as const) {
+		await openSheet(page, name);
+		expect(await floor(page, '[role="dialog"]'), name).toEqual({ small: [], tiny: [] });
+		expect(await sideways(page), name).toBe(0);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	}
 	await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 	expect(await sideways(page)).toBe(0);
 });

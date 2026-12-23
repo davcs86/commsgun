@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, test, type Page } from '@playwright/test';
 
 // scripts/ui-e2e.sh exports SERVICE_KEYS (a throwaway key per service class, named after it) and SMOKE_ENV's
@@ -70,6 +71,91 @@ export async function enqueue(recipients: string[]): Promise<string[]> {
 /** n recipients under one tag. */
 export const recipients = (t: string, n: number) =>
 	Array.from({ length: n }, (_, i) => `${t}-${i}@example.test`);
+
+type Recorded = {
+	recipient: string;
+	state: string;
+	/** Unix milliseconds. */
+	createdAt: number;
+	finalAt?: number;
+	errorType?: string;
+	/** One attempt per entry: its error type, or null for an accepted one. */
+	attempts?: (string | null)[];
+};
+
+/**
+ * Writes a message of app `app` as the run's fake provider never leaves one (failed, bounced, days old) to the API's
+ * database, and returns its id. The worker takes no message in a final state.
+ */
+export function record(m: Recorded): string {
+	expect(process.env.DATA_DIR, 'scripts/ui-e2e.sh exports DATA_DIR').toBeTruthy();
+	const id = randomUUID();
+	const attempts = m.attempts ?? [];
+	const finalAt = m.finalAt ?? m.createdAt + 1000;
+	const db = new DatabaseSync(`${process.env.DATA_DIR}/commsgun.db`);
+	try {
+		db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
+		db.prepare(
+			'INSERT INTO requests (id, app, idempotency_key, body_hash, created_at) VALUES (?, ?, ?, ?, ?)'
+		).run(id, 'app', id, new Uint8Array(32), m.createdAt);
+		db.prepare(
+			`INSERT INTO messages (id, request_id, app, channel, recipient, sender, state, attempts, error_type, provider,
+				created_at, updated_at, final_at, expires_at) VALUES (?, ?, 'app', 'email', ?, ?, ?, ?, ?, 'fake', ?, ?, ?, ?)`
+		).run(
+			id,
+			id,
+			m.recipient,
+			appSender,
+			m.state,
+			attempts.length,
+			m.errorType ?? null,
+			m.createdAt,
+			finalAt,
+			finalAt,
+			m.createdAt + 86_400_000
+		);
+		attempts.forEach((errorType, i) =>
+			db
+				.prepare(
+					`INSERT INTO attempts (message_id, n, started_at, duration_ms, outcome, error_type, message)
+						VALUES (?, ?, ?, 120, ?, ?, ?)`
+				)
+				.run(
+					id,
+					i + 1,
+					m.createdAt + i,
+					errorType ? 'retryable' : 'accepted',
+					errorType,
+					errorType ? `answer ${i + 1}` : ''
+				)
+		);
+		db.exec('COMMIT');
+	} finally {
+		db.close();
+	}
+	return id;
+}
+
+/** The messages in the list: its cards on a phone, its table rows from 768 px up. */
+export const rows = (page: Page) =>
+	page.getByTestId('message').or(page.getByTestId('message-row')).filter({ visible: true });
+
+/** A button at the top of the overview and of the list, and the sheet it opens. */
+export const opener = (page: Page, name: 'Filters' | 'Custom range') =>
+	page.getByRole('main').getByRole('button', { name });
+export async function openSheet(page: Page, name: 'Filters' | 'Custom range') {
+	const sheet = page.getByRole('dialog', { name });
+	await opener(page, name).click();
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** A day of UTC as the pages write it, in this year or the last ("23 Dec", "30 Dec 2025"). */
+export function dayName(ms: number): string {
+	const [, day, month, year] = new Date(ms).toUTCString().split(' ');
+	const label = `${Number(day)} ${month}`;
+	return Number(year) === new Date().getUTCFullYear() ? label : `${label} ${year}`;
+}
 
 /** How far the page scrolls sideways. */
 export const sideways = (page: Page) =>

@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { floor, ops, opsMissing, sideways, tag } from './commsgun';
+import { floor, ops, opsMissing, rows, sideways, tag } from './commsgun';
 import { member, origin, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
 // The hello-world probe (legacy e2e/probe.spec.ts) against the API this checkout builds: sent as app ops, which the
 // run's COMMSGUN_CONFIG must have; without it only the tests of a missing app run.
 
-const TITLE = 'Send a hello-world probe';
+const TITLE = 'Send probe';
 // The UI reads the client address from this header (scripts/ui-e2e.sh) and forwards it as the probe's source.
 const CLIENT_ADDRESS = '203.0.113.9';
 test.use({ extraHTTPHeaders: { 'x-forwarded-for': CLIENT_ADDRESS } });
@@ -16,6 +16,7 @@ const sheet = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const send = (page: Page) => sheet(page).getByRole('button', { name: 'Send', exact: true });
 const destination = (page: Page) => sheet(page).getByRole('textbox');
 const status = (page: Page) => sheet(page).getByRole('status');
+const alert = (page: Page) => sheet(page).getByRole('alert');
 
 async function openProbe(page: Page) {
 	await page.goto('/');
@@ -86,11 +87,11 @@ test.describe('with app ops', () => {
 				.locator('dd')
 				.first();
 		await expect(field('App')).toHaveText('ops');
-		await expect(field('Recipient')).toHaveText(to);
+		await expect(page.getByTestId('recipient')).toHaveText(to);
 		await expect(field('Source IP')).toHaveText(CLIENT_ADDRESS);
 	});
 
-	test('sending again after a success is a new probe; resending a submission is the same one', async ({
+	test('another address after a success is a new probe; resending a submission is the same one', async ({
 		page
 	}) => {
 		await openProbe(page);
@@ -98,8 +99,20 @@ test.describe('with app ops', () => {
 		await send(page).click();
 		await expect(status(page)).toContainText('Probe queued.');
 		const first = await viewed(page);
+		// Send is gone until the probe is another one, and the focus it had is on Close.
+		await expect(send(page)).toHaveCount(0);
+		// The other Close is the cross in the sheet's corner.
+		const close = sheet(page).locator('form').getByRole('button', { name: 'Close' });
+		await expect(close).toBeFocused();
+		await expect(sheet(page).getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+		await destination(page).fill(`${tag()}@example.test`);
+		await expect(status(page)).toHaveText('');
 		await send(page).click();
-		await expect.poll(() => viewed(page)).not.toBe(first);
+		await expect(status(page)).toContainText('Probe queued.');
+		expect(await viewed(page)).not.toBe(first);
+		await close.click();
+		await expect(sheet(page)).toBeHidden();
+		await expect(page).toHaveURL('/');
 
 		// The same submission twice, as a browser resends a form: one key, one probe.
 		const key = crypto.randomUUID();
@@ -135,7 +148,7 @@ test.describe('with app ops', () => {
 		await send(page).dblclick();
 		await expect(status(page)).toContainText('Probe queued.');
 		await page.goto(`/messages?recipient=${t}`);
-		await expect(page.getByTestId('message')).toHaveCount(1);
+		await expect(rows(page)).toHaveCount(1);
 	});
 
 	test('a hostile or overlong destination is refused on the field and never sent', async ({
@@ -178,7 +191,10 @@ test.describe('with app ops', () => {
 			.locator('input[name="provider_email"]')
 			.evaluate((el: HTMLInputElement) => (el.value = 'other'));
 		await send(page).click();
-		await expect(status(page)).toContainText('The configuration changed.');
+		await expect(alert(page)).toHaveText(
+			"Couldn't send. The configuration changed. Options were reloaded; check them and send again."
+		);
+		await expect(status(page)).toHaveText('');
 		await expect(sheet(page).locator('input[name="provider_email"]')).toHaveValue('fake');
 		await page.goto(`/messages?recipient=${t}`);
 		await expect(page.getByText('No messages match these filters')).toBeVisible();
@@ -191,9 +207,85 @@ test.describe('with app ops', () => {
 			.locator('input[name="provider_email"]')
 			.evaluate((el: HTMLInputElement) => (el.value = 'other'));
 		await send(page).click();
-		await expect(status(page)).toContainText('The configuration changed.');
+		await expect(alert(page)).toHaveText(
+			"Couldn't send. The configuration changed. Options were reloaded; check them and send again."
+		);
+		await expect(status(page)).toHaveText('');
 		await send(page).click();
 		await expect(status(page)).toContainText('Probe queued.');
+	});
+
+	test('a probe that does not leave says why, and keeps the form', async ({ page, context }) => {
+		await openProbe(page);
+		const to = `${tag()}@example.test`;
+		await destination(page).fill(to);
+		await context.setOffline(true);
+		await send(page).click();
+		await expect(alert(page)).toHaveText(
+			"Couldn't send. No connection, so this wasn't sent. Try again when you're back online."
+		);
+		await context.setOffline(false);
+		await page.route('**/probe', (route) =>
+			route.request().method() === 'POST'
+				? route.fulfill({ status: 502, body: 'Bad gateway' })
+				: route.fallback()
+		);
+		await send(page).click();
+		await expect(alert(page)).toHaveText(
+			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment."
+		);
+		await page.unroute('**/probe');
+		await expect(destination(page)).toHaveValue(to);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await expect(alert(page)).toHaveCount(0);
+	});
+
+	test('a probe whose answer was lost can be sent again without a second message', async ({
+		page
+	}) => {
+		const t = tag();
+		await openProbe(page);
+		await destination(page).fill(`${t}@example.test`);
+		await page.route('**/probe', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			// It arrives; only the answer does not come back.
+			expect((await route.fetch()).status()).toBe(200);
+			await route.abort('connectionreset');
+		});
+		await send(page).click();
+		await expect(alert(page)).toHaveText('No answer. This may not be sent. Send again.');
+		await page.unroute('**/probe');
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await page.goto(`/messages?recipient=${t}`);
+		await expect(rows(page)).toHaveCount(1);
+	});
+
+	test('choices that did not load are loaded again inside the sheet', async ({ page }) => {
+		await page.route('**/probe/__data.json*', async (route) => {
+			const res = await route.fetch();
+			const body = JSON.parse(await res.text()) as { nodes: { data: unknown[] }[] };
+			// The page's data as SvelteKit writes it: an object of indexes, then the values.
+			body.nodes.at(-1)!.data = [
+				{ key: 1, options: 2 },
+				'k',
+				{ ok: 3, reason: 4 },
+				false,
+				'unavailable'
+			];
+			await route.fulfill({ json: body });
+		});
+		await page.goto('/?range=7d');
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
+		await expect(alert(page)).toContainText("Couldn't load the choices. Try again in a moment.");
+		await page.unroute('**/probe/__data.json*');
+		await sheet(page).getByRole('link', { name: 'Try again' }).click();
+		await expect(destination(page)).toBeVisible();
+		await expect(alert(page)).toHaveCount(0);
+		await sheet(page).getByRole('button', { name: 'Cancel' }).click();
+		await expect(page).toHaveURL('/?range=7d');
 	});
 
 	test('SMS shows that no provider is configured, and the probe is held', async ({ page }) => {
@@ -201,12 +293,9 @@ test.describe('with app ops', () => {
 		await openProbe(page);
 		await destination(page).fill('me@example.com');
 		await chooseSms(page);
-		await expect(sheet(page).getByText('No provider: held, not delivered')).toBeVisible();
-		await expect(
-			sheet(page).getByText(
-				'No SMS provider is configured. The message will be accepted and held, not delivered.'
-			)
-		).toBeVisible();
+		await expect(sheet(page).getByText(/held, not delivered/)).toHaveText(
+			'No provider: held, not delivered'
+		);
 		await expect(sheet(page).getByLabel('Destination phone number')).toHaveValue('');
 		await expect(sheet(page).getByText('From:')).toHaveCount(0);
 		await destination(page).fill('not a number');
@@ -227,6 +316,7 @@ test.describe('with app ops', () => {
 			await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
 			await expect(page).toHaveURL('/probe');
 			await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+			await expect(page).toHaveTitle('Send probe · commsgun');
 			await page.getByLabel('Destination email').fill('not an address');
 			await page.getByRole('button', { name: 'Send', exact: true }).click();
 			await expect(page.getByText('Enter one valid email address.')).toBeVisible();
@@ -285,8 +375,8 @@ test.describe('with app ops', () => {
 		await expect(async () => {
 			await destination(page).fill(`+1555${Math.floor(1e6 + Math.random() * 8e6)}`);
 			await send(page).click();
-			await expect(status(page)).toContainText(
-				/The ops per-minute limit is reached\.\s+Try again in \d+ s\./,
+			await expect(alert(page)).toContainText(
+				/Couldn't send\.\s+The ops per-minute limit is reached\.\s+Try again in \d+ s\./,
 				{ timeout: 2000 }
 			);
 		}).toPass({ timeout: 30_000 });
@@ -300,7 +390,11 @@ test('someone without probe:send is refused the form', async ({ browser, baseURL
 	const page = await context.newPage();
 	await signIn(page, member);
 	await page.goto('/probe');
-	await expect(page.getByText('Your roles do not allow this')).toBeVisible();
+	await expect(
+		page.getByText(
+			'Your account can sign in but cannot send probes. Ask an administrator for access.'
+		)
+	).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
 	await context.close();
 });
