@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { floor, ops, opsMissing, rows, sideways, tag } from './commsgun';
+import { test as throughEdge } from './edge';
 import { member, origin, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
@@ -17,6 +18,8 @@ const send = (page: Page) => sheet(page).getByRole('button', { name: 'Send', exa
 const destination = (page: Page) => sheet(page).getByRole('textbox');
 const status = (page: Page) => sheet(page).getByRole('status');
 const alert = (page: Page) => sheet(page).getByRole('alert');
+const key = (page: Page) => sheet(page).locator('input[name="key"]').inputValue();
+const NO_ANSWER = 'No answer. This may not be sent. Send again.';
 
 async function openProbe(page: Page) {
 	await page.goto('/');
@@ -26,6 +29,14 @@ async function openProbe(page: Page) {
 			await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
 		await expect(sheet(page)).toBeVisible({ timeout: 1000 });
 	}).toPass();
+}
+
+/** Closes the sheet and opens it again, on the same page. */
+async function reopenProbe(page: Page) {
+	await page.keyboard.press('Escape');
+	await expect(sheet(page)).toBeHidden();
+	await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
+	await expect(sheet(page)).toBeVisible();
 }
 
 async function chooseSms(page: Page) {
@@ -215,7 +226,11 @@ test.describe('with app ops', () => {
 		await expect(status(page)).toContainText('Probe queued.');
 	});
 
-	test('a probe that does not leave says why, and keeps the form', async ({ page, context }) => {
+	throughEdge('a probe that does not leave says why, and keeps the form', async ({
+		page,
+		context,
+		edge
+	}) => {
 		await openProbe(page);
 		const to = `${tag()}@example.test`;
 		await destination(page).fill(to);
@@ -224,67 +239,103 @@ test.describe('with app ops', () => {
 		await expect(alert(page)).toHaveText(
 			"Couldn't send. No connection, so this wasn't sent. Try again when you're back online."
 		);
+		await expect(send(page)).toBeFocused();
 		await context.setOffline(false);
-		await page.route('**/probe', (route) =>
-			route.request().method() === 'POST'
-				? route.fulfill({ status: 502, body: 'Bad gateway' })
-				: route.fallback()
-		);
+		edge.refuse('POST /probe', 503);
 		await send(page).click();
 		await expect(alert(page)).toHaveText(
 			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment."
 		);
-		await page.unroute('**/probe');
+		await expect(send(page)).toBeFocused();
+		edge.mend();
 		await expect(destination(page)).toHaveValue(to);
 		await send(page).click();
 		await expect(status(page)).toContainText('Probe queued.');
 		await expect(alert(page)).toHaveCount(0);
 	});
 
-	test('a probe whose answer was lost can be sent again without a second message', async ({
-		page
+	throughEdge('a probe whose answer was lost can be sent again without a second message', async ({
+		page,
+		edge
 	}) => {
 		const t = tag();
 		await openProbe(page);
 		await destination(page).fill(`${t}@example.test`);
-		await page.route('**/probe', async (route) => {
-			if (route.request().method() !== 'POST') return route.fallback();
-			// It arrives; only the answer does not come back.
-			expect((await route.fetch()).status()).toBe(200);
-			await route.abort('connectionreset');
-		});
+		const lost = edge.lose('POST /probe');
 		await send(page).click();
-		await expect(alert(page)).toHaveText('No answer. This may not be sent. Send again.');
-		await page.unroute('**/probe');
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		await expect(send(page)).toBeFocused();
+		expect(lost.answered).toEqual([200]);
+		// An edge that lost its way to the UI does not know either.
+		edge.refuse('POST /probe', 502);
+		await send(page).click();
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		edge.mend();
 		await send(page).click();
 		await expect(status(page)).toContainText('Probe queued.');
 		await page.goto(`/messages?recipient=${t}`);
 		await expect(rows(page)).toHaveCount(1);
 	});
 
-	test('choices that did not load are loaded again inside the sheet', async ({ page }) => {
-		await page.route('**/probe/__data.json*', async (route) => {
-			const res = await route.fetch();
-			const body = JSON.parse(await res.text()) as { nodes: { data: unknown[] }[] };
-			// The page's data as SvelteKit writes it: an object of indexes, then the values.
-			body.nodes.at(-1)!.data = [
-				{ key: 1, options: 2 },
-				'k',
-				{ ok: 3, reason: 4 },
-				false,
-				'unavailable'
-			];
-			await route.fulfill({ json: body });
-		});
+	throughEdge('a probe without an answer is still there when its sheet is opened again', async ({
+		page,
+		edge
+	}) => {
+		const t = tag();
+		await openProbe(page);
+		await destination(page).fill(`${t}@example.test`);
+		const first = await key(page);
+		const lost = edge.lose('POST /probe');
+		await send(page).click();
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		expect(lost.answered).toEqual([200]);
+		edge.mend();
+		await reopenProbe(page);
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		await expect(destination(page)).toHaveValue(`${t}@example.test`);
+		expect(await key(page)).toBe(first);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await page.goto(`/messages?recipient=${t}`);
+		await expect(rows(page)).toHaveCount(1);
+	});
+
+	test('each opening of the sheet starts an empty form with a key of its own', async ({ page }) => {
+		const keys: string[] = [];
+		const reopen = async () => {
+			await reopenProbe(page);
+			await expect(destination(page)).toHaveValue('');
+			await expect(status(page)).toHaveText('');
+			await expect(alert(page)).toHaveCount(0);
+			await expect(send(page)).toBeVisible();
+			keys.push(await key(page));
+		};
+		await openProbe(page);
+		keys.push(await key(page));
+		await reopen();
+		// One that was sent, and one that the server refused.
+		await destination(page).fill(`${tag()}@example.test`);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await reopen();
+		await destination(page).fill(`${tag()}@example.test`);
+		await sheet(page)
+			.locator('input[name="provider_email"]')
+			.evaluate((el: HTMLInputElement) => (el.value = 'other'));
+		await send(page).click();
+		await expect(alert(page)).toContainText('The configuration changed.');
+		await expect(send(page)).toBeFocused();
+		await reopen();
+		expect(new Set(keys).size).toBe(keys.length);
+	});
+
+	test('a double click on Send probe opens one sheet, which one Back closes', async ({ page }) => {
 		await page.goto('/?range=7d');
 		await page.waitForLoadState('networkidle');
-		await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
-		await expect(alert(page)).toContainText("Couldn't load the choices. Try again in a moment.");
-		await page.unroute('**/probe/__data.json*');
-		await sheet(page).getByRole('link', { name: 'Try again' }).click();
-		await expect(destination(page)).toBeVisible();
-		await expect(alert(page)).toHaveCount(0);
+		await page.getByRole('main').getByRole('link', { name: 'Send probe' }).dblclick();
+		await expect(sheet(page)).toBeVisible();
 		await sheet(page).getByRole('button', { name: 'Cancel' }).click();
+		await expect(sheet(page)).toBeHidden();
 		await expect(page).toHaveURL('/?range=7d');
 	});
 

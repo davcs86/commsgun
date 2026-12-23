@@ -1,7 +1,7 @@
 <script lang="ts">
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import { onMount } from 'svelte';
-	import { goto, invalidateAll, preloadData } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Button, FormSheet, PageHeader } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
@@ -18,7 +18,8 @@
 	import { errorLabel, type Stats } from '../../lib/types.js';
 	import { pageZone } from '../../lib/zone.svelte.js';
 	import ProbePage from './probe/+page.svelte';
-	import { openProbe, PROBE_TITLE, type ProbeSheet } from './probe/sheet.js';
+	import type { ActionData } from './probe/$types';
+	import { openProbe, probeData, PROBE_TITLE, type ProbeSheet } from './probe/sheet.js';
 
 	let { data } = $props();
 
@@ -27,6 +28,7 @@
 	const messagesHref = $derived(`/messages?${toSearchParams(data.filters)}`);
 	const forbidden = $derived(!data.stats.ok && data.stats.reason === 'forbidden');
 	const sheet = $derived(openProbe());
+	let answer = $state.raw<ActionData>(null);
 	let editing = $state(false);
 	let busy = $state(false);
 	let running: Promise<void> | undefined;
@@ -94,9 +96,12 @@
 			return;
 		const a = e.currentTarget as HTMLAnchorElement;
 		e.preventDefault();
-		const result = await preloadData(a.href);
-		if (result.type !== 'loaded' || result.status !== 200) return goto(a.href);
-		const probe: ProbeSheet = { data: result.data };
+		if (e.detail > 1) return; // The second click of a double one.
+		const data = await probeData(a.href);
+		if (!data) return goto(a.href);
+		// A new probe, unless the last one may have been sent: its key keeps that one from being sent twice.
+		if (answer?.result.kind !== 'no_answer') answer = null;
+		const probe: ProbeSheet = { data };
 		await goto(a.href, { state: { probe } as App.PageState, shallow: true });
 	}
 </script>
@@ -191,6 +196,6 @@
 
 {#if sheet}
 	<FormSheet title={PROBE_TITLE} open onClose={() => history.back()}>
-		<ProbePage data={sheet.data as never} form={page.form as never} />
+		<ProbePage data={sheet.data as never} form={null} bind:answer />
 	</FormSheet>
 {/if}
