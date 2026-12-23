@@ -12,17 +12,17 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows | open |
-| major | [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone | open |
+| major | [CG-01](../../README.md#cg-01) The page does not say which range or filters it shows | fixed |
+| major | [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone | fixed |
 | major | [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px | open |
-| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
 | major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
 | major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [CG-25](../../README.md#cg-25) The empty list does not say what to do | open |
+| minor | [CG-25](../../README.md#cg-25) The empty list does not say what to do | fixed |
 | minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | open |
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
 | minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | open |
-| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | open |
+| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | fixed |
 
 ## Screenshots
 

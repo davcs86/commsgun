@@ -14,7 +14,7 @@
 |---|---|---|
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
 | minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | open |
-| polish | [CG-50](../../README.md#cg-50) The probe sheet says twice that an SMS will be held | open |
+| polish | [CG-50](../../README.md#cg-50) The probe sheet says twice that an SMS will be held | fixed |
 
 ## Screenshots
 

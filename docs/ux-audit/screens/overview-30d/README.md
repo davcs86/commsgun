@@ -12,26 +12,26 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone | open |
-| major | [CG-07](../../README.md#cg-07) The chart has no scale and does not say how long a bar is | open |
+| major | [CG-03](../../README.md#cg-03) The controls push the numbers off the first screen of a phone | fixed |
+| major | [CG-07](../../README.md#cg-07) The chart has no scale and does not say how long a bar is | fixed |
 | major | [CG-09](../../README.md#cg-09) The page title and actions are not on the content's grid from 1280 px | open |
-| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
 | major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
 | major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [CG-48](../../README.md#cg-48) West of UTC the 30 day chart shows every bar under the day before | open |
-| minor | [CG-11](../../README.md#cg-11) Two different numbers are called Failed | open |
-| minor | [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so | open |
-| minor | [CG-13](../../README.md#cg-13) Numbers lead nowhere | open |
-| minor | [CG-16](../../README.md#cg-16) Code names are shown as text | open |
+| major | [CG-48](../../README.md#cg-48) West of UTC the 30 day chart shows every bar under the day before | fixed |
+| minor | [CG-11](../../README.md#cg-11) Two different numbers are called Failed | fixed |
+| minor | [CG-12](../../README.md#cg-12) Queued ignores the range and does not say so | fixed |
+| minor | [CG-13](../../README.md#cg-13) Numbers lead nowhere | fixed |
+| minor | [CG-16](../../README.md#cg-16) Code names are shown as text | fixed |
 | minor | [CG-22](../../README.md#cg-22) Refresh repeats what the page does, and nothing says how fresh it is | open |
-| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | open |
-| minor | [CG-26](../../README.md#cg-26) The first tile breaks its label in two at 768 px | open |
-| minor | [CG-49](../../README.md#cg-49) The two breakdowns do not say what they count | open |
+| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | fixed |
+| minor | [CG-26](../../README.md#cg-26) The first tile breaks its label in two at 768 px | fixed |
+| minor | [CG-49](../../README.md#cg-49) The two breakdowns do not say what they count | fixed |
 | minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | open |
 | minor | [CG-54](../../README.md#cg-54) Page titles sit at different heights | open |
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
 | minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | open |
-| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | open |
+| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | fixed |
 
 ## Screenshots
 

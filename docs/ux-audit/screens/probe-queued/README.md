@@ -14,7 +14,7 @@
 |---|---|---|
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
 | minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | open |
-| polish | [CG-27](../../README.md#cg-27) After the probe was sent, Send sends another one and Cancel closes | open |
+| polish | [CG-27](../../README.md#cg-27) After the probe was sent, Send sends another one and Cancel closes | fixed |
 
 ## Screenshots
 

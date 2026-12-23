@@ -13,7 +13,7 @@
 | Severity | Finding | Status |
 |---|---|---|
 | critical | [CG-31](../../README.md#cg-31) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | open |
-| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
 | major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
 | major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
 | major | [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap | open |

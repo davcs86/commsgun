@@ -12,16 +12,16 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
 | major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
 | major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
 | major | [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | open |
+| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | fixed |
 | minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | open |
 | minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | open |
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
 | minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | open |
-| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | open |
+| polish | [CG-29](../../README.md#cg-29) The app's own pages leave its name out of the document title | fixed |
 
 ## Screenshots
 
