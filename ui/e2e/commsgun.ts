@@ -150,11 +150,12 @@ export async function openSheet(page: Page, name: 'Filters' | 'Custom range') {
 	return sheet;
 }
 
-/** A day of UTC as the pages write it, in this year or the last ("23 Dec", "30 Dec 2025"). */
-export function dayName(ms: number): string {
+/** A day of UTC as a page in timeZone writes it: with its year when that is not the current one there. */
+export function dayName(ms: number, timeZone = 'UTC'): string {
 	const [, day, month, year] = new Date(ms).toUTCString().split(' ');
 	const label = `${Number(day)} ${month}`;
-	return Number(year) === new Date().getUTCFullYear() ? label : `${label} ${year}`;
+	const current = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric' }).format();
+	return year === current ? label : `${label} ${year}`;
 }
 
 /** How far the page scrolls sideways. */

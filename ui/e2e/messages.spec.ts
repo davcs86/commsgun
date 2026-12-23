@@ -151,11 +151,8 @@ for (const [timezoneId, zone, hours, split] of [
 					createdAt: day + h * 3_600_000
 				});
 			const east = timezoneId === 'Asia/Tokyo';
-			const names = split
-				? east
-					? [dayName(day + DAY), dayName(day)]
-					: [dayName(day), dayName(day - DAY)]
-				: [dayName(day)];
+			const seen = split ? (east ? [day + DAY, day] : [day, day - DAY]) : [day];
+			const names = seen.map((ms) => dayName(ms, timezoneId));
 			for (const width of [390, 1280] as const) {
 				await page.setViewportSize(viewport(width));
 				await page.goto(`/messages?range=7d&recipient=${t}`);
