@@ -14,6 +14,8 @@
 		window_minute: 'Minute limit reached',
 		window_day: 'Daily limit reached'
 	};
+	// Only a daily limit ends at its time; after any other pause the API tries, and may pause again.
+	const RESUMES = ['daily_quota', 'window_day'];
 </script>
 
 <Card.Root role="region" aria-labelledby={id}>
@@ -44,7 +46,7 @@
 							<p class="tabular-nums">{p.day.used} today</p>
 						{/if}
 						{#if p.day.resetsAt}
-							<p class="text-muted-foreground">resets <LocalTime iso={p.day.resetsAt} compact /></p>
+							<p class="text-muted-foreground">resets <LocalTime iso={p.day.resetsAt} /></p>
 						{/if}
 						<p class="text-(length:--font-size-meta) text-muted-foreground tabular-nums">
 							{p.minute.used} / {p.minute.limit} this minute
@@ -53,7 +55,10 @@
 							<p class="font-(--control-weight)">
 								<span>{PAUSE_REASONS[p.pauseReason] ?? p.pauseReason}</span>
 								{#if p.pausedUntil}
-									· <span>resumes <LocalTime iso={p.pausedUntil} compact /></span>
+									· <span>
+										{RESUMES.includes(p.pauseReason) ? 'resumes' : 'tries again'}
+										<LocalTime iso={p.pausedUntil} />
+									</span>
 								{/if}
 							</p>
 						{/if}
