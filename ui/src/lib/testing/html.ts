@@ -16,11 +16,11 @@ export function withoutComments(markup: string): string {
 }
 
 /**
- * The text of markup: comments and tags removed, each tag counted as a space, runs of whitespace as one space. A `>`
+ * The text of markup: comments and tags removed, each tag but <wbr> counted as a space, runs of whitespace as one. A `>`
  * inside a quoted attribute value (a Tailwind class such as `has-[>svg]:…`) does not end its tag.
  */
 export function textOf(markup: string): string {
-	const html = withoutComments(markup);
+	const html = withoutComments(markup).replaceAll('<wbr aria-hidden="true"/>', '');
 	let out = '';
 	let inTag = false;
 	let quote = '';

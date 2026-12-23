@@ -2,7 +2,7 @@
 export const CHANNELS = ['email', 'sms'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export const CHANNEL_LABELS: Record<Channel, string> = { email: 'Email', sms: 'SMS' };
-export const channelLabel = (c: string) => CHANNEL_LABELS[c as Channel] ?? c;
+export const channelLabel = (c: string) => labelOf(CHANNEL_LABELS, c);
 
 export const STATES = [
 	'queued',
@@ -15,6 +15,35 @@ export const STATES = [
 	'expired'
 ] as const;
 export type State = (typeof STATES)[number];
+export const STATE_LABELS: Record<State, string> = {
+	queued: 'Queued',
+	sending: 'Sending',
+	sent: 'Sent',
+	delivered: 'Delivered',
+	bounced: 'Bounced',
+	complained: 'Complained',
+	failed: 'Failed',
+	expired: 'Expired'
+};
+export const stateLabel = (s: string) => labelOf(STATE_LABELS, s);
+
+const ERROR_LABELS = {
+	timeout: 'Timed out',
+	network: 'Network error',
+	provider_unavailable: 'Provider unavailable',
+	provider_rejected: 'Refused by the provider',
+	invalid_recipient: 'Invalid address',
+	sender_not_verified: 'Sender not verified',
+	auth: 'API key refused',
+	unknown: 'Unknown error'
+};
+/** An error type's name; a message that bounced, drew a complaint or expired has its state as its error type. */
+export const errorLabel = (e: string) => labelOf(ERROR_LABELS, stateLabel(e));
+
+// A code without a label is shown as it is, also one that names a property of every object.
+function labelOf(labels: Record<string, string>, code: string): string {
+	return Object.hasOwn(labels, code) ? labels[code] : code;
+}
 
 export type Totals = {
 	enqueued: number;
@@ -97,6 +126,6 @@ export type ProbeChannel = {
 };
 export type ProbeOptions = { app: string; available: boolean; channels: ProbeChannel[] };
 
-/** Why a section could not load: the API refused this person, has no such record, did not answer, or failed. */
-export type FailReason = 'forbidden' | 'not_found' | 'unavailable' | 'error';
+/** Why a section could not load: the API refused the request or this person, has no such record, did not answer, failed. */
+export type FailReason = 'invalid' | 'forbidden' | 'not_found' | 'unavailable' | 'error';
 export type Section<T> = { ok: true; data: T } | { ok: false; reason: FailReason };

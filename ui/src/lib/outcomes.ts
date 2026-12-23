@@ -5,14 +5,6 @@ export const OUTCOMES = ['delivered', 'complained', 'bounced', 'failed', 'expire
 export type Outcome = (typeof OUTCOMES)[number];
 export type Bucket = { t: number } & Record<Outcome, number>;
 
-export const OUTCOME_LABELS: Record<Outcome, string> = {
-	delivered: 'Delivered',
-	complained: 'Complained',
-	bounced: 'Bounced',
-	failed: 'Failed',
-	expired: 'Expired'
-};
-
 export function emptyText(totals: Totals): string | null {
 	if (OUTCOMES.some((k) => totals[k] > 0)) return null;
 	return totals.enqueued === 0 && totals.sent === 0

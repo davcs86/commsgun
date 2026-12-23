@@ -30,7 +30,7 @@ describe('section', () => {
 		expect(await getStats(() => hang, 20)).toEqual({ ok: false, reason: 'unavailable' });
 	});
 
-	it('maps unavailable to unavailable, not found and permission denied to theirs, anything else to error', async () => {
+	it('maps unavailable, a refused request, not found and permission denied to theirs, anything else to error', async () => {
 		expect(await getStats(() => refuse('unavailable'))).toEqual({
 			ok: false,
 			reason: 'unavailable'
@@ -42,7 +42,7 @@ describe('section', () => {
 		});
 		expect(await getStats(() => refuse('invalid_argument', 'invalid_range'))).toEqual({
 			ok: false,
-			reason: 'error'
+			reason: 'invalid'
 		});
 		expect(await getStats(() => refuse('internal'))).toEqual({ ok: false, reason: 'error' });
 	});

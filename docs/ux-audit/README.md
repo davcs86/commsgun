@@ -14,14 +14,16 @@ Keep: every number is also text, the outcome colours in both themes, the pages w
 
 Not covered: a message page in the state sending. A daily limit, a missing sender, a failed or unreachable API on sending, single failed sections and four of the toasts were made in the browser, as their titles say. The toast after changing single sign-on, its other refusals, and a channel switched off for the probe were only read in the code. The new layouts were tried in the browser, not built. Real devices, Safari, screen readers and 200 % text were not tried. All data is synthetic.
 
+**Progress.** First round of fixes, on kit 1.5.3: what the app can fix without the next kit. The pictures after the fixes are taken once, after the kit upgrade, because that changes every screen again; until then each finding says what was built.
+
 ## Tracker
 
 | Severity | open | fixed | kit | deferred | rejected | total |
 |---|---|---|---|---|---|---|
 | critical | 3 | 0 | 0 | 0 | 0 | 3 |
-| major | 21 | 0 | 0 | 0 | 0 | 21 |
-| minor | 45 | 0 | 0 | 0 | 0 | 45 |
-| polish | 5 | 0 | 0 | 1 | 0 | 6 |
+| major | 10 | 11 | 0 | 0 | 0 | 21 |
+| minor | 27 | 18 | 0 | 0 | 0 | 45 |
+| polish | 2 | 3 | 0 | 1 | 0 | 6 |
 
 ## Consolidated: one cause, several screens
 
@@ -133,27 +135,29 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-01
 
-**The page does not say which range or filters it shows** · state · this repository · **open**
+**The page does not say which range or filters it shows** · state · this repository · **fixed**
 
 - **Seen:** With a custom range of 5 to 6 January applied, no range chip is current, the Custom range row carries no value and no date of the range is on the page: 0 elements with aria-current, on Overview and on Messages. Active filters are only a count ("Filters · 3").
 - **Why it matters:** An operator who comes back to the tab, or opens a shared link, reads zeros without knowing that they belong to January or to one app. PATTERNS P4: the list below the chips always says what it shows.
 - **Fix:** The line under the title names the range on both pages: "Last hour" or "5 Jan, 01:00 to 6 Jan, 01:00", and on Messages "Created in the last hour", because the list goes by creation time. Each active filter is a 44 px chip link that removes it ("trackstand ×"), with Clear for all of them at the end, in the row that CG-03 gives them. A chip is never wider than its row; a long address wraps in it. On Messages the state is not one of them and is not counted in "Filters · 2": it has a row of its own (CG-14), and Clear leaves it alone. Custom range has the pressed look of a chip while it is the range in use, with the check in the place of its chevron: at 360 px both do not fit in half a row.
 - **Code:** ui/src/lib/components/FilterForm.svelte (triggers); ui/src/lib/components/RangeChips.svelte; the two pages (PageHeader)
+- **Resolution:** Built as written.
 - **Screens:** [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Messages, nothing matches](screens/messages-empty/README.md), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md), [Messages, Filters open](screens/messages-filters/README.md)
 
 ### CG-02
 
-**Ranges of several days show clock times without a date** · content · this repository · **open**
+**Ranges of several days show clock times without a date** · content · this repository · **fixed**
 
 - **Seen:** The axis of the 7 day chart reads "10:00, 21:00, 09:00", and 3 days reads the same. In Chart data, 83 of the 107 rows of the 7 day range repeat a time that is already in the table, 50 of 54 at 14 days and 20 of 44 at 3 days. The 24 hour range crosses midnight and says neither day. Only 30 days shows dates.
 - **Why it matters:** A peak cannot be placed on a day, neither in the chart nor in the table that should explain it.
 - **Fix:** bucketLabel takes the length of the range. Over 24 hours the ticks read "17 Dec, 10:00". At 24 hours the first and last tick have the date. The table groups its rows under day headings. The date format is that of CG-17.
 - **Code:** ui/src/lib/time.ts (bucketLabel); ui/src/lib/components/OutcomeChart.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, 7 days](screens/overview-7d/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md)
 
 ### CG-03
 
-**The controls push the numbers off the first screen of a phone** · hierarchy · this repository · **open**
+**The controls push the numbers off the first screen of a phone** · hierarchy · this repository · **fixed**
 
 - **Seen:** At 390 by 844 px the title, the two buttons, nine chips on two rows, Filters and Custom range fill the page down to 434 px. The first number is at 452 px and the chart card starts at 646 px, with the tab bar at 776 px. On Messages the first row starts at 365 px.
 - **Why it matters:** The page is opened to see whether mail goes out. Half of the first screen is settings that are rarely changed. The product's own sketch (spec 7.3) has one row of ranges that scrolls sideways, with Filters and Custom range side by side.
@@ -173,21 +177,23 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
   Tried in the browser at 360, 390, 768 and 1280 px, and without JavaScript, with a form open, at the last three. At 390 px the first number is at 268 px and the chart at 463 px, or at 401 and 614 px with an alert and active filters. On Messages the first row is at 321 px (365 px today), with one state chosen too, and at 373 px with another filter on. At 768 px the first number moves from 388 to 320 px and at 1280 px to 216 px, where ranges, Filters and Custom range take 821 px of the 920, with a count and a custom range in use.
 - **Code:** ui/src/lib/components/RangeChips.svelte; ui/src/lib/components/FilterForm.svelte; ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/messages/+page.svelte
+- **Resolution:** Built. On a phone the row of states and the row of active filters scroll sideways, a deviation from COMPONENTS 4 that the fix names. What was typed or chosen in an open form before the script ran goes on in its sheet.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 24 hours](screens/overview-24h/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 7 days](screens/overview-7d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 30 days](screens/overview-30d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, a range with no messages](screens/overview-empty/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Filters open](screens/overview-filters/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, email provider paused](screens/overview-paused/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview without JavaScript](screens/overview-nojs/README.md) (phone-390-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (phone-390-light, phone-390-dark), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (phone-390-light, phone-390-dark), [Messages, last hour (the default)](screens/messages/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, Filters open](screens/messages-filters/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (phone-390-light, phone-390-dark), [Messages, nothing matches](screens/messages-empty/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (phone-390-light, phone-390-dark), [Messages, the API refuses the request](screens/messages-error/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (phone-390-light, phone-390-dark), [Messages, a person with no role](screens/messages-no-role/README.md) (phone-390-light, phone-390-dark, phone-360-light)
 
 ### CG-04
 
-**The message list is a narrow column of tall cards at every width** · layout · this repository · **open**
+**The message list is a narrow column of tall cards at every width** · layout · this repository · **fixed**
 
 - **Seen:** At 1280 px the list is a 448 px column beside 448 px that is empty below the controls. The 50 rows are 6037 px tall there and 4868 px at 1024 px: the wider screen shows less. "Trackstand <rides@notify.homelab.example> · 1 attempt" wraps on most rows and leaves "attempt" alone on a line. Rows are 96 to 160 px tall.
 - **Why it matters:** An operator compares messages: same app, same error, same minute. Nothing lines up, so each row has to be read. Spec 7.3 asks for cards on a phone and a table from tablet width up.
 - **Fix:** From 768 px a Table with three columns: Time, State, and Recipient with the app and the error under it. From 1280 px six columns over the full 920 px block: Time, State, Recipient, App, Attempts, Error. The recipient is the link and wraps anywhere; it also shows whether the message is an email or an SMS. DESIGN 2.1 gives lists two columns and leaves the map to the tenant ("A tenant keeps its own map for its pages"); CG-09 has the map, and in it this table takes the whole block. A day heading (CG-17) is a row across all columns, 41 px, with a --muted fill and 13.5/600 text, a `th` with scope="rowgroup" for the rows of its day. On a phone the card stays, with the app and the error on its last line; sender and attempts are on the message page. Tried in the browser with the longest address of the data (74 characters): no sideways scroll at 768, 1024 or 1280 px, and 50 rows with their one day heading are 3613, 3424 and 2731 px tall. Tried too with 43 failed messages of 23 days: 3954, 3702 and 3492 px, against 5126, 4256 and 5273 today.
 - **Code:** ui/src/lib/components/MessageList.svelte; ui/src/routes/(app)/messages/+page.svelte
+- **Resolution:** Built. A row of the three-column table is 81 px high. From 1280 px the error has a column of at least 112 px, so it takes two lines at most, and at every width a long address breaks before its domain.
 - **Screens:** [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (tablet-768-light, desktop-1280-light)
 
 ### CG-05
 
-**The reason a message failed is the last thing on its page** · hierarchy · this repository · **open**
+**The reason a message failed is the last thing on its page** · hierarchy · this repository · **fixed**
 
 - **Seen:** On a phone a failed message opens with its state, two ids and eight more fields. After eight attempts the last error is 2244 px down; for a refused address it is 1492 px down. The field "Error type" says provider_rejected, 736 px down. A message that failed five times and will be tried again says only "queued" at the top. A bounced or complained message gives no reason anywhere: its one attempt reads "accepted · HTTP 200", which looks like a success. So does a message that the provider took and refused later: it is failed, with the error type provider_rejected and an accepted attempt.
 - **Why it matters:** This page is opened to learn why. The held message shows the right pattern: its reason is an alert above the details.
@@ -206,36 +212,40 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
   Then Attempts, newest first, Timeline, and the details with the ids last. At 1280 px Attempts is the left column, and Timeline and the details the right (CG-09). The h1 stays "Message", since a long address would take four lines of it, and the document title is "Message · commsgun", with no address in it. Everything here is in the answer of GetMessage. It does not carry the maximum number of attempts, so the alert does not say "of 8".
 - **Code:** ui/src/routes/(app)/messages/[id]/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Message, failed after eight attempts](screens/message-failed/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md)
 
 ### CG-06
 
-**A paused provider is announced in the fourth block of the page** · hierarchy · this repository · **open**
+**A paused provider is announced in the fourth block of the page** · hierarchy · this repository · **fixed**
 
 - **Seen:** With the monthly quota reached and sending stopped, the first screen of a phone looks as it always does. "Monthly quota reached · resumes 10:24 GMT+1" is one bold line in the Provider usage card, which starts 1142 px down. On a desktop it is a line of the same size as "412 / 1000 today". For this reason the word "resumes" is wrong too: after a monthly quota commsgun waits six hours and tries again, and when the quota is still used up it waits another six.
 - **Why it matters:** While a provider is paused no message leaves. A daily limit ends by itself at midnight UTC. A monthly quota can last for days, and a refused API key lasts until someone acts, while the page promises a time.
 - **Fix:** An alert on Overview, at the place that CG-03 gives it, for four of the pause reasons. Only a daily limit "resumes": "Email is paused: daily quota reached. Sending resumes 24 Dec, 01:00." for daily_quota, and "daily limit reached" for window_day. For monthly_quota: "Email is paused: monthly quota reached. commsgun tries again at 10:24." For auth: "Email is paused: the provider refused the API key. Check the key." No alert for a minute or rate limit, which would come and go with every refresh, nor for a channel without a provider, which is a setting and not an event. The line in the Provider usage card stays and follows the same rule: "resumes" for daily_quota and window_day, "tries again" for every other reason.
 - **Code:** ui/src/routes/(app)/+page.svelte; ui/src/lib/components/ProviderUsage.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, email provider paused](screens/overview-paused/README.md)
 
 ### CG-07
 
-**The chart has no scale and does not say how long a bar is** · usability · this repository · **open**
+**The chart has no scale and does not say how long a bar is** · usability · this repository · **fixed**
 
 - **Seen:** Bars are stretched to the tallest one and no value is printed. In the last hour, one failed message draws a red bar a third of the height of the plot, as large as a serious failure would look in a busy hour. Neither the chart nor its table says that a bar is one minute, 15 minutes or a day.
 - **Why it matters:** The height of a bar means something different in every range, so the chart alarms or reassures without cause.
 - **Fix:** Print the peak as a tick on a hairline at the top of the plot ("3") and 0 at the base, 11 px, the size COMPONENTS 12 has for ticks. Put the length of a bar and the zone in the card's description: "Messages per minute, Central European Time", or "Messages per day, days in UTC" (CG-48). This replaces the separate "Times in" line.
 - **Code:** ui/src/lib/components/OutcomeChart.svelte (peak)
+- **Resolution:** Built, with ticks of 12 px and not 11: no text is smaller than 12 px.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md)
 
 ### CG-08
 
-**The way back from a message drops the filters** · usability · this repository · **open**
+**The way back from a message drops the filters** · usability · this repository · **fixed**
 
 - **Seen:** From /messages?range=30d&state=failed&app=trackstand, a message's "‹ Messages" link goes to /messages: the last hour, no filter, first page. From the second page it goes to the first. "Back to messages" on an unknown message does the same.
 - **Why it matters:** Going through failed messages one by one is the main use of this list. Each return starts the search again. Only the browser's own Back keeps the list.
 - **Fix:** The row link carries the list's query in one parameter, `list`, and the back link reads it, so it works without JavaScript. Only range, from, to, channel, app, state, error_type, sender, recipient and cursor are taken from it, and the target is always /messages. The value can hold an address, so it is never logged: logFailure writes only the method and the status, and the edge plan requires the access log to leave out the query and the Referer.
 - **Code:** ui/src/routes/(app)/messages/[id]/+page.svelte (back), +error.svelte; ui/src/lib/components/MessageList.svelte (href)
+- **Resolution:** Built as written.
 - **Screens:** [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md), [Message, unknown id](screens/message-not-found/README.md), [Message, a person with no role](screens/message-no-role/README.md)
 
 ### CG-09
@@ -255,17 +265,19 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
   A refusal or an error in place of the content spans the block.
 - **Code:** ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/messages/+page.svelte; ui/src/routes/(app)/messages/[id]/+page.svelte, +error.svelte
 - **Same cause as:** KIT-06
+- **Resolution:** Built in place: titles, actions and refusals are on the grid, with the grid class of today, and spec 7.3 has the map. Open: the kit’s Page component (KIT-06).
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (desktop-1280-light)
 
 ### CG-10
 
-**The app's own navigation entries have no icon** · consistency · this repository · **open**
+**The app's own navigation entries have no icon** · consistency · this repository · **fixed**
 
 - **Seen:** On a phone the tab bar shows an icon over More and blank space over Overview and Messages. In the side navigation Overview, Messages and Send probe are indented past an empty 18 px box.
 - **Why it matters:** It is on every screen and looks like icons that failed to load. COMPONENTS 10: a tab is a 22 px icon over its label.
 - **Fix:** Give Overview and Messages an icon in nav.ts (gauge and mail). NavEntry takes it. The kit does not export icons for this, so @lucide/svelte becomes a devDependency at the version that the kit pins, 1.75.0, as in happybabytracker; pnpm then installs one copy. Send probe leaves the navigation with CG-23.
 - **Code:** ui/src/lib/nav.ts; ui/package.json
 - **Same cause as:** KIT-05
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md), [Overview, a person with no role](screens/overview-no-role/README.md), [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md), [Messages, nothing matches](screens/messages-empty/README.md), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md), [Messages, the API refuses the request](screens/messages-error/README.md), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md), [Messages, a person with no role](screens/messages-no-role/README.md), [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md), [Message, unknown id](screens/message-not-found/README.md), [Message, a person with no role](screens/message-no-role/README.md), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md), [Send probe, a person with no role](screens/probe-no-role/README.md), [Account](screens/account/README.md), [Change password, wrong current password](screens/account-err-current/README.md), [Change password, the two do not match](screens/account-err-mismatch/README.md), [Change password, saved (answer simulated)](screens/account-saved/README.md), [Account, linking single sign-on refused](screens/account-err-sso/README.md), [Account, single sign-on linked](screens/account-sso-linked/README.md), [Users](screens/admin-users/README.md), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md), [Roles](screens/admin-roles/README.md), [More sheet](screens/more-sheet/README.md)
 
 ### CG-32
@@ -307,7 +319,7 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 - **Seen:** At 1920 px Account is a 448 px column at the left edge of a 1695 px area, Users stretches from edge to edge, and Add user is a centred 920 px block with 920 px wide text fields. Send probe inherits the last from FormFrame.
 - **Why it matters:** The eye has to travel across blank space to match a person with an action. Tenants inherit no width from the shell, so each invents its own.
-- **Fix:** A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users, Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left. In commsgun: Overview, Messages and Message need CG-09.
+- **Fix:** A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users left, its note under the title as P14 has it (owner decision, 2026-12-17); Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left. In commsgun: Overview, Messages and Message need CG-09.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:153; ui/packages/tenant-kit-ui/src/lib/patterns/FormFrame.svelte
 - **Same cause as:** KIT-06
 - **Screens:** [Account](screens/account/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (desktop-1280-light), [Users](screens/admin-users/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (desktop-1280-light), [Roles](screens/admin-roles/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light)
@@ -325,22 +337,24 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-39
 
-**The overview destroys itself when the connection drops** · state · this repository · **open**
+**The overview destroys itself when the connection drops** · state · this repository · **fixed**
 
 - **Seen:** With the network off, the refresh that runs by itself every 30 seconds replaces the page with "500 Internal Error", two unstyled lines in the corner. The numbers, the range and the navigation are gone. 32 seconds after the network came back it was still there. Refresh and a range chip do the same.
 - **Why it matters:** The operator did nothing: a phone in a lift or a laptop that wakes up is enough. A dashboard left open then says that the server is broken, and goes on saying it, until someone reloads it by hand.
 - **Fix:** The timer and Refresh first send HEAD /account, which passes the same session check as the reload. Rejected: nothing is reloaded, the numbers stay and the line under the title says "Last hour · updated 09:38. No connection." An answer of 5xx: "The server is not responding." The next tick tries again. Tried on the bench: 200 in 14 ms, 503 with the API unreachable, rejected with the network off. /healthz/api is not the test for this: it also fails when only the sending worker has stalled, and then the numbers are needed most. A range chip pressed without a connection still ends on the error page, which CG-32 gives a "Try again".
 - **Code:** ui/src/routes/(app)/+page.svelte:35 (refresh, invalidateAll)
+- **Resolution:** Built. Two cases still end on the error page: a connection lost between the try and the reload, and a range chip pressed offline (CG-32).
 - **Screens:** [Overview, refreshed with no connection](screens/overview-err-offline/README.md)
 
 ### CG-48
 
-**West of UTC the 30 day chart shows every bar under the day before** · content · this repository · **open**
+**West of UTC the 30 day chart shows every bar under the day before** · content · this repository · **fixed**
 
 - **Seen:** Bars of a day are UTC days, but their labels are written in the browser's zone. With the browser set to New York the last bar, 23 December, reads 12-22, on the axis and in Chart data, over "Times in EST". The pictures were taken in Madrid, where the label is right.
 - **Why it matters:** The operator looks for the cause on the wrong day.
 - **Fix:** bucketLabel writes a bucket of a day or more in UTC, and the card says "Messages per day, days in UTC" (CG-07). Shorter buckets stay in the browser's zone.
 - **Code:** ui/src/lib/time.ts (bucketLabel); ui/src/lib/components/OutcomeChart.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, 30 days](screens/overview-30d/README.md)
 
 ### CG-64
@@ -385,118 +399,130 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 - **Fix:** One more outcome, in the words "No answer. We can't tell whether it worked. Check before you try again.", for a save and for Disable or Revoke alike. saveFailure also returns which outcome it is, so that a form whose second try does no harm (a setting, a delete) can say so instead: there is nothing to check. saveFailure (KIT-66) uses it only where it is true. It reads `result.status`, or else the status that the error carries: a request of the browser that failed (500 without a status of its own) is "no answer", or "no connection" when the device was offline as the button was pressed, a value that every caller reads at that moment; 502 and 504 are "no answer"; 503 keeps "this wasn't saved". On the server only DeadlineExceeded changes: errors.ts answers 504 with this sentence, which a form that returns fail(status, message) then shows by itself, with or without JavaScript. The session check keeps 503 for its own time limit, because the action has not run. The error page and the add-screen skill treat 504 like 503, and Sign in says for both what KIT-11 has where nothing was being saved. Accepted: a call that breaks because the API was stopped keeps 503, although it may have been stored in the milliseconds between the commit and the answer. After every "No answer", a refusal with status 504 included, the list must show what is stored. One principle: a lost answer loads what a stored one would have loaded, and never replaces a typed value. The caller decides whether to load, and the package has one function for it, loadAgain(). That one knows two things by itself, both by registration: it waits for an open FormSheet, and does nothing on a page in FormFrame. It is called for the page under a FormSheet when that sheet closes and a save in it got no answer, whatever its alert says by then; and by an action whose success refreshes the page it stands on (Disable, Enable, roles, Revoke, Sign out of a device). It is not called by a form that is open as a page, because its success would have left the page; nor by a form whose fields are drawn from the page's data, because a second Save sets the same values, unless that Save would be refused without the load, as with a version (trackstand TS-12). loadAgain calls refreshAll (invalidateAll, which the generated pages and the skill use today, resets page.state and so closes an open sheet), waits while a FormSheet is open, as registerSheet knows it (Roles, More and dialogs do not count), and is dropped when the person goes to another page. It does nothing on a page in FormFrame, which registers itself (KIT-38), so that an Undo tapped there does not replace what is typed. A sheet or a form page that holds a list of its own gives its own load, loadAgain(load): that one neither waits for the sheet nor is skipped, keeps what is typed itself, and still starts only after the question below. A load of a sheet's own is dropped when that sheet closes, or it would open the sheet again over the next one; the page under it loads then, as after any save without an answer. The caller does not await it: busy ends with the answer. Undo and savedAs with after: "stay" load through it too, also after an answer: today they load at once, and what was typed in an open sheet can be lost (happybabytracker HB-86). An action that loads shows its "no answer" itself, a refusal with status 504 included, and does not put it into page.form, because the load clears that. (A page's form prop stays.) A toast never waits for a load: UsersScreen takes the outcome from its callbacks (onDisable and onEnable may return a promise of it) and not from the changed list. An Undo without an answer offers no "Try again" (KIT-38): the Undo of a delete adds the entry anew, and a second one would add it twice. Any of these loads starts only when GET /api/session (KIT-66) has answered 200, because a load without a connection would put an error page in its place; without that the question is asked again after 5 s, at the `online` event and when the page becomes visible. A 401 ends the asking. A failure with status 500 or more is drawn without the summary's title "Check the fields with a message." (KIT-50). New access token adds: "If the token is in the list, revoke it and create another.", since its text was in the lost answer. Change password has nothing to check, so it adds: "If your current password is refused next time, the new one is already set." DESIGN 8.2 gets the row. A second Save that stores twice is KIT-61. Tests: drop the answer after the server stored it; refuse the connection; hold the API past its limit. UsersScreen's part is in ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte:204. In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason "unavailable" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome "no answer", with the words of CG-40. Its tests for the time limit change with it.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:259 to 262; ui/packages/tenant-kit-server/src/errors.ts:15, README.md:57, tests/errors.test.ts:13, auth.ts (currentUser); go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:47, :75; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:101; ui/design-system/DESIGN.md 8.2, 8.3; PATTERNS P6; the reload: go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl, account/tokens/new/+page.svelte.tmpl
 - **Same cause as:** KIT-67
+- **Resolution:** The probe’s part is built, see CG-40. Open: the kit’s forms.
 - **Screens:** [Add user sheet, the username is taken](screens/admin-users-add-err-taken/README.md)
 
 ## Minor
 
 ### CG-11
 
-**Two different numbers are called Failed** · content · this repository · **open**
+**Two different numbers are called Failed** · content · this repository · **fixed**
 
 - **Seen:** At 7 days the tile says Failed 15 ("incl. 3 expired") and the chart's legend, 400 px below, says Failed 12. At 30 days it is 54 and 43, at 24 hours 9 and 8. Complained is in the legend and in Errors by type but in no tile.
 - **Why it matters:** Two counts with one name make the reader doubt both.
 - **Fix:** The tile counts what the legend counts: Failed 12, with the note "+ 3 expired".
 - **Code:** ui/src/lib/components/StatTiles.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md)
 
 ### CG-12
 
-**Queued ignores the range and does not say so** · content · this repository · **open**
+**Queued ignores the range and does not say so** · content · this repository · **fixed**
 
 - **Seen:** In a range in January with no messages, five tiles show 0 and Queued shows 8. The value is what is waiting now.
 - **Why it matters:** It looks like eight messages stuck since January.
 - **Fix:** Label the tile "Queued now".
 - **Code:** ui/src/lib/components/StatTiles.svelte (queuedNow)
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md)
 
 ### CG-13
 
-**Numbers lead nowhere** · usability · this repository · **open**
+**Numbers lead nowhere** · usability · this repository · **fixed**
 
 - **Seen:** Errors by type, By app and the tiles are plain text. To see the messages of one app the operator opens Messages, opens Filters, picks the app and presses Apply. The one link, View messages, stands alone under the chart and looks like a label.
 - **Why it matters:** The overview raises a question and the answer is five steps away.
 - **Fix:** The rows of By app become 44 px links with a chevron, to Messages with the filters in use plus that app. The link carries the from and to of the overview's answer, which are rounded to whole bars, so that the list holds exactly the number that was pressed. While an error type filter is set the rows are plain text: the overview then counts the messages that ended with that error, and the list also finds those that had it in an earlier attempt. For provider_unavailable at 30 days that is 1 against 24. The other numbers stay text: they count when something happened, and the list goes by when a message was created. In the last hour "Bounced 4" would open a list of 1, and nine provider_unavailable attempts of a day a list of 4. The API does not change for this. View messages stays where it is, as an outline button, and one tap on a state there (CG-14) shows the failed ones.
 - **Code:** ui/src/lib/components/Breakdown.svelte; ui/src/routes/(app)/+page.svelte
+- **Resolution:** Built. The number and its list agree up to the API’s own limit of 31 days, where a longer range in an address is cut.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md)
 
 ### CG-14
 
-**The common filters are selects behind a disclosure** · consistency · this repository · **open**
+**The common filters are selects behind a disclosure** · consistency · this repository · **fixed**
 
 - **Seen:** State has eight values in a native select in a closed panel, so "show me what failed" takes four steps: open, pick, scroll, Apply.
 - **Why it matters:** DESIGN 4.4 (owner decision): a list filter is a chip. The range right above works that way.
 - **Fix:** On Messages the state is a row of chip links after Filters and Custom range, one tap and no Apply, like RangeChips: Any state, Failed, Bounced, Complained, Expired, Queued, Sending, Sent, Delivered. Any state takes it away again, so it is no chip among the active filters and does not count in "Filters · 2". The other filters stay in the Filters form, which carries the state in a hidden field: Apply builds the address from the fields of the form alone and would drop it. The Clear button of that form (clearHref in FilterForm.svelte) keeps the state on Messages too, as the Clear beside the chips does. On Overview State stays in the form, since the tiles and the chart already split by it.
 - **Code:** ui/src/lib/components/FilterForm.svelte; ui/src/routes/(app)/messages/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md)
 
 ### CG-15
 
-**A failed message looks like a delivered one in the list** · visual · this repository · **open**
+**A failed message looks like a delivered one in the list** · visual · this repository · **fixed**
 
 - **Seen:** Every row has the same grey badge with a lower-case word. In a page of 50 messages the failed, bounced and expired ones can only be found by reading each badge.
 - **Why it matters:** Finding failures is the point of the list. The badge may not carry a status colour (COMPONENTS 6), but the chart already has a colour for each outcome.
 - **Fix:** A 10 px swatch in the outcome's own token (--outcome-failed and so on) beside the badge and outside it, the same square as in the chart's legend. In the table of CG-04 it stands before the word in the State column. The word still says it. Only the five outcomes have a token: queued, sending and sent get none, and the table keeps the space so that the words line up.
 - **Code:** ui/src/lib/components/MessageList.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md)
 
 ### CG-16
 
-**Code names are shown as text** · content · this repository · **open**
+**Code names are shown as text** · content · this repository · **fixed**
 
 - **Seen:** provider_rejected, invalid_recipient and sender_not_verified in Errors by type, in rows and in filters; "retryable · provider_unavailable · HTTP 503 · service_unavailable" in attempts; "15000 ms"; "Bucket" as a column; states in lower case next to "Email" and "SMS".
 - **Why it matters:** DESIGN 9.3: name things by what the user knows. ProviderUsage already turns its pause reasons into sentences, so the app speaks in two voices.
 - **Fix:** One map of labels beside CHANNEL_LABELS: "Refused by the provider", "Provider unavailable", "Timed out", and states with a capital. Durations as "15 s". The raw code and the HTTP status stay on the message page, in the attempt's detail. "Bucket" becomes "Time".
 - **Code:** ui/src/lib/types.ts; ui/src/lib/components/Breakdown.svelte; ui/src/lib/components/StateBadge.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md), [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md)
 
 ### CG-17
 
-**The time zone is repeated on every time** · redundancy · this repository · **open**
+**The time zone is repeated on every time** · redundancy · this repository · **fixed**
 
 - **Seen:** "GMT+1" is on all 50 rows of the list and 13 times on the page of a message with eight attempts, each with the full date and seconds.
 - **Why it matters:** It is the longest part of the time and the same everywhere, so it hides the digits that differ. DESIGN 9.7: state the zone once on the page. PATTERNS P5: a time list is grouped by day.
 - **Fix:** One format for the times of the app: "09:37", with "22 Dec" before it where the day is not clear, and the year only when it is not this year. The list has day headings ("Today", "22 Dec"; in the table of CG-04 a row across all columns) and ends with one line, "Times are in Central European Time": the name of the zone and not its offset, because in a list of 30 days the offset can change. The message page has the same line at the end of its Timeline card. It shows the date on the first time and again wherever the day changes, so that Created 23 Dec, 09:30:46 and Expires 24 Dec, 09:30:46 stay apart, and keeps the seconds. Before the script runs, times and day headings are both in UTC and the line says UTC; they switch together, as LocalTime does today.
 - **Code:** ui/src/lib/time.ts (formatLocal, formatCompact, zoneName); ui/src/lib/components/LocalTime.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md), [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md)
 
 ### CG-18
 
-**The message page shows its times twice** · redundancy · this repository · **open**
+**The message page shows its times twice** · redundancy · this repository · **fixed**
 
 - **Seen:** Created, Sent and Final in the details are the same instants as Enqueued, Sent and Delivered in Timeline, under other names. A delivered message also lists "Error type" with only a dash. A held message has "Next attempt", although it is not tried again while it is held.
 - **Why it matters:** Two names for one moment make the reader check whether they differ. On a phone it adds three fields and a card to scroll past.
 - **Fix:** Timeline keeps the instants, with Expires or Next attempt as its last step, and no Next attempt while the message is held or when that time has passed: a message that was never tried has its creation time there. The details keep what is not a time, and leave out a field with no value.
 - **Code:** ui/src/routes/(app)/messages/[id]/+page.svelte (times, timeline)
+- **Resolution:** Built. Expires and Next attempt stand in the timeline in the order of time, so they are not always its last step.
 - **Screens:** [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md)
 
 ### CG-19
 
-**The refused custom range is not tied to its fields** · accessibility · this repository · **open**
+**The refused custom range is not tied to its fields** · accessibility · this repository · **fixed**
 
 - **Seen:** "From must be before To." appears under the line about the time zone. Neither field has aria-invalid, a description or a red border. Pressing Show range with both fields empty gives the same sentence.
 - **Why it matters:** A screen reader user on the field hears nothing wrong, and the sentence is false for an empty form. DESIGN 4.3 fixes how a refused field looks.
 - **Fix:** Pass the message to the To field as its error, and "Enter a date and time" to an empty field. Focus the first one.
 - **Code:** ui/src/lib/components/FilterForm.svelte (rangeError)
+- **Resolution:** Built as written.
 - **Screens:** [Overview, custom range refused](screens/overview-custom-refused/README.md)
 
 ### CG-20
 
-**A custom range over 30 days is cut without a word** · state · this repository · **open**
+**A custom range over 30 days is cut without a word** · state · this repository · **fixed**
 
 - **Seen:** From 1 October to 20 December is applied as 20 November to 20 December. The page shows 30 days of numbers and no notice; the field, opened again, holds the new date. Tried in the browser; the picture shows the form before anything is entered.
 - **Why it matters:** The operator compares two months and gets one.
 - **Fix:** Refuse it on the From field: "Choose 30 days or less. Messages are kept for 30 days." The constants already hold the limit. The form checks it before it leaves the page. Without JavaScript, or from a saved link, the range is still cut to the last 30 days before To, and the line under the title names the days that are shown (CG-01).
 - **Code:** ui/src/lib/filters.ts (resolveRange); ui/src/lib/components/FilterForm.svelte
+- **Resolution:** Built. The form allows one hour more, so that 30 calendar days across a change of the clocks pass. A longer range in an address is cut at 31 days and not 30: that is what the API counts for 30 days and some minutes (CG-13).
 - **Screens:** [Overview, Custom range open](screens/overview-custom-range/README.md)
 
 ### CG-21
 
-**The chart's table hides the failures** · layout · this repository · **open**
+**The chart's table hides the failures** · layout · this repository · **fixed**
 
 - **Seen:** On a phone the table shows 298 of 478 px. Bucket, Delivered and Complained are in view; Bounced, Failed and Expired are not. At 1280 px it shows 388 of 478 px. For 24 hours it has 52 rows, for 7 days 107, most cells 0.
 - **Why it matters:** The table is the accessible version of the chart. Its most useful columns need a sideways scroll at every width but one.
 - **Fix:** Two columns that always fit: the time, and the outcomes that happened, in words and in the legend's order ("3 delivered, 1 failed"). Zeros go.
 - **Code:** ui/src/lib/components/OutcomeChart.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, Chart data open](screens/overview-chart-data/README.md)
 
 ### CG-22
@@ -508,56 +534,62 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 - **Fix:** The line under the title becomes the range and the time: "Last hour · updated 09:38". It does not promise an interval, because the page does not refresh while a form is open or without JavaScript. Refresh becomes a 48 px icon button named "Refresh" beside the title (icon as in CG-10), busy until the answer arrives.
 - **Code:** ui/src/routes/(app)/+page.svelte (PageHeader, refresh)
 - **Same cause as:** KIT-23
+- **Resolution:** Built: the line under the title and the icon. Open: "Signed in as" stands at the foot of the page, because the kit’s generated tests read it on / (KIT-23).
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md)
 
 ### CG-23
 
-**Send probe has two entries that behave differently, and is the primary action** · consistency · this repository · **open**
+**Send probe has two entries that behave differently, and is the primary action** · consistency · this repository · **fixed**
 
 - **Seen:** The button on Overview opens a sheet over the page. The navigation entry of the same name leaves for a full page; its note leaves it 78 px in the More sheet, so its label breaks into two lines. The filled button makes the test tool the strongest element of a page about reading numbers. Both open something titled "Send a hello-world probe".
 - **Why it matters:** DESIGN principle 3: one pattern per job. From the navigation the operator loses the range and filters they had.
 - **Fix:** Keep the Overview button, as an outline button, and drop the entry from nav.ts. The page stays as the route for a new tab and for no JavaScript. The title becomes "Send probe", the name of the button (DESIGN 9.2).
 - **Code:** ui/src/lib/nav.ts; ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/probe/sheet.ts
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md), [More sheet](screens/more-sheet/README.md), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md), [Send probe, a person with no role](screens/probe-no-role/README.md)
 
 ### CG-24
 
-**A person with no role meets two wordings and controls that cannot work** · state · this repository · **open**
+**A person with no role meets two wordings and controls that cannot work** · state · this repository · **fixed**
 
 - **Seen:** Overview says "Your roles do not include reading messages."; Messages, a message and Send probe say "Your roles do not allow this". Messages keeps its range chips, Filters and Custom range above the refusal.
 - **Why it matters:** PATTERNS P10: a control that a role cannot use is not shown, with one sentence where its absence would confuse. Nobody is told what to ask for.
 - **Fix:** One sentence for the four pages: "Your account can sign in but cannot read messages. Ask an administrator for access." and on Send probe "… cannot send probes." No controls on Messages. The navigation keeps its entries: the layout is given the names of the roles and not the permissions, and without Overview the landing page would have no entry.
 - **Code:** ui/src/lib/components/ApiError.svelte; ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/messages/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, a person with no role](screens/overview-no-role/README.md), [Messages, a person with no role](screens/messages-no-role/README.md), [Message, a person with no role](screens/message-no-role/README.md), [Send probe, a person with no role](screens/probe-no-role/README.md)
 
 ### CG-25
 
-**The empty list does not say what to do** · state · this repository · **open**
+**The empty list does not say what to do** · state · this repository · **fixed**
 
 - **Seen:** "No messages match these filters" stands alone. It also appears when no filter is set and the range is simply quiet.
 - **Why it matters:** With the default of one hour an empty list is common on a quiet day. DESIGN 6: an empty state is one sentence and the action that fills it.
 - **Fix:** With a filter or a state: "No messages match these filters" and Clear filters, which here takes the state away too. With none: "No messages in this range" and Show the last 30 days, which is left out when that is the range.
 - **Code:** ui/src/lib/components/MessageList.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Messages, nothing matches](screens/messages-empty/README.md), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md)
 
 ### CG-26
 
-**The first tile breaks its label in two at 768 px** · visual · this repository · **open**
+**The first tile breaks its label in two at 768 px** · visual · this repository · **fixed**
 
 - **Seen:** At 768 px the six tiles share one row and "Delivered" breaks into "Delivere" and "d", which pushes its number a line below the other five. At 800 px it fits.
 - **Why it matters:** It is the first number on the page on an upright tablet.
 - **Fix:** Six columns from 1024 px and three below it; the grid already has three on a phone and in the desktop column.
 - **Code:** ui/src/lib/components/StatTiles.svelte (md:grid-cols-6)
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (tablet-768-light), [Overview, 24 hours](screens/overview-24h/README.md) (tablet-768-light), [Overview, 7 days](screens/overview-7d/README.md) (tablet-768-light), [Overview, 30 days](screens/overview-30d/README.md) (tablet-768-light), [Overview, a range with no messages](screens/overview-empty/README.md) (tablet-768-light), [Overview, Filters open](screens/overview-filters/README.md) (tablet-768-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (tablet-768-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (tablet-768-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (tablet-768-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (tablet-768-light), [Overview, email provider paused](screens/overview-paused/README.md) (tablet-768-light)
 
 ### CG-28
 
-**Failed sections name the API and not what is missing** · content · this repository · **open**
+**Failed sections name the API and not what is missing** · content · this repository · **fixed**
 
 - **Seen:** "The delivery API returned an error" or "is not responding", with "Retry" where the design system says "Try again". When both sections of Overview fail the same alert stands there twice and neither says whether totals or provider usage are missing. In Filters it stands between two fields, without a retry, while the list behind it has loaded. Two retries do not help: with a page address that is not valid the same request fails again, and in the probe sheet Retry closes the sheet and opens the Send probe page, so the range behind it is lost.
 - **Why it matters:** The operator asked for numbers or messages. The sentence is about a part of the system, and in Filters it is not true of the page.
 - **Fix:** The caller names the section: "Couldn't load the totals. Try again in a moment." with "Try again". If everything fails, one alert. In Filters a hint under the two fields: "The list of apps couldn't be loaded. Type the name." For a refused cursor (the API answers 400, which section() can tell apart with one more reason) the action is Newest. When the API is only out of reach it is Try again, which keeps the page the operator was on. In the probe sheet Try again loads the choices again inside the sheet.
 - **Code:** ui/src/lib/components/ApiError.svelte; ui/src/lib/components/FilterForm.svelte:131; ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/probe/+page.svelte (retryHref)
+- **Resolution:** Built. Where the fix gives no text it was written: the hint for the error type, "the choices", and the names of some errors.
 - **Screens:** [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md), [Messages, the API refuses the request](screens/messages-error/README.md), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md), [Send probe sheet, its choices cannot be loaded (answer changed in the browser)](screens/probe-err-options/README.md)
 
 ### CG-38
@@ -573,12 +605,13 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-40
 
-**A probe that was not sent is a line of red text with words of its own** · consistency · this repository · **open**
+**A probe that was not sent is a line of red text with words of its own** · consistency · this repository · **fixed**
 
 - **Seen:** "The API is unavailable. Try again.", "The probe could not be sent." and the limits are a red paragraph between the last field and the buttons. In the Add user sheet of the same app a failure is a bordered alert at the top with a bold lead. With no connection the sentence is the general one and does not name the cause.
 - **Why it matters:** DESIGN 8.1 and 8.2 fix how a failed write looks and what it says, so that people know it at a glance in every app.
 - **Fix:** The kit's Alert at the top of the sheet for every outcome that is not a field: "Couldn't send." and the reason. No connection: "No connection, so this wasn't sent. Try again when you're back online." Server: "Something went wrong on our side and this wasn't sent. Try again in a moment." No answer: "No answer. This may not be sent. Send again." without "Couldn't send."; a second Send does no harm, because an unchanged probe keeps its key. The limits and the changed provider keep their sentences. The alert speaks (it has role="alert"), and the live region above the buttons keeps only "Probe queued." and "Probe accepted and held.", so nothing is said twice.
 - **Code:** ui/src/routes/(app)/probe/+page.svelte:154; ui/src/lib/probe.ts
+- **Resolution:** Built. "No answer" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and 500, 502 or 504 from a proxy. That includes the app’s own call to the API, the part of CG-77 about the probe. Reopened after "No answer", the sheet keeps the address and the key, while the overview stays open. If it is closed during a send, the answer is not shown.
 - **Screens:** [Send probe sheet, the provider changed since the sheet opened](screens/probe-err-stale/README.md), [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md), [Send probe sheet, the app has no sender (answer simulated)](screens/probe-err-sender/README.md), [Send probe sheet, the API is unreachable (answer simulated)](screens/probe-err-unavailable/README.md), [Send probe sheet, the server fails (answer simulated)](screens/probe-err-failed/README.md), [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md), [Send probe sheet, rate limited](screens/probe-rate-limited/README.md)
 
 ### CG-42
@@ -638,12 +671,13 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-49
 
-**The two breakdowns do not say what they count** · content · this repository · **open**
+**The two breakdowns do not say what they count** · content · this repository · **fixed**
 
 - **Seen:** At 24 hours Errors by type adds up to 40, beside Failed 9, Bounced 7 and Complained 1. In the last hour By app adds up to 49 while Sent is 35. The first counts attempts that failed, plus messages that bounced, expired or drew a complaint; the second counts messages accepted from each app, sent or not.
 - **Why it matters:** The totals do not match any tile, so the reader doubts the page or takes 40 errors for 40 lost messages.
 - **Fix:** A description in each card. Errors by type: "Failed attempts, and messages that bounced, expired or drew a complaint". By app becomes "Messages by app": "Accepted in this range, sent or not".
 - **Code:** ui/src/lib/components/Breakdown.svelte; ui/src/routes/(app)/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md)
 
 ### CG-51
@@ -870,22 +904,24 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-27
 
-**After the probe was sent, Send sends another one and Cancel closes** · content · this repository · **open**
+**After the probe was sent, Send sends another one and Cancel closes** · content · this repository · **fixed**
 
 - **Seen:** After "Probe queued." the sheet still ends with a filled Send and Cancel. The address is still there and the form has a new key, so a second press sends a second probe.
 - **Why it matters:** Cancel beside a message that has just left suggests that it can be called back, and a second press looks like a repeat of the first.
 - **Fix:** After an answer of queued or held Send goes and the other button reads Close. The focus is on Send at that moment, so it moves to Close. Send returns when the type or the address is changed. FormCancel needs a label for that, or the sheet uses its own outline button with closeDrawer.
 - **Code:** ui/src/routes/(app)/probe/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Send probe sheet, queued](screens/probe-queued/README.md), [Send probe sheet, SMS accepted and held](screens/probe-held/README.md)
 
 ### CG-29
 
-**The app's own pages leave its name out of the document title** · consistency · this repository · **open**
+**The app's own pages leave its name out of the document title** · consistency · this repository · **fixed**
 
 - **Seen:** "Overview", "Messages", "Message", "Not found" and "Send a hello-world probe", next to "Users · commsgun" and "Account · commsgun".
 - **Why it matters:** Several of these apps run side by side in browser tabs, and each has an Overview or a home.
 - **Fix:** Use appName in the title of these pages, as the generated pages do.
 - **Code:** ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/messages/+page.svelte; ui/src/routes/(app)/messages/[id]/+page.svelte, +error.svelte; ui/src/routes/(app)/probe/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md), [Overview, a person with no role](screens/overview-no-role/README.md), [Messages, last hour (the default)](screens/messages/README.md), [Messages, 30 days, first page](screens/messages-30d/README.md), [Messages, 30 days, an older page](screens/messages-older/README.md), [Messages, Filters open](screens/messages-filters/README.md), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md), [Messages, nothing matches](screens/messages-empty/README.md), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md), [Messages, the API refuses the request](screens/messages-error/README.md), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md), [Messages, a person with no role](screens/messages-no-role/README.md), [Message, delivered](screens/message-delivered/README.md), [Message, sent and not confirmed yet](screens/message-sent/README.md), [Message, waiting for its sixth attempt](screens/message-retrying/README.md), [Message, SMS held with no provider](screens/message-held/README.md), [Message, failed after eight attempts](screens/message-failed/README.md), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md), [Message, refused by the provider](screens/message-refused/README.md), [Message, bounced](screens/message-bounced/README.md), [Message, marked as spam by the recipient](screens/message-complained/README.md), [Message, expired after two attempts](screens/message-expired/README.md), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md), [Message, unknown id](screens/message-not-found/README.md), [Message, a person with no role](screens/message-no-role/README.md), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md), [Send probe, a person with no role](screens/probe-no-role/README.md)
 
 ### CG-47
@@ -901,12 +937,13 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-50
 
-**The probe sheet says twice that an SMS will be held** · redundancy · this repository · **open**
+**The probe sheet says twice that an SMS will be held** · redundancy · this repository · **fixed**
 
 - **Seen:** With SMS chosen, "No provider: held, not delivered" stands in the option, and under the options "No SMS provider is configured. The message will be accepted and held, not delivered."
 - **Why it matters:** The second sentence takes two lines above the field and adds nothing.
 - **Fix:** Keep the line in the option and drop the paragraph.
 - **Code:** ui/src/routes/(app)/probe/+page.svelte
+- **Resolution:** Built as written.
 - **Screens:** [Send probe sheet, SMS accepted and held](screens/probe-held/README.md), [Send probe sheet, rate limited](screens/probe-rate-limited/README.md), [Send probe sheet, phone number refused](screens/probe-err-phone/README.md)
 
 ### CG-71

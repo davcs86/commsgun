@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, fakeEvent, refuse } from '../../../lib/testing/api.js';
+import { fakeApi, fakeEvent, hang, refuse, type Handler } from '../../../lib/testing/api.js';
 import { elements, textOf } from '../../../lib/testing/html.js';
 import type { ProbeResult } from '../../../lib/probe.js';
 
@@ -44,22 +44,38 @@ describe('the probe page', () => {
 		expect(body).toContain('action="/probe"');
 	});
 
-	it('with the probes down says the API is not responding, with Retry, and offers no form', () => {
+	it('with the choices down says that they are missing, with Try again, and offers no form', () => {
 		const body = page({ ok: false, reason: 'unavailable' });
-		expect(textOf(body)).toContain('The delivery API is not responding Retry');
+		expect(textOf(body)).toContain(
+			"Couldn't load the choices. Try again in a moment. Try again"
+		);
 		expect(elements(body, 'a')).toContainEqual(expect.objectContaining({ href: '/probe' }));
 		expect(body).not.toContain('action="/probe"');
 	});
 
 	it('a send the API did not answer says so, and the form stays to send again', () => {
 		const text = answered({ kind: 'unavailable' });
-		expect(text).toContain('The API is unavailable. Try again.');
-		expect(text).toContain('Send');
+		expect(text).toContain(
+			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment. Sends a fixed"
+		);
+		expect(text).toMatch(/ Send Cancel$/);
 	});
 
 	it('an app without a default sender is reported', () => {
 		expect(answered({ kind: 'invalid', field: 'from' })).toContain(
-			'App ops has no default sender configured.'
+			"Couldn't send. App ops has no default sender configured."
+		);
+	});
+
+	it('a probe that was sent has Close where Cancel was; without JavaScript Send stays, for another one', () => {
+		const text = answered({ kind: 'queued', messageId: 'm-1', held: false });
+		expect(text).toMatch(/ Probe queued\. View message Send Close$/);
+		expect(text).not.toContain("Couldn't send");
+	});
+
+	it('an account that may not send probes is told so', () => {
+		expect(textOf(page({ ok: false, reason: 'forbidden' }))).toContain(
+			'Your account can sign in but cannot send probes. Ask an administrator for access.'
 		);
 	});
 });
@@ -74,22 +90,79 @@ describe('the probe server', () => {
 		expect(back.options).toMatchObject({ ok: true, data: { app: 'ops', available: true } });
 	});
 
-	it('a send the network failed is unavailable and keeps its key, so sending again is the same probe', async () => {
-		const key = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
-		const form = { channel: 'email', to: 'me@example.com', key, provider_email: 'fake' };
+	const key = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
+	const form = { channel: 'email', to: 'me@example.com', key, provider_email: 'fake' };
+	const post = () => actions.default(fakeEvent('/probe', { form }) as never);
+	// As Node's fetch rejects: what happened to the connection is the cause's code.
+	const network = (code: string, message = 'fetch failed') => () => {
+		throw new TypeError(message, { cause: Object.assign(new Error(code), { code }) });
+	};
+
+	it.each([
+		'ECONNREFUSED',
+		'ENOTFOUND',
+		'EAI_AGAIN',
+		'EHOSTUNREACH',
+		'ENETUNREACH',
+		'UND_ERR_CONNECT_TIMEOUT'
+	])('a send without a connection to the API (%s) was not sent', async (code) => {
+		at.api = fakeApi({ SendProbe: network(code) }).api;
+		expect(await post()).toMatchObject({
+			status: 503,
+			data: { key, result: { kind: 'unavailable' } }
+		});
+	});
+
+	it.each<[string, Handler]>([
+		['a closed connection', network('UND_ERR_SOCKET')],
+		['a reset connection', network('ECONNRESET')],
+		['an answer that was cut off', network('UND_ERR_SOCKET', 'terminated')],
+		['an answer that is not the API\'s', () => new Response('Bad gateway', { status: 502 })],
+		['an answer without a message', () => ({ requestId: 'r1', messageIds: [] })]
+	])('a send that may have arrived has no answer: %s', async (_name, answer) => {
+		at.api = fakeApi({ SendProbe: answer }).api;
+		expect(await post()).toMatchObject({
+			status: 503,
+			data: { key, result: { kind: 'no_answer' } }
+		});
+	});
+
+	it('a send the API was too slow to answer has no answer', async () => {
+		vi.useFakeTimers();
+		try {
+			at.api = fakeApi({ SendProbe: () => hang }).api;
+			const answer = post();
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(await answer).toMatchObject({
+				status: 503,
+				data: { key, result: { kind: 'no_answer' } }
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('a send the API refused was not sent, whatever its reason', async () => {
+		for (const [code, status, kind] of [
+			['unavailable', 503, 'unavailable'],
+			['internal', 500, 'error']
+		] as const) {
+			at.api = fakeApi({ SendProbe: () => refuse(code) }).api;
+			expect(await post()).toMatchObject({ status, data: { key, result: { kind } } });
+		}
+	});
+
+	it('a send the network failed keeps its key, so sending again is the same probe', async () => {
 		let up = false;
 		const fake = fakeApi({
-			SendProbe: () => {
-				if (!up) throw new TypeError('fetch failed');
-				return { requestId: 'r1', messageIds: ['m-1'], held: false };
-			}
+			SendProbe: () =>
+				up ? { requestId: 'r1', messageIds: ['m-1'], held: false } : network('ECONNRESET')()
 		});
 		at.api = fake.api;
-		const failed = await actions.default(fakeEvent('/probe', { form }) as never);
-		expect(failed).toMatchObject({ status: 503, data: { key, result: { kind: 'unavailable' } } });
+		expect(await post()).toMatchObject({ data: { key } });
 
 		up = true;
-		const sent = await actions.default(fakeEvent('/probe', { form }) as never);
+		const sent = await post();
 		expect(sent).toMatchObject({ result: { kind: 'queued', messageId: 'm-1', held: false } });
 		expect((sent as { key: string }).key).not.toBe(key);
 		expect(fake.calls.map((c) => c.headers.get('idempotency-key'))).toEqual([key, key]);

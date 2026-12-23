@@ -35,6 +35,7 @@ const iso = (t: Timestamp | undefined) => (t ? timestampDate(t).toISOString() : 
 const num = (n: bigint | undefined) => (n === undefined ? 0 : Number(n));
 
 const REASONS: Record<number, FailReason> = {
+	400: 'invalid',
 	403: 'forbidden',
 	404: 'not_found',
 	503: 'unavailable'
@@ -56,16 +57,33 @@ export async function section<R, T>(
 	} catch (err) {
 		const status = toHttpError(err).status;
 		const reason = REASONS[status] ?? 'error';
-		if (reason === 'unavailable' || reason === 'error') logFailure(rpc, status);
+		if (reason !== 'forbidden' && reason !== 'not_found') logFailure(rpc, status);
 		return { ok: false, reason };
 	}
 }
 
-/** A refused SendProbe as the probe's outcome mapping reads it. */
+// The codes of a connection that was never made; after any other failure the API may have the request.
+const NOT_CONNECTED: unknown[] = [
+	'ECONNREFUSED',
+	'ENOTFOUND',
+	'EAI_AGAIN',
+	'EHOSTUNREACH',
+	'ENETUNREACH',
+	'UND_ERR_CONNECT_TIMEOUT'
+];
+
+// fetch gives the network's error as the cause of its own, and Connect gives fetch's as the cause of its own.
+function unanswered(err: unknown): boolean {
+	const e = err as { isWireError?: boolean; cause?: { cause?: { code?: unknown } } };
+	return !e.isWireError && !NOT_CONNECTED.includes(e.cause?.cause?.code);
+}
+
+/** A failed SendProbe as the probe's outcome mapping reads it. */
 export function probeRefusal(err: unknown): ProbeRefusal {
 	const r = refusalOf(err);
 	return {
 		status: toHttpError(err).status,
+		unanswered: unanswered(err),
 		name: r?.name,
 		field: r?.field,
 		quota: r?.quota,

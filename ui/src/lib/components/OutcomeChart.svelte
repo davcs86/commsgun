@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Card, Collapsible, Table } from '@hom3lab/tenant-kit-ui';
-	import { OUTCOMES, OUTCOME_LABELS, buckets, emptyText, type Outcome } from '../outcomes.js';
-	import { bucketLabel } from '../time.js';
-	import type { Stats } from '../types.js';
-	import ZoneName from './ZoneName.svelte';
+	import { DAY_SECONDS } from '../constants.js';
+	import { OUTCOMES, buckets, emptyText, type Bucket, type Outcome } from '../outcomes.js';
+	import { barText, bucketLabel, byDay, clock, dayTime, zoneName } from '../time.js';
+	import { STATE_LABELS, type Stats } from '../types.js';
+	import { pageZone } from '../zone.svelte.js';
+	import DayRow from './DayRow.svelte';
+	import OutcomeSwatch from './OutcomeSwatch.svelte';
 
-	let { stats }: { stats: Stats } = $props();
+	let { stats, now }: { stats: Stats; now: Date } = $props();
 	const id = $props.id();
 
 	// Category hues (COMPONENTS §11, §12), defined beside the palette in routes/layout.css.
@@ -17,27 +19,18 @@
 		failed: 'fill-(--outcome-failed)',
 		expired: 'fill-(--outcome-expired)'
 	};
-	const SWATCH: Record<Outcome, string> = {
-		delivered: 'bg-(--outcome-delivered)',
-		complained: 'bg-(--outcome-complained)',
-		bounced: 'bg-(--outcome-bounced)',
-		failed: 'bg-(--outcome-failed)',
-		expired: 'bg-(--outcome-expired)'
-	};
 
-	let hydrated = $state(false);
-	onMount(() => {
-		hydrated = true;
-	});
-
+	const zone = pageZone();
 	const data = $derived(buckets(stats));
 	const empty = $derived(emptyText(stats.totals));
+	const bar = $derived(barText(stats.bucketSeconds));
 	const summary = $derived(
-		`Outcomes per bucket: ${OUTCOMES.map((k) => `${OUTCOME_LABELS[k]} ${stats.totals[k]}`).join(', ')}`
+		`Outcomes per ${bar}: ${OUTCOMES.map((k) => `${STATE_LABELS[k]} ${stats.totals[k]}`).join(', ')}`
 	);
-	// Before hydration the server renders UTC; then the browser's zone.
+	const range = $derived((Date.parse(stats.to) - Date.parse(stats.from)) / 1000);
+	const daily = $derived(stats.bucketSeconds >= DAY_SECONDS);
 	const label = (t: number) =>
-		bucketLabel(new Date(t), stats.bucketSeconds, hydrated ? undefined : 'UTC');
+		bucketLabel(new Date(t), stats.bucketSeconds, range, now, zone.current);
 
 	const peak = $derived(Math.max(1, ...data.map((b) => OUTCOMES.reduce((s, k) => s + b[k], 0))));
 	const bars = $derived(
@@ -50,50 +43,74 @@
 			});
 		})
 	);
+	// The first, the middle and the last bar; a range of 24 hours ends on another day than it starts.
 	const ticks = $derived(
 		data.length === 0
 			? []
-			: [...new Set([0, Math.floor((data.length - 1) / 2), data.length - 1])].map((i) => data[i].t)
+			: [...new Set([0, Math.floor((data.length - 1) / 2), data.length - 1])].map((i) => {
+					const edge = i === 0 || i === data.length - 1;
+					return range === DAY_SECONDS && edge
+						? dayTime(new Date(data[i].t), now, zone.current)
+						: label(data[i].t);
+				})
 	);
 	const rows = $derived(data.filter((b) => OUTCOMES.some((k) => b[k] > 0)));
+	const inWords = (b: Bucket) =>
+		OUTCOMES.filter((k) => b[k] > 0)
+			.map((k) => `${b[k]} ${k}`)
+			.join(', ');
 </script>
+
+{#snippet tableRows(of: Bucket[], time: (t: number) => string)}
+	{#each of as b (b.t)}
+		<Table.Row>
+			<Table.Head scope="row" class="tabular-nums">{time(b.t)}</Table.Head>
+			<Table.Cell class="w-full wrap-anywhere">{inWords(b)}</Table.Cell>
+		</Table.Row>
+	{/each}
+{/snippet}
 
 <Card.Root role="region" aria-labelledby={id}>
 	<Card.Header>
 		<Card.Title {id}>Outcomes</Card.Title>
+		<Card.Description>
+			Messages per {bar}, {daily ? 'days in UTC' : zoneName(zone.current)}
+		</Card.Description>
 	</Card.Header>
 	<Card.Content data-testid="outcome-chart" class="flex flex-col gap-3">
 		{#if empty || data.length === 0}
 			<p class="py-8 text-center text-muted-foreground">{empty ?? 'No messages in this range'}</p>
 		{:else}
-			<div>
+			<div
+				class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-(length:--font-size-meta-sm) text-muted-foreground tabular-nums"
+			>
+				<div aria-hidden="true" class="flex flex-col items-end justify-between leading-none">
+					<span>{peak}</span>
+					<span>0</span>
+				</div>
 				<svg
 					role="img"
 					aria-label={summary}
 					viewBox="0 0 {data.length} 100"
 					preserveAspectRatio="none"
-					class="block h-40 w-full border-b"
+					class="block h-40 w-full border-y"
 				>
 					{#each bars as bar (bar.key)}
 						<rect x={bar.x} y={bar.y} width="0.8" height={bar.h} class={FILL[bar.outcome]} />
 					{/each}
 				</svg>
-				<div
-					aria-hidden="true"
-					class="mt-1 flex justify-between gap-2 text-(length:--font-size-meta-sm) text-muted-foreground tabular-nums"
-				>
-					{#each ticks as t (t)}<span>{label(t)}</span>{/each}
+				<div aria-hidden="true" class="col-start-2 mt-1 flex justify-between gap-2">
+					{#each ticks as tick, i (i)}<span>{tick}</span>{/each}
 				</div>
 			</div>
-			<p class="text-(length:--font-size-meta) text-muted-foreground">Times in <ZoneName /></p>
 			<ul
 				aria-label="Totals"
 				class="flex flex-wrap gap-x-4 gap-y-1 text-(length:--font-size-meta) text-muted-foreground"
 			>
 				{#each OUTCOMES as k (k)}
 					<li class="flex items-center gap-1.5">
-						<span aria-hidden="true" class="size-2.5 rounded-xs {SWATCH[k]}"></span>
-						{OUTCOME_LABELS[k]}
+						<OutcomeSwatch state={k} />
+						{STATE_LABELS[k]}
 						<span class="font-(--control-weight) text-foreground tabular-nums">
 							{stats.totals[k]}
 						</span>
@@ -103,23 +120,23 @@
 			<Collapsible.Root>
 				<Collapsible.Trigger>Chart data</Collapsible.Trigger>
 				<Collapsible.Content>
-					<Table.Root label="Outcomes per bucket">
+					<Table.Root label="Outcomes per {bar}">
 						<Table.Header>
 							<Table.Row>
-								<Table.Head>Bucket</Table.Head>
-								{#each OUTCOMES as k (k)}<Table.Head>{OUTCOME_LABELS[k]}</Table.Head>{/each}
+								<Table.Head>Time</Table.Head>
+								<Table.Head>Outcomes</Table.Head>
 							</Table.Row>
 						</Table.Header>
-						<Table.Body>
-							{#each rows as b (b.t)}
-								<Table.Row>
-									<Table.Head scope="row">{label(b.t)}</Table.Head>
-									{#each OUTCOMES as k (k)}
-										<Table.Cell class="tabular-nums">{b[k]}</Table.Cell>
-									{/each}
-								</Table.Row>
+						{#if daily}
+							<Table.Body>{@render tableRows(rows, label)}</Table.Body>
+						{:else}
+							{#each byDay(rows, (b) => new Date(b.t), now, zone.current) as group, i (i)}
+								<Table.Body>
+									<DayRow day={group.day} columns={2} />
+									{@render tableRows(group.items, (t) => clock(new Date(t), zone.current))}
+								</Table.Body>
 							{/each}
-						</Table.Body>
+						{/if}
 					</Table.Root>
 				</Collapsible.Content>
 			</Collapsible.Root>

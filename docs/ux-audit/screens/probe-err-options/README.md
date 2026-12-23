@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-28](../../README.md#cg-28) Failed sections name the API and not what is missing | open |
+| minor | [CG-28](../../README.md#cg-28) Failed sections name the API and not what is missing | fixed |
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
 
 ## Screenshots

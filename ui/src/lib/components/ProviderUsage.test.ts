@@ -44,12 +44,13 @@ describe('ProviderUsage', () => {
 			])
 		);
 		expect(text).toContain('100 / 100 today');
-		expect(text).toMatch(/Daily quota reached · resumes (\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} UTC/);
+		expect(text).toMatch(/Daily quota reached · resumes (\d{1,2} \w{3}( \d{4})?, )?\d{2}:\d{2}$/);
 	});
 
 	it('a provider paused for a rejected API key says so', () => {
 		const text = textOf(html([email({ pauseReason: 'auth', pausedUntil: RESUMES })]));
-		expect(text).toMatch(/Provider rejected the API key · resumes /);
+		expect(text).toMatch(/Provider rejected the API key · tries again /);
+		expect(text).not.toContain('resumes');
 	});
 
 	it('a provider at its own daily limit shows the local limit, not a quota', () => {
@@ -61,7 +62,7 @@ describe('ProviderUsage', () => {
 
 	it('mixed: a monthly quota with held messages, and a rate-limited provider without a day limit', () => {
 		const body = html([
-			email({ pauseReason: 'monthly_quota', held: 4 }),
+			email({ pauseReason: 'monthly_quota', pausedUntil: RESUMES, held: 4 }),
 			{
 				...email({ pauseReason: 'rate_limit', pausedUntil: RESUMES }),
 				channel: 'sms',
@@ -70,9 +71,10 @@ describe('ProviderUsage', () => {
 			}
 		]);
 		const text = textOf(body);
-		expect(text).toContain('Monthly quota reached');
+		expect(text).toMatch(/Monthly quota reached · tries again /);
+		expect(text).not.toContain('resumes');
 		expect(text).toContain('4 held');
-		expect(text).toMatch(/SMS fake-sms 12 today .*Rate limited · resumes /);
+		expect(text).toMatch(/SMS fake-sms 12 today .*Rate limited · tries again /);
 		expect(body.split('<progress').length - 1).toBe(1);
 	});
 });

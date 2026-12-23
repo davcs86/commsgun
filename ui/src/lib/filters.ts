@@ -1,4 +1,11 @@
-import { MAX_CUSTOM_RANGE_MS, RANGE_SECONDS, TEXT_FILTER_MAX_BYTES } from './constants.js';
+import {
+	API_MAX_RANGE_MS,
+	DAYLIGHT_SAVING_MS,
+	MAX_CUSTOM_RANGE_MS,
+	RANGE_SECONDS,
+	TEXT_FILTER_MAX_BYTES
+} from './constants.js';
+import { clock, dayTime, sameDay } from './time.js';
 import { CHANNELS, STATES, type Channel, type State } from './types.js';
 
 export const RANGES = ['1h', '3h', '6h', '12h', '24h', '3d', '7d', '14d', '30d'] as const;
@@ -68,9 +75,13 @@ function resolveRange(url: URLSearchParams, now: Date): Pick<Filters, 'range' | 
 	const from = instant(url.get('from'));
 	const to = instant(url.get('to'));
 	if (!from || !to || from.getTime() >= to.getTime()) return quick(DEFAULT_RANGE, now);
-	const floor = to.getTime() - MAX_CUSTOM_RANGE_MS;
-	return { range: 'custom', from: new Date(Math.max(from.getTime(), floor)), to };
+	const earliest = to.getTime() - API_MAX_RANGE_MS;
+	return { range: 'custom', from: new Date(Math.max(from.getTime(), earliest)), to };
 }
+
+/** Whether the form refuses the range; one from an address is cut only at what the API takes. */
+export const rangeTooLong = (from: Date, to: Date) =>
+	to.getTime() - from.getTime() > MAX_CUSTOM_RANGE_MS + DAYLIGHT_SAVING_MS;
 
 export function parseFilters(url: URLSearchParams, now: Date): Filters {
 	const f: Filters = resolveRange(url, now);
@@ -106,6 +117,57 @@ export function toSearchParams(f: Filters): URLSearchParams {
 	return filterParams(f, out);
 }
 
-export function activeFilterCount(f: Filters): number {
-	return filterParams(f, new URLSearchParams()).size;
+/** The filters that are set besides the range, by their URL parameters. */
+export const activeFilters = (f: Filters): [string, string][] => [
+	...filterParams(f, new URLSearchParams())
+];
+
+export const QUICK_RANGE_TEXT: Record<RangeKey, string> = {
+	'1h': 'hour',
+	'3h': '3 hours',
+	'6h': '6 hours',
+	'12h': '12 hours',
+	'24h': '24 hours',
+	'3d': '3 days',
+	'7d': '7 days',
+	'14d': '14 days',
+	'30d': '30 days'
+};
+
+/** The range in words: "Last hour", or both ends of a custom one, in timeZone (undefined: the runtime's). */
+export function rangeText(f: Filters, now: Date, timeZone?: string): string {
+	if (f.range !== 'custom') return `Last ${QUICK_RANGE_TEXT[f.range]}`;
+	const to = sameDay(f.from, f.to, timeZone)
+		? clock(f.to, timeZone)
+		: dayTime(f.to, now, timeZone);
+	return `${dayTime(f.from, now, timeZone)} to ${to}`;
+}
+
+const LIST_PARAMS = [
+	'range',
+	'from',
+	'to',
+	'channel',
+	'state',
+	'app',
+	'error_type',
+	'sender',
+	'recipient',
+	'cursor'
+];
+
+/** The part of a list's query that a message's link carries, so its page can lead back to the same list. */
+export function listQuery(url: Pick<URLSearchParams, 'get'>): string {
+	const out = new URLSearchParams();
+	for (const param of LIST_PARAMS) {
+		const value = url.get(param);
+		if (value) out.set(param, value);
+	}
+	return out.toString();
+}
+
+/** The list a message was opened from. The value comes from the address, so only known parameters are taken. */
+export function messagesHref(list: string | null): string {
+	const query = listQuery(new URLSearchParams(list ?? ''));
+	return query ? `/messages?${query}` : '/messages';
 }

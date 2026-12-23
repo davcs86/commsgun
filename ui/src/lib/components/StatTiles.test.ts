@@ -18,9 +18,9 @@ const totals: Totals = {
 const text = (t: Totals) => textOf(render(StatTiles, { props: { totals: t } }).body);
 
 describe('StatTiles', () => {
-	it('mixed outcomes: Failed counts expired, says how many, and every other tile is exact', () => {
+	it('mixed outcomes: every tile is exact, and Failed notes the expired beside its own number', () => {
 		expect(text(totals)).toBe(
-			'Delivered 30 Sent 36 Queued 6 Bounced 3 Failed 5 incl. 3 expired Retries 4 ' +
+			'Delivered 30 Sent 36 Queued now 6 Bounced 3 Failed 2 + 3 expired Retries 4 ' +
 				'Sent = accepted by the provider; Delivered = confirmed later'
 		);
 	});

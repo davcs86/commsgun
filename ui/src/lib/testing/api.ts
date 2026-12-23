@@ -10,7 +10,7 @@ export const refuse = (code: string, message = code) => ({ refuse: { code, messa
 /** An answer that never comes: the call ends when its deadline aborts it. */
 export const hang = { hang: true } as const;
 
-type Answer = Record<string, unknown> | ReturnType<typeof refuse> | typeof hang;
+type Answer = Record<string, unknown> | ReturnType<typeof refuse> | typeof hang | Response;
 /** How a fake method answers a request's JSON body. */
 export type Handler = (body: Record<string, unknown>) => Answer | Promise<Answer>;
 
@@ -28,8 +28,8 @@ export type Call = { rpc: string; body: Record<string, unknown>; headers: Header
 
 /**
  * A client whose CommsgunService answers from handlers, by method name: an object is the response's JSON, refuse()
- * a refusal, hang a call that times out; a handler may also throw, as fetch does when the network fails. A method
- * without a handler answers an empty response. calls records each request.
+ * a refusal, hang a call that times out, a Response itself; a handler may also throw, as fetch does when the network
+ * fails. A method without a handler answers an empty response. calls records each request.
  */
 export function fakeApi(handlers: Record<string, Handler> = {}) {
 	const calls: Call[] = [];
@@ -40,6 +40,7 @@ export function fakeApi(handlers: Record<string, Handler> = {}) {
 		const body = JSON.parse(text || '{}') as Record<string, unknown>;
 		calls.push({ rpc, body, headers: new Headers(init?.headers) });
 		const answer = await (handlers[rpc] ?? (() => ({})))(body);
+		if (answer instanceof Response) return answer;
 		if ('hang' in answer) {
 			return new Promise((_, reject) => {
 				init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));

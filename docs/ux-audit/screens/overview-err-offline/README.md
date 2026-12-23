@@ -13,7 +13,7 @@
 | Severity | Finding | Status |
 |---|---|---|
 | major | [CG-32](../../README.md#cg-32) Three bare pages stand in for the error pages | open |
-| major | [CG-39](../../README.md#cg-39) The overview destroys itself when the connection drops | open |
+| major | [CG-39](../../README.md#cg-39) The overview destroys itself when the connection drops | fixed |
 
 ## Screenshots
 

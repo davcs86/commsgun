@@ -12,10 +12,10 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | open |
+| major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
 | major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
 | major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | open |
+| minor | [CG-23](../../README.md#cg-23) Send probe has two entries that behave differently, and is the primary action | fixed |
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
 

@@ -7,12 +7,12 @@
 	const tiles = $derived([
 		{ label: 'Delivered', value: totals.delivered },
 		{ label: 'Sent', value: totals.sent },
-		{ label: 'Queued', value: totals.queuedNow },
+		{ label: 'Queued now', value: totals.queuedNow },
 		{ label: 'Bounced', value: totals.bounced },
 		{
 			label: 'Failed',
-			value: totals.failed + totals.expired,
-			note: totals.expired > 0 ? `incl. ${totals.expired} expired` : undefined
+			value: totals.failed,
+			note: totals.expired > 0 ? `+ ${totals.expired} expired` : undefined
 		},
 		{ label: 'Retries', value: totals.retries }
 	]);
@@ -22,7 +22,7 @@
 	<dl
 		data-testid="stat-tiles"
 		aria-describedby={noteId}
-		class="grid grid-cols-3 gap-2 md:grid-cols-6 xl:grid-cols-3"
+		class="grid grid-cols-3 gap-2 lg:grid-cols-6 xl:grid-cols-3"
 	>
 		{#each tiles as tile (tile.label)}
 			<div

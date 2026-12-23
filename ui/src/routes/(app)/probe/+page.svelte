@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import {
 		Alert,
 		Button,
@@ -9,32 +10,62 @@
 		FormFrame,
 		Input,
 		PageHeader,
-		RadioGroup
+		RadioGroup,
+		closeDrawer,
+		isEmbed
 	} from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../../lib/app.js';
 	import ApiError from '../../../lib/components/ApiError.svelte';
-	import { formatWait, validDestination, type ProbeResult } from '../../../lib/probe.js';
+	import {
+		failedProbe,
+		probeFailure,
+		validDestination,
+		type ProbeResult
+	} from '../../../lib/probe.js';
 	import { CHANNEL_LABELS, type Channel, type ProbeChannel } from '../../../lib/types.js';
-	import { PROBE_TITLE } from './sheet.js';
+	import type { ActionData, PageProps } from './$types';
+	import { PROBE_TITLE, reloadProbe } from './sheet.js';
 
-	let { data, form } = $props();
+	let {
+		data,
+		form,
+		answer = $bindable(null)
+	}: Pick<PageProps, 'data' | 'form'> & {
+		/** The answer to the last probe sent from here; form is the one of a page without JavaScript. */
+		answer?: ActionData;
+	} = $props();
 
-	const options = $derived(form?.options ?? data.options);
+	const embed = isEmbed();
+	// The choices loaded again inside the sheet, after they could not be loaded with it.
+	let reloaded = $state.raw<typeof data | null>(null);
+	let retries = 0;
+	let choices = $state<HTMLElement | null>(null);
+	const got = $derived(answer ?? form);
+	const options = $derived(got?.options ?? (reloaded ?? data).options);
 	const probe = $derived(options.ok && options.data.available ? options.data : null);
 	const firstEnabled = $derived(probe?.channels.find((c) => c.enabled)?.channel ?? 'email');
 
 	// Overridden while the person edits; a new answer from the server replaces them.
-	let channel = $derived<Channel>(form?.values?.channel ?? firstEnabled);
-	let to = $derived(form?.values?.to ?? '');
-	let key = $derived(form?.key ?? data.key);
-	let result = $derived<ProbeResult | null>(form?.result ?? null);
+	let channel = $derived<Channel>(got?.values?.channel ?? firstEnabled);
+	let to = $derived(got?.values?.to ?? '');
+	let key = $derived(got?.key ?? (reloaded ?? data).key);
+	let result = $derived<ProbeResult | null>(got?.result ?? null);
 	let sending = $state(false);
 	let hydrated = $state(false);
 	let toInput = $state<HTMLInputElement | null>(null);
+	let sendButton = $state<HTMLElement | null>(null);
+	let closeButton = $state<HTMLElement | null>(null);
+	let closed = false;
 
 	onMount(() => {
 		hydrated = true;
+		return () => {
+			closed = true;
+		};
 	});
 
+	const failure = $derived(result && probeFailure(result, probe?.app ?? 'ops'));
+	const sent = $derived(result?.kind === 'queued');
 	const current = $derived(probe?.channels.find((c) => c.channel === channel) ?? null);
 	const invalidTo = $derived(result?.kind === 'invalid' && result.field === 'to');
 	const toError = $derived(
@@ -64,29 +95,69 @@
 			return cancel();
 		}
 		sending = true;
-		return async ({ result: answer, update }) => {
+		const online = navigator.onLine;
+		const tried = { values: { channel, to: to.trim() }, key, options: got?.options };
+		return async ({ result: res, update }) => {
 			sending = false;
-			if (answer.type === 'error') {
-				result = { kind: answer.status === 503 ? 'unavailable' : 'error' };
-				return;
-			}
-			await update({ reset: false, invalidateAll: answer.type === 'success' });
+			if (res.type === 'redirect') return update();
+			const next =
+				res.type === 'error'
+					? { ...tried, result: failedProbe(res.status ?? answered(res.error), online) }
+					: (res.data as ActionData);
+			// The sheet that waited for it is gone, and the next one has a probe of its own.
+			if (!closed) answer = next;
+			await tick();
 			if (invalidTo) toInput?.focus();
+			// Send, which had the focus, is gone.
+			else if (sent) closeButton?.focus();
+			// Send was disabled meanwhile, which drops the focus.
+			else if (document.activeElement === document.body) sendButton?.focus();
+			if (res.type === 'success') await refreshAll();
 		};
 	};
+
+	// The status of an answer that is not the app's. SvelteKit gives a request without an answer 500 of its own.
+	const answered = (error: App.Error) => (error.status === 500 ? undefined : error.status);
+
+	async function reload(e: MouseEvent) {
+		e.preventDefault();
+		const again = await reloadProbe(++retries);
+		// Another object even when nothing came: the alert is then a new one, which is announced again.
+		reloaded = { ...((again as typeof data | null) ?? reloaded ?? data) };
+		await tick();
+		(toInput ?? choices?.querySelector('a'))?.focus();
+	}
 </script>
 
-<FormFrame documentTitle={PROBE_TITLE}>
+<FormFrame documentTitle="{PROBE_TITLE} · {appName}">
 	{#snippet chrome()}
 		<PageHeader title={PROBE_TITLE} back={{ href: '/', label: 'Overview' }} />
 	{/snippet}
 	<div class="flex flex-col gap-3.5">
+		{#if failure}
+			<Alert.Root variant="destructive">
+				<Alert.Description>
+					{#if failure.lead}<strong>Couldn't send.</strong>{/if}
+					{failure.text}
+				</Alert.Description>
+			</Alert.Root>
+		{/if}
 		<p class="text-muted-foreground">
 			Sends a fixed test message as app {probe?.app ?? 'ops'}. The subject and body cannot be
 			changed.
 		</p>
 		{#if !options.ok}
-			<ApiError reason={options.reason} retryHref="/probe" />
+			<div bind:this={choices}>
+				{#key reloaded}
+					<ApiError
+						reason={options.reason}
+						what="the choices"
+						cannot="send probes"
+						retryHref="/probe"
+						onretry={embed ? reload : undefined}
+					/>
+				{/key}
+			</div>
 		{:else if !probe}
 			<Alert.Root variant="destructive">
 				<Alert.Title>
@@ -123,12 +194,6 @@
 						</RadioGroup.Item>
 					{/each}
 				</RadioGroup.Root>
-				{#if current && !current.provider}
-					<p class="text-muted-foreground">
-						No {CHANNEL_LABELS[channel]} provider is configured. The message will be accepted and held,
-						not delivered.
-					</p>
-				{/if}
 				<Field
 					label={channel === 'sms' ? 'Destination phone number' : 'Destination email'}
 					hint={current?.sender ? `From: ${current.sender}` : undefined}
@@ -163,36 +228,31 @@
 								View message
 							</a>
 						</p>
-					{:else if result?.kind === 'rate_limited'}
-						<p class="text-destructive">
-							{result.window === 'day'
-								? `The ${probe.app} daily limit is reached.`
-								: `The ${probe.app} per-minute limit is reached.`}
-							Try again in {formatWait(result.retryAfterSeconds)}.
-						</p>
-					{:else if result?.kind === 'invalid' && result.field === 'from'}
-						<p class="text-destructive">App {probe.app} has no default sender configured.</p>
-					{:else if result?.kind === 'stale'}
-						<p class="text-destructive">
-							The configuration changed. Options were reloaded; check them and send again.
-						</p>
-					{:else if result?.kind === 'unavailable'}
-						<p class="text-destructive">The API is unavailable. Try again.</p>
-					{:else if result && !invalidTo}
-						<p class="text-destructive">The probe could not be sent.</p>
 					{/if}
 				</div>
 
 				<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
-					<Button
-						type="submit"
-						size="lg"
-						disabled={sending || (hydrated && !current?.enabled)}
-						aria-busy={sending}
-					>
-						Send
-					</Button>
-					<FormCancel href="/" />
+					<!-- An edit brings Send back; without JavaScript there is no edit to wait for, so it stays. -->
+					{#if !(sent && hydrated)}
+						<Button
+							type="submit"
+							size="lg"
+							disabled={sending || (hydrated && !current?.enabled)}
+							aria-busy={sending}
+							bind:ref={sendButton}
+						>
+							Send
+						</Button>
+					{/if}
+					{#if !sent}
+						<FormCancel href="/" />
+					{:else if embed}
+						<Button variant="outline" size="lg" onclick={closeDrawer} bind:ref={closeButton}>
+							Close
+						</Button>
+					{:else}
+						<Button variant="outline" size="lg" href="/" bind:ref={closeButton}>Close</Button>
+					{/if}
 				</div>
 			</form>
 		{/if}

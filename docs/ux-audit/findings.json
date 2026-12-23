@@ -877,7 +877,8 @@
     "messages-filters": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-02",
@@ -896,7 +897,8 @@
     "overview-chart-data": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-03",
@@ -1024,7 +1026,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. On a phone the row of states and the row of active filters scroll sideways, a deviation from COMPONENTS 4 that the fix names. What was typed or chosen in an open form before the script ran goes on in its sheet."
   },
   {
    "id": "CG-04",
@@ -1052,7 +1055,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. A row of the three-column table is 81 px high. From 1280 px the error has a column of at least 112 px, so it takes two lines at most, and at every width a long address breaks before its domain."
   },
   {
    "id": "CG-05",
@@ -1074,7 +1078,8 @@
     "message-expired": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-06",
@@ -1090,7 +1095,8 @@
     "overview-paused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-07",
@@ -1116,7 +1122,8 @@
     "overview-nojs": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built, with ticks of 12 px and not 11: no text is smaller than 12 px."
   },
   {
    "id": "CG-08",
@@ -1144,7 +1151,8 @@
     "message-no-role": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-09",
@@ -1325,7 +1333,8 @@
    "same_as": [
     "KIT-06"
    ],
-   "status": "open"
+   "status": "open",
+   "resolution": "Built in place: titles, actions and refusals are on the grid, with the grid class of today, and spec 7.3 has the map. Open: the kit’s Page component (KIT-06)."
   },
   {
    "id": "CG-10",
@@ -1400,7 +1409,8 @@
    "same_as": [
     "KIT-05"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-11",
@@ -1419,7 +1429,8 @@
     "overview-chart-data": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-12",
@@ -1445,7 +1456,8 @@
     "overview-nojs": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-13",
@@ -1471,7 +1483,8 @@
     "overview-nojs": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The number and its list agree up to the API’s own limit of 31 days, where a longer range in an address is cut."
   },
   {
    "id": "CG-14",
@@ -1488,7 +1501,8 @@
     "overview-err-facets": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-15",
@@ -1508,7 +1522,8 @@
     "overview-err-facets": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-16",
@@ -1549,7 +1564,8 @@
     "message-expired": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-17",
@@ -1579,7 +1595,8 @@
     "message-expired": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-18",
@@ -1604,7 +1621,8 @@
     "message-expired": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. Expires and Next attempt stand in the timeline in the order of time, so they are not always its last step."
   },
   {
    "id": "CG-19",
@@ -1620,7 +1638,8 @@
     "overview-custom-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-20",
@@ -1636,7 +1655,8 @@
     "overview-custom-range": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The form allows one hour more, so that 30 calendar days across a change of the clocks pass. A longer range in an address is cut at 31 days and not 30: that is what the API counts for 30 days and some minutes (CG-13)."
   },
   {
    "id": "CG-21",
@@ -1652,7 +1672,8 @@
     "overview-chart-data": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-22",
@@ -1683,7 +1704,8 @@
    "same_as": [
     "KIT-23"
    ],
-   "status": "open"
+   "status": "open",
+   "resolution": "Built: the line under the title and the icon. Open: \"Signed in as\" stands at the foot of the page, because the kit’s generated tests read it on / (KIT-23)."
   },
   {
    "id": "CG-23",
@@ -1715,7 +1737,8 @@
     "probe-no-role": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-24",
@@ -1734,7 +1757,8 @@
     "probe-no-role": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-25",
@@ -1751,7 +1775,8 @@
     "messages-empty-range": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-26",
@@ -1799,7 +1824,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-27",
@@ -1816,7 +1842,8 @@
     "probe-held": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-28",
@@ -1838,7 +1865,8 @@
     "probe-err-options": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. Where the fix gives no text it was written: the hint for the error type, \"the choices\", and the names of some errors."
   },
   {
    "id": "CG-29",
@@ -1893,7 +1921,8 @@
     "probe-no-role": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-31",
@@ -2565,7 +2594,7 @@
    "title": "Kit pages do not follow the two-column decision or the 720 px cap",
    "evidence": "At 1920 px Account is a 448 px column at the left edge of a 1695 px area, Users stretches from edge to edge, and Add user is a centred 920 px block with 920 px wide text fields. Send probe inherits the last from FormFrame.",
    "why": "The eye has to travel across blank space to match a person with an action. Tenants inherit no width from the shell, so each invents its own.",
-   "fix": "A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users, Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left. In commsgun: Overview, Messages and Message need CG-09.",
+   "fix": "A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users left, its note under the title as P14 has it (owner decision, 2026-12-17); Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left. In commsgun: Overview, Messages and Message need CG-09.",
    "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:153; ui/packages/tenant-kit-ui/src/lib/patterns/FormFrame.svelte",
    "where": {
     "account": [
@@ -2703,7 +2732,8 @@
     "overview-err-offline": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. Two cases still end on the error page: a connection lost between the try and the reload, and a range chip pressed offline (CG-32)."
   },
   {
    "id": "CG-40",
@@ -2725,7 +2755,8 @@
     "probe-rate-limited": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. \"No answer\" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and 500, 502 or 504 from a proxy. That includes the app’s own call to the API, the part of CG-77 about the probe. Reopened after \"No answer\", the sheet keeps the address and the key, while the overview stays open. If it is closed during a send, the answer is not shown."
   },
   {
    "id": "CG-41",
@@ -2893,7 +2924,8 @@
     "overview-30d": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-49",
@@ -2919,7 +2951,8 @@
     "overview-nojs": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-50",
@@ -2937,7 +2970,8 @@
     "probe-err-phone": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "CG-51",
@@ -4406,7 +4440,8 @@
     "KIT-67"
    ],
    "status": "open",
-   "here": "In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason \"unavailable\" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome \"no answer\", with the words of CG-40. Its tests for the time limit change with it."
+   "here": "In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason \"unavailable\" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome \"no answer\", with the words of CG-40. Its tests for the time limit change with it.",
+   "resolution": "The probe’s part is built, see CG-40. Open: the kit’s forms."
   }
  ]
 }
