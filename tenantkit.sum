@@ -13,7 +13,7 @@ a9233beefefbcf5484f9d481ebdfd83e230cc384bdac86113d5f6ec17c178a4d  .agents/design
 27a43fecc2c984b4dfa262a2240c1e66e94c8c833f1c401857d4c6b2b97404f7  .agents/skills/add-part/SKILL.md
 646b16d71c096162a5d9d8f3311892e1e6e4d433ab20ccf2732e69c4d0bac10a  .agents/skills/add-role-or-permission/SKILL.md
 88dda8e1d280835f53b66dd40432ac6c5b1612f96ca47996f773dbc3d60c843a  .agents/skills/add-rpc/SKILL.md
-91f7a47a413aba73a2babf5bd88908320cd563b7167342ffc143e5d42ba51476  .agents/skills/add-screen/SKILL.md
+6091e6c1486cd144de0dd0e3b2367a46c12db8fdcfc9fa248757594db51600da  .agents/skills/add-screen/SKILL.md
 26a0b849317147d3d54ac79f3a4d3785dcbbe1b59a9e7169343648d33f43ac0c  .agents/skills/configure-identity/SKILL.md
 2e6c5c9114a0f28a3ee78daf66a81f84c3411cd3903a2ddcd3c807f34a1a92aa  .agents/skills/platform-manifest/SKILL.md
 9af1aa80260ff17c00b3fa840e15eda186720578a173f595ef9d8af52337442e  .agents/skills/release/SKILL.md

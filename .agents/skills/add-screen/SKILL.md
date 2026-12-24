@@ -263,6 +263,12 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    clears. A sheet or a form page with a list of its own calls `loadAgain(load)`, with a `load` that keeps what is typed;
    any other form that is open as a page loads nothing.
 
+   **What is typed while a save runs stays.** Where its answer, or a load, writes to the fields of the page, `once` and
+   `loadAgain` put back what the person typed or chose since, in their order, and tell each field with an `input` or a
+   `change` event. A field's own `onchange` or `oninput` hears that like the person's own. A field is known by its
+   element: where a choice changes what a number means, such as the unit of a weight, draw a new field for it
+   (`{#key unit}`), or 80 typed as kilograms comes back as 80 pounds.
+
    **A form is sent once.** `once` drops a second tap while the first waits for its answer, and marks the button as
    busy; `savedAs` has it built in. A page with a submit function of its own around either wraps that function too:
    `use:enhance={once(submit)}`. It cannot stop a double tap without JavaScript, a reload that posts again, or a second
