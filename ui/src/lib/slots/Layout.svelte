@@ -3,7 +3,7 @@
 	import { AppShell, type DrawerRoutes, type NavEntry } from '@hom3lab/tenant-kit-ui';
 
 	// The shell around every signed-in page (routes/(app)), drawn by the kit's layout. It is handed the app's name, the
-	// navigation (the kit's entries, then lib/nav.ts), the kit's pages a data-drawer link opens in a sheet, and the
+	// navigation (lib/nav.ts, then the kit's entries), the kit's pages a data-drawer link opens in a sheet, and the
 	// signed-in user. This default draws the kit's AppShell; draw the app's own here instead.
 	let {
 		appName,
