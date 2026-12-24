@@ -2,44 +2,50 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
-		Alert,
 		Button,
 		Checkbox,
 		Field,
+		Fieldset,
+		FormActions,
 		FormCancel,
+		FormErrorSummary,
 		FormFrame,
 		Input,
 		MIN_PASSWORD_LENGTH,
+		Page,
 		PageHeader,
-		passwordProblem,
+		once,
+		passwordProblems,
 		savedAs,
-		type PasswordProblem
+		type FormError
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../lib/app.js';
 
-	// Add user: in a sheet over Users with JavaScript, this page without it. With JavaScript a blank, short or
-	// mismatched password is refused here, in the server's sentences, before anything is sent.
+	// Add user: in a sheet over Users with JavaScript, this page without it. With JavaScript a blank username and a
+	// blank, short or mismatched password are refused here, in the server's sentences, before anything is sent.
 	let { data, form } = $props();
 
 	const answer = $derived(form?.action === 'create' ? form : undefined);
 	let password = $state('');
 	let confirm = $state('');
-	let problem = $state<PasswordProblem | null>(null);
-	const refusal = $derived(problem ?? answer);
-	const fieldError = (field: string) => (refusal?.field === field ? refusal.message : undefined);
+	let username = $derived(answer?.username ?? '');
+	// The server's refusals until the next submit, then this page's own.
+	let errors = $derived<FormError[]>(answer?.errors ?? []);
+	const fieldError = (field: string) => errors.find((e) => e.field === field)?.message;
 
 	const saved = savedAs('User added');
-	const submit: SubmitFunction = (input) => {
-		problem = passwordProblem(password, confirm);
-		if (problem) {
+	const submit: SubmitFunction = once((input) => {
+		errors = passwordProblems(password, confirm);
+		if (!username) errors = [{ field: 'username', message: 'Enter a username' }, ...errors];
+		if (errors.length > 0) {
 			input.cancel();
 			return;
 		}
 		return saved(input);
-	};
+	});
 </script>
 
-<FormFrame documentTitle="Add user · {appName}">
+<FormFrame documentTitle="Add user · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader title="Add user" back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -50,65 +56,63 @@
 		novalidate
 		use:enhance={submit}
 	>
-		{#if answer?.message && !answer.field}
-			<Alert.Root variant="destructive">
-				<Alert.Description>{answer.message}</Alert.Description>
-			</Alert.Root>
-		{/if}
-		<Field label="Username" error={fieldError('username')}>
-			{#snippet children(control)}
-				<Input
-					{...control}
-					name="username"
-					autocomplete="off"
-					autocapitalize="none"
-					spellcheck={false}
-					required
-					value={answer?.username ?? ''}
-				/>
-			{/snippet}
-		</Field>
-		<Field
-			label="Password"
-			hint="At least {MIN_PASSWORD_LENGTH} characters"
-			error={fieldError('password')}
-		>
-			{#snippet children(control)}
-				<Input
-					{...control}
-					name="password"
-					type="password"
-					autocomplete="new-password"
-					required
-					bind:value={password}
-				/>
-			{/snippet}
-		</Field>
-		<Field label="Repeat the password" error={fieldError('confirm')}>
-			{#snippet children(control)}
-				<Input
-					{...control}
-					name="confirm"
-					type="password"
-					autocomplete="new-password"
-					required
-					bind:value={confirm}
-				/>
-			{/snippet}
-		</Field>
-		<fieldset class="flex flex-col">
-			<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
-				Roles
-			</legend>
-			{#each data.roles as role (role)}
-				<Checkbox name="roles" value={role} checked={answer?.roles?.includes(role) ?? false}>
-					{role}
-				</Checkbox>
-			{/each}
-		</fieldset>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
-			<Button type="submit" size="lg">Create user</Button>
-			<FormCancel href="/admin/users" />
-		</div>
+		<FormErrorSummary {errors} />
+		<Page.Columns>
+			<Page.Main>
+				<Field label="Username" id="username" error={fieldError('username')}>
+					{#snippet children(control)}
+						<Input
+							{...control}
+							name="username"
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck={false}
+							bind:value={username}
+						/>
+					{/snippet}
+				</Field>
+				<!-- The hint steps aside for the message, which says the same rule. -->
+				<Field
+					label="Password"
+					id="password"
+					hint={fieldError('password') ? undefined : `At least ${MIN_PASSWORD_LENGTH} characters`}
+					error={fieldError('password')}
+				>
+					{#snippet children(control)}
+						<Input
+							{...control}
+							name="password"
+							type="password"
+							autocomplete="new-password"
+							bind:value={password}
+						/>
+					{/snippet}
+				</Field>
+				<Field label="Repeat the password" id="confirm" error={fieldError('confirm')}>
+					{#snippet children(control)}
+						<Input
+							{...control}
+							name="confirm"
+							type="password"
+							autocomplete="new-password"
+							bind:value={confirm}
+						/>
+					{/snippet}
+				</Field>
+			</Page.Main>
+			<Page.Aside>
+				<Fieldset legend="Roles">
+					{#each data.roles as role (role)}
+						<Checkbox name="roles" value={role} checked={answer?.roles?.includes(role) ?? false}>
+							{role}
+						</Checkbox>
+					{/each}
+				</Fieldset>
+			</Page.Aside>
+			<FormActions>
+				<Button type="submit" size="lg">Add user</Button>
+				<FormCancel href="/admin/users" />
+			</FormActions>
+		</Page.Columns>
 	</form>
 </FormFrame>

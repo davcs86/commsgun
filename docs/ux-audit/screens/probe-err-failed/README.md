@@ -13,8 +13,8 @@
 | Severity | Finding | Status |
 |---|---|---|
 | minor | [CG-40](../../README.md#cg-40) A probe that was not sent is a line of red text with words of its own | fixed |
-| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
-| minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | open |
+| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
+| minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | fixed |
 
 ## Screenshots
 

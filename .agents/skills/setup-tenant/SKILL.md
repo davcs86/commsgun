@@ -44,7 +44,8 @@ You need Go, Docker (code generation runs in the kit's codegen image) and, with 
    go run github.com/davcs86/homelab-tenant-kit/go/cmd/tenantkit@<version> new
    ```
 
-   It reads `./tenantkit.yaml`, writes the tree, runs code generation and tidies `go.mod`. It refuses to write over any
+   It reads `./tenantkit.yaml`, asks the registry for the codegen image's digest at that kit version and adds it to the
+   file as `codegen_digest` (so it needs to reach `ghcr.io`), writes the tree, runs code generation and tidies `go.mod`. It refuses to write over any
    file it generates and names each one that exists (for example `AGENTS.md` or `CLAUDE.md` from a template): move
    those aside, run it again, then copy your own rules back into the generated `AGENTS.md`. From now on the
    scaffolder runs as `go tool tenantkit`, pinned by `go.mod`.

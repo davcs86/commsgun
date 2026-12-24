@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Button, PageHeader } from '@hom3lab/tenant-kit-ui';
+	import { Button, EmptyState, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../lib/app.js';
 	import ApiError from '../../../lib/components/ApiError.svelte';
 	import ListControls from '../../../lib/components/ListControls.svelte';
@@ -39,15 +39,8 @@
 <svelte:head><title>Messages · {appName}</title></svelte:head>
 
 <!-- One column at every width: the controls and the table take the whole 920 px block (spec 7.3). -->
-<div class="flex max-w-180 flex-col gap-4.5 xl:mx-auto xl:w-230 xl:max-w-none">
-	<div class="flex flex-col gap-1">
-		<PageHeader title="Messages" class="pb-0" />
-		{#if !forbidden}
-			<p class="text-(length:--font-size-secondary) text-muted-foreground" data-testid="shows">
-				Created {created}
-			</p>
-		{/if}
-	</div>
+<Page.Root>
+	<PageHeader title="Messages" description={forbidden ? undefined : `Created ${created}`} />
 	{#if !forbidden}
 		<ListControls filters={data.filters} facets={data.facets} stateRow />
 	{/if}
@@ -58,34 +51,13 @@
 			retryHref={here}
 			newestHref={paged ? newestHref : undefined}
 		/>
-	{:else}
-		{#if data.messages.data.items.length > 0}
-			<MessageList
-				items={data.messages.data.items}
-				now={data.now}
-				list={listQuery(page.url.searchParams)}
-			/>
-		{:else}
-			<div
-				class="flex flex-col items-center gap-3 rounded-(--radius-card-summary) border border-dashed p-5.5 text-center text-muted-foreground"
-			>
-				{#if paged}
-					<p>No more messages here</p>
-					<Button variant="outline" href={newestHref}>Newest</Button>
-				{:else if filtered}
-					<p>No messages match these filters</p>
-					<Button variant="outline" href="/messages?{toSearchParams({ range, from, to })}">
-						Clear filters
-					</Button>
-				{:else}
-					<p>No messages in this range</p>
-					{#if range !== '30d'}
-						<Button variant="outline" href="/messages?range=30d">Show the last 30 days</Button>
-					{/if}
-				{/if}
-			</div>
-		{/if}
-		{#if data.messages.data.items.length > 0 && (paged || olderHref)}
+	{:else if data.messages.data.items.length > 0}
+		<MessageList
+			items={data.messages.data.items}
+			now={data.now}
+			list={listQuery(page.url.searchParams)}
+		/>
+		{#if paged || olderHref}
 			<nav aria-label="Pages" class="flex flex-wrap gap-2">
 				{#if paged}
 					<Button variant="outline" href={newestHref}>Newest</Button>
@@ -95,5 +67,21 @@
 				{/if}
 			</nav>
 		{/if}
+	{:else if paged}
+		<EmptyState title="No more messages here">
+			<Button variant="outline" href={newestHref}>Newest</Button>
+		</EmptyState>
+	{:else if filtered}
+		<EmptyState title="No messages match these filters">
+			<Button variant="outline" href="/messages?{toSearchParams({ range, from, to })}">
+				Clear filters
+			</Button>
+		</EmptyState>
+	{:else}
+		<EmptyState title="No messages in this range">
+			{#if range !== '30d'}
+				<Button variant="outline" href="/messages?range=30d">Show the last 30 days</Button>
+			{/if}
+		</EmptyState>
 	{/if}
-</div>
+</Page.Root>

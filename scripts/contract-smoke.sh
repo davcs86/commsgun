@@ -468,7 +468,7 @@ wait_for "ui overview shows the held sms" overview_shows_held
 # repeat must not send again. As a browser without JavaScript posts it; prints the status, the page is in $WORK/probe.html.
 probe() { # origin
   ui_curl -o "${WORK}/probe.html" -w '%{http_code}' -X POST "${UI_URL}/probe" -H @"${WORK}/cookie.h" -H "Origin: $1" \
-    -H 'Accept: text/html' --data-urlencode channel=email --data-urlencode "to=${RCPT_PROBE}" --data-urlencode "key=${PROBE_KEY}" \
+    -H 'Accept: text/html' --data-urlencode channel=email --data-urlencode "to=${RCPT_PROBE}" --data-urlencode "idempotency-key=${PROBE_KEY}" \
     --data-urlencode provider_email=fake || true
 }
 

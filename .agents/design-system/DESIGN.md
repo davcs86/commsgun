@@ -1,7 +1,7 @@
 <!-- tenantkit: generated, do not edit -->
 # Design system: core rules
 
-Version 1.0 of the kit's design system, adapted from the core layer of the source design system named in `SOURCE`
+Version 2.0 of the kit's design system, adapted from the core layer of the source design system named in `SOURCE`
 (its version 1.0, 2026-11-24). This file holds the structure, interaction, accessibility, state and copy rules that
 every tenant UI built on `@hom3lab/tenant-kit-ui` follows. The only per-tenant visual input is the palette
 (`PALETTE.md`); every other token, size and component look is the kit's.
@@ -77,11 +77,15 @@ apply.
   nav is 225 px wide (200 content + 12 px padding each side + 1 px border); the main area takes the rest. At ≥ 1280
   the content becomes a fixed two-column block (§2.1); there are no fluid multi-column dashboards.
 - **Frame.** `main` is the scroll container (`role="main"`); the tab bar or side nav is `role="navigation"` named
-  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both.
+  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both. The exception is
+  `bare`: no side nav, tab bar or header row, only while one timed activity runs and is used at a glance (a ride, a
+  round); the screen then shows its own way out and the sync status itself _(UX audit, 2026-12-23)_.
 - **Safe areas.** The tab bar has 10 px bottom padding plus the platform inset; sheets use `padding: 10px 16px 20px`
   plus the platform inset.
+- **Layers.** From the bottom up: the page; a sheet or a dialog; a question (`AlertDialog`); a toast. A question stands on
+  what asked it, which stays open under it _(UX audit, 2026-12-23)_.
 - **Page padding.** `main` has padding `16 16 28` on phone and wide. Vertical rhythm: 18 px between sections on every
-  page (the same value on the home page as elsewhere), 12 px between items in a card, 6 px label-to-control. Pages
+  page (the same value on the home page as elsewhere) and under the header row _(UX audit, 2026-12-23)_, 12 px between items in a card, 6 px label-to-control. Pages
   outside the shell (sign in, set password, errors) use padding `24 20` and centre their card.
 - **Text scales.** The layout MUST survive 200 % text zoom without horizontal scroll: containers are flex/grid with
   `min-width: 0`; names use `overflow-wrap: anywhere`; the only intentionally truncated text is the subject's name in
@@ -97,7 +101,8 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
   centred in the main area. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
-  column gap 24. `main` padding is unchanged.
+  column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
+  the page never scrolls sideways at 200 % text _(owner decision, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
@@ -112,7 +117,7 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Sheets** keep their width (480 max); they are not split.
 - **Pages outside the shell** (sign in, set password, errors) stay one centred card.
 - **Implementation.** `@media (min-width: 1280px)` (Tailwind 4's `xl:`; token `--bp-wide`). Wrap the content in a
-  `class="grid xl:grid-cols-[448px_448px] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:mx-auto"` container; mark column
+  `class="grid xl:grid-cols-[repeat(2,minmax(0,448px))] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:max-w-full xl:mx-auto"` container; mark column
   wrappers `display: contents` below 1280 so the DOM is one flat column there. Forms use `xl:grid-rows-[auto_1fr]`
   with the optional group spanning two rows. Never use a container-width media query that depends on the side nav
   being present.
@@ -137,8 +142,10 @@ Column map, a worked example (left = main, right = context). A tenant keeps its 
 | Subject settings | name, start date, time zone + Save                | optional details, thresholds     |
 | Access           | people with access                                | add a person                     |
 
-In the kit, the form pages (New token, Add user, Reset password, Change single sign-on) sit in `FormFrame`: 448 px, and the 920 px block at
-≥ 1280.
+In the kit, the form pages (Create token _(UX audit, 2026-12-23)_, Add user, Reset password, Change single sign-on) sit
+in `FormFrame`: 448 px, and the 920 px block at ≥ 1280. Its lists and Account stand in a `Page` _(UX audit,
+2026-12-23)_: a list left, and right what is said about it, if anything; on Account the roles and Change password left,
+single sign-on and the app's own sections right.
 
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
 hidden. Do not pad them.
@@ -148,25 +155,30 @@ hidden. Do not pad them.
 ### 3.1 Primary
 
 - **Phone:** bottom tab bar: up to three entries marked `primary`, then More. 22 px icons, 12 px labels (floor).
-  Current item: `aria-current="page"`, primary colour.
+  Current item: `aria-current="page"`, primary colour, its icon in a pill with the look of a chosen row; More has the
+  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
   one entry list (`NavEntry`), so the phone sheet and the side nav cannot drift. In the kit's shell the entries are
-  the kit's (Account, Access tokens, and Users and Roles for a person who may read users), then the tenant's own from
-  `ui/src/lib/nav.ts`, then Change theme, then **Sign out** (last). An entry only some roles may use is left out for
+  the tenant's own from `ui/src/lib/nav.ts`, then the kit's (Account, Access tokens, and Users and Roles for a person
+  who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
+  Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
-- **Current page.** Nested routes of a section count as the section (an item form highlights its list's entry; where
+- **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and
+  a 1 px `--primary` border, which carries it, since the fill alone is near the card's colour; hover is the fill
+  alone _(UX audit, 2026-12-23)_. Nested routes of a section count as the section (an item form highlights its list's entry; where
   sections nest, the closest one is current).
 - **Sign out.** Last entry in More and in the side nav, note "This device". A form POST to the sign-out route that
   clears the local session even if the API cannot be reached.
 
 ### 3.2 Header row
 
-One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). In an app with several
-subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
+One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). From 768 px, where the
+app name stands in the side nav, it is drawn only with something in it: a `header` or an `actions` snippet _(UX audit,
+2026-12-23)_. In an app with several subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
 no unread dot; `aria-current="page"` on its own page) and a role badge where roles differ per subject.
 
 - Subject switcher: secondary button with the subject's initial, name (one line, ellipsis) and chevron; accessible
@@ -190,7 +202,10 @@ The kit's shell draws the row with the app name and leaves a switcher to the ten
 
 ### 3.3 Title line
 
-A page's title is an `h1` (30 px, `PageHeader`). _(Owner decision, 2026-12-02: no page about a [subject] has an age
+A page's title is an `h1` (30 px, `PageHeader`). The page's action stands beside it, the two centred on each other,
+and drops under it only when both do not fit on one line; the description goes under both, over the full width. Then
+18 px to what follows, given once by the header; with a rule, 18 px above it and 18 px below _(UX audit,
+2026-12-23)_. _(Owner decision, 2026-12-02: no page about a [subject] has an age
 line any more; the header's [subject] switcher shows the age, and the corrected age for a [subject] born early. On
 Home the `h1` with the [subject]'s name is visually hidden. [One module's page] keeps the sentence "[how its ages are
 counted]".)_ The generic rule: facts about the subject live in the switcher, not under each title; a page that needs a
@@ -200,10 +215,12 @@ administration list): `h1` then a 1 px hairline instead of a subject line (`Page
 
 ### 3.4 Pages outside the shell
 
-Sign in, set password (invite and reset), 404 and 503 render with no tabs, header or switcher, so a failing API cannot
-break them. An administration surface separate from the app has its own sign-in and no app navigation. The kit renders
-sign in (`LoginScreen`) outside the shell; it renders no 404 or 503 page of its own yet (they arrive with the tenant
-slots of a later kit version).
+Sign in, set password (invite and reset), 404, 503 and 504 render with no tabs, header or switcher, so a failing API
+cannot break them. An administration surface separate from the app has its own sign-in and no app navigation. The kit renders
+sign in (`LoginScreen`) and the page of a failed request (`ErrorScreen`) outside the shell. A new tenant gets two error
+pages that are its own from then on: `src/routes/+error.svelte` draws `ErrorScreen`; `src/error.html` is what is left when
+the session check itself fails, before a page is chosen: the same card, in the device's own colours, with words that hold
+for every status. _(UX audit, 2026-12-23)_
 
 ## 4. Forms and sheets
 
@@ -243,13 +260,21 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   `error`).
 - A form-level summary alert ("Check the fields with a message.") appears above the fields when any field is refused
   (`FormErrorSummary`).
-- A **failed save** (offline/server) keeps the sheet open, keeps every value, and shows an alert "Couldn't save.
-  {reason}" inside the sheet (`failedSave`). A toast is used only when no sheet is open. Retry is the same button.
+- A **failed save** (offline/server) keeps the form, in a sheet or as a page, with every value, and shows an alert
+  "Couldn't save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
+  the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
+  end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
+  alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
+  words. A form shows one alert at a time, the newest: it takes the place of an earlier submit's summary. Change
+  password, a section of its page, does all of this _(UX audit, 2026-12-23)_. Of the failures, a toast tells only an Undo that failed, a sheet that could not open, and a save or an
+  action whose person has left (8.2): they have no place on the page. The toast offers Try again for the first two, Sign in when
+  the session had ended, and Reload when somebody else has signed in (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the
   rule ("The date can't be in the future.").
 - Passwords: at least `MIN_PASSWORD_LENGTH` characters (16, the kit's identity floor; the source product's 12 is below
-  it); mismatch is refused on the confirm field (`passwordProblem`).
+  it) and at most 1024 bytes, more than anybody types _(UX audit, 2026-12-23)_; mismatch is refused on the confirm field
+  (`passwordProblem`).
 - `novalidate` on forms so only the app's messages show, never the browser's bubbles.
 - Inputs, selects and textareas: 16 px text (prevents iOS focus zoom), 48 px high (44 px for narrow inline fields),
   radius 8, `0 12px` padding, 1 px `--input` border, `--background` fill, shadow `0 1px 2px rgb(0 0 0 / .05)`. Focus:
@@ -329,28 +354,63 @@ one exception to "text label").
 
 ### 8.1 Feedback components
 
-| Kind              | Anatomy                                                                                                                                                                                                                                                                                                      | Use                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **Toast**         | inverse surface (`--foreground` background, `--background` text), radius 12, 14 px, shadow menu, `z` above sheets, auto-dismiss 6 s (9 s for a failure that offers Try again, announced as `role="alert"`; others `role="status"`); actions are 44 px: Undo, Try again, View, or the next step a flow offers | result of a write when no sheet is open (`Toaster`, `toast`)             |
-| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn't save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened |
-| **Status**        | `role="status"`, same box, muted                                                                                                                                                                                                                                                                             | a neutral outcome ("Marked as done: ...")                                |
-| **Field message** | under the field, 12.5/600, words                                                                                                                                                                                                                                                                             | a refused field                                                          |
+| Kind              | Anatomy                                                                                                                                                                                                                                                                                                      | Use                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Toast**         | inverse surface (`--foreground` background, `--background` text), radius 12, 14 px, shadow menu, `z` above sheets, auto-dismiss 6 s (9 s for a failure that offers Try again, announced as `role="alert"`; others `role="status"`); actions are 44 px: Undo, Try again, View, or the next step a flow offers | result of a write when no sheet is open (`Toaster`, `toast`); of the failures only the three of PATTERNS P3 _(UX audit, 2026-12-23)_ |
+| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn't save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened                                                             |
+| **Status**        | `role="status"`, same box, muted                                                                                                                                                                                                                                                                             | a neutral outcome ("Marked as done: ...")                                                                                            |
+| **Field message** | under the field, 12.5/600, words                                                                                                                                                                                                                                                                             | a refused field                                                                                                                      |
 
 Toast action colour is its own token (`--toast-link`) because the toast surface is inverted: on a light-theme toast
 (dark surface) it is light; on a dark-theme toast (light surface) it is dark. Never reuse `--primary` there.
 
 ### 8.2 Write outcomes (fixed wording)
 
-| Outcome                                     | Sentence                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Offline                                     | "No connection, so this wasn't saved. Try again when you're back online."             |
-| Server error                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."      |
-| Already running (another device started it) | "Someone else already started this on another phone. It's shown now."                 |
-| Already ended                               | "Someone else already ended this on another phone. It's updated now."                 |
-| Deleted by someone else                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list." |
-| Rate limited                                | "Too many attempts, try again in a minute"                                            |
+| Outcome                                                                                     | Sentence                                                                                                          |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Offline                                                                                     | "No connection, so this wasn't saved. Try again when you're back online."                                         |
+| Server error                                                                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."                                  |
+| Already running (another device started it)                                                 | "Someone else already started this on another phone. It's shown now."                                             |
+| Already ended                                                                               | "Someone else already ended this on another phone. It's updated now."                                             |
+| Deleted by someone else                                                                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list."                             |
+| Rate limited                                                                                | "Too many attempts, try again in a minute"                                                                        |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you're back online."                                                               |
+| Server error, and nothing was being saved _(UX audit, 2026-12-23)_                          | "Something went wrong on our side. Try again in a moment."                                                        |
+| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can't tell whether it worked. Check before you try again."                                         |
+| The same for a new access token, whose text was in the lost answer _(UX audit, 2026-12-23)_ | after it: "If the token is in the list, revoke it and create another."                                            |
+| The same for Change password, which leaves nothing to check _(UX audit, 2026-12-23)_        | after it: "If your current password is refused next time, the new one is already set."                            |
+| Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
+| A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
+| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
+| Signed out before a device was signed out _(UX audit, 2026-12-23)_                          | "You've been signed out. Sign in, then try again.", with Sign in as above                                         |
+| Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
+| Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
+
+Nothing is being saved on Sign in, Revoke, Disable, Enable and the sign-out of a device. The package exports the
+sentences that the kit's own screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
+A redirect to Sign in, a 401 and a redirect that a proxy sent are never a save: nothing was saved, and the typed values
+stay. A second press that finds the first still running, and is not answered by it, is "No answer". A save, an Undo and
+an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server
+refuses them, and after Sign in the same person's next Save goes through. `saveFailure(result, online)` tells which of
+these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
+
+After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
+replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
+Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list and its toast stay until the new list
+has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
+page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
+page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
+_(UX audit, 2026-12-23)_.
+
+An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
+sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
+the save, or the outcome's sentence. The page they are on then loads again. After a session that had ended the toast
+offers Sign in; nobody is taken there. An answer to a page that lies under a sheet waits until the sheet closes. And
+what is typed into a form while its save runs, or on a page while it loads again, is never replaced by the answer or
+the load _(UX audit, 2026-12-23)_.
+
 Optimistic UI is not used for writes whose refusal is possible; the control shows its busy state until the server
 answers. The one exception is a screen under the `(offline)` route group, below.
 
@@ -371,16 +431,24 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503: session kept, "Try again"). Pages outside the shell
-have their own copies.
+role, never revealing existence), **can't reach the server** (503, or 504 when no answer came: session kept, "Try
+again"). Pages outside the shell have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page;
+503 and 504 say only that the server can't be reached, since nobody could check the session; without a connection the
+page says so whatever the status is, and lists the screens that work offline. _(UX audit, 2026-12-23)_
 
 ### 8.4 Authentication outcomes
 
-Wrong username or password is **one** message ("Incorrect username or password"), username kept, password cleared.
+Wrong username or password is **one** message ("Incorrect username or password"), username kept, password cleared. Any
+other failure (no connection, too many attempts) keeps the password too (`keepPassword`) _(UX audit, 2026-12-23)_.
 Blank fields are refused on the field. Used, expired and unknown links are one message ("This link is no longer
 valid. Ask the person who sent it for a new one.") with how long that kind of link lasts. No "show password" toggle,
 no "forgot password" link (a manager or an administrator issues reset links). The kit's `LoginScreen` follows the
 sign-in rule; the kit sends no links: an administrator sets a new password on the Reset password page.
+
+Change password states the rule for the new password as its hint and checks it before anything is sent, so the API's
+refusal is about the current one: "The current password is wrong", at that field _(UX audit, 2026-12-23)_. Where an account can be linked to
+single sign-on, Account says which it is: "This account is linked to single sign-on." with nothing to press, or what
+linking does and the button _(UX audit, 2026-12-23)_.
 
 ### 8.5 Module off
 
@@ -400,8 +468,9 @@ why (`lockedOut`).
 In a tenant with offline screens a status in the shell header says where the person's changes are, in one word and a
 count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync"
 or "N not accepted" (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
-Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices are "You are
-offline" and "Sign in needs a connection".
+Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices, each in the
+card of the pages outside the shell (`ErrorScreen`) with a sentence and one action, are "You are offline", "Sign in needs
+a connection" and, where the device's storage does not open, "This screen can't open here" _(UX audit, 2026-12-23)_.
 
 ## 9. Copy and voice
 
@@ -430,7 +499,8 @@ offline" and "Sign in needs a connection".
 - **Focus** is one rule: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` (the source names
   `--primary`; the kit's `--ring` is the palette token for it, 3:1 against every surface); form controls instead
   turn the border `--primary` and add a 3 px ring (section 4.3). Focus moves into a sheet on open and returns to the
-  trigger on close.
+  trigger on close. When a list comes back without what had it, such as the row of a revoked token, it goes to the
+  page's title, and a new token's field takes it from the form that it replaces _(UX audit, 2026-12-23)_.
 - **Landmarks** `main`, `role="navigation"` named "Primary", one `h1` per page, headings in order, no duplicate ids.
 - **Colour** is never the only signal; contrast per section 7.
 - **State exposure:** toggles use `aria-pressed`; the current item `aria-current`; disclosures use native

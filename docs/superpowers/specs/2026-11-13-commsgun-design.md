@@ -436,7 +436,7 @@ Amended 2026-11-24: replaced by section 12 once built. Until then, as below.
 | `/` | Overview: quick ranges, filters, totals, time-series chart, breakdowns, provider usage |
 | `/messages` | The message list under the same filters |
 | `/messages/[id]` | One message: metadata, state timeline, attempts with error detail. No body |
-| `/probe` | JSON endpoint behind the session for the header's "Send probe" dialog (amended) |
+| `/probe` | "Send probe": one fixed test message as app `ops`. The form opens in a sheet over the overview; its page serves a new tab and a browser without JavaScript (amended) |
 | `/healthz` | Unauthenticated liveness for Gatus |
 
 Phone-width sketch of the overview (amended after the UX audit):
@@ -490,6 +490,12 @@ From 1280 px the content is a block of 920 px, centred, that the title, the acti
 - A message opens with its state and recipient, and with why it was not delivered; its last attempt comes first.
 - A custom range is 30 days at most, as long as messages are kept; a refusal is shown on its field. A longer one in an
   address is cut at the API's limit of 31 days, the whole days it counts for 30 days and some minutes.
+- A probe without an answer may have been sent, and the form says so, also when a later try of it fails. The open tab
+  keeps one probe with its key, until its fate is known or another one is tried, also one that did not leave: it is in
+  the form when the sheet is opened again, also after another page, and sending it from there cannot send it twice. A
+  reload forgets it. A success that comes after the failure of a newer try is not told; the next Send says "Probe
+  queued". Somebody else who has signed in since can still see the address in a sheet over a page that has not loaded
+  again, and cannot send it.
 - Charts use shadcn-svelte's chart components; counts are also given as numbers, never by colour
   alone. Light and dark follow the system setting.
 - **(Amended in the final review.)** The chart stacks only the five final outcomes (delivered,

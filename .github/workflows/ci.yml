@@ -16,11 +16,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.5.3
+  CODEGEN_IMAGE: ghcr.io/davcs86/homelab-tenant-kit/codegen:v1.7.0@sha256:82b91623297d575964f7f950009e342054e4066363c8f445166f5ce9275e1584
 
 jobs:
   contracts:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +54,7 @@ jobs:
 
   api:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +81,7 @@ jobs:
 
   ui:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ui
@@ -95,6 +98,13 @@ jobs:
           node-version: 24.22.3
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Only Ubuntu's apt sources, so a third-party one failing cannot fail Playwright's package install
+        run: |
+          shopt -s nullglob
+          for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if grep -qE '(archive|security|ports)\.ubuntu\.com|azure\.archive\.ubuntu\.com|apt-mirrors\.txt' "$f"; then continue; fi
+            sudo mv -- "$f" "$f.disabled"
+          done
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check
       - name: End-to-end tests against the API built from this commit
@@ -113,6 +123,7 @@ jobs:
   image:
     needs: [contracts, api, ui]
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -183,6 +194,7 @@ jobs:
     if: always()
     needs: [contracts, api, ui, image, tenant]
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Every job succeeded

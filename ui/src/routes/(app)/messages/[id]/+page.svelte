@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Card, PageHeader } from '@hom3lab/tenant-kit-ui';
+	import { Card, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 	import ApiError from '../../../../lib/components/ApiError.svelte';
 	import MessageAlert from '../../../../lib/components/MessageAlert.svelte';
@@ -76,34 +76,27 @@
 
 <svelte:head><title>Message · {appName}</title></svelte:head>
 
-<div
-	class="grid max-w-180 grid-cols-1 gap-4.5 xl:mx-auto xl:w-230 xl:max-w-none xl:grid-cols-2 xl:gap-x-6"
->
-	<div class="flex min-w-0 flex-col gap-4.5 xl:col-span-2">
-		<PageHeader title="Message" back={{ href: back, label: 'Messages' }} class="pb-0" />
-		{#if !data.detail.ok}
-			<ApiError reason={data.detail.reason} what="the message" retryHref={here} />
-		{:else if data.detail.data.message}
-			{@const m = data.detail.data.message}
-			<div class="flex flex-col gap-1.5">
-				<p class="flex flex-wrap items-center gap-2">
-					<StateBadge state={m.state} />
-					<span class="text-muted-foreground">{channelLabel(m.channel)}</span>
-				</p>
-				<p
-					data-testid="recipient"
-					class="text-(length:--font-size-section) font-(--control-weight) wrap-anywhere"
-				>
-					{m.recipient}
-				</p>
-			</div>
-			<MessageAlert message={m} attempts={data.detail.data.attempts} now={data.now} />
-		{/if}
-	</div>
-	{#if data.detail.ok && data.detail.data.message}
+<Page.Root>
+	<PageHeader title="Message" back={{ href: back, label: 'Messages' }} />
+	{#if !data.detail.ok}
+		<ApiError reason={data.detail.reason} what="the message" retryHref={here} />
+	{:else if data.detail.data.message}
 		{@const m = data.detail.data.message}
 		{@const attempts = newestFirst(data.detail.data.attempts)}
-		<div class="min-w-0">
+		<div class="flex flex-col gap-1.5">
+			<p class="flex flex-wrap items-center gap-2">
+				<StateBadge state={m.state} />
+				<span class="text-muted-foreground">{channelLabel(m.channel)}</span>
+			</p>
+			<p
+				data-testid="recipient"
+				class="text-(length:--font-size-section) font-(--control-weight) wrap-anywhere"
+			>
+				{m.recipient}
+			</p>
+		</div>
+		<MessageAlert message={m} attempts={data.detail.data.attempts} now={data.now} />
+		<Page.Main>
 			<Card.Root role="region" aria-labelledby={attemptsId}>
 				<Card.Header><Card.Title id={attemptsId}>Attempts</Card.Title></Card.Header>
 				<Card.Content>
@@ -144,8 +137,8 @@
 					{/if}
 				</Card.Content>
 			</Card.Root>
-		</div>
-		<div class="flex min-w-0 flex-col gap-4.5">
+		</Page.Main>
+		<Page.Aside>
 			<Card.Root role="region" aria-labelledby={timelineId}>
 				<Card.Header><Card.Title id={timelineId}>Timeline</Card.Title></Card.Header>
 				<Card.Content class="flex flex-col gap-3">
@@ -179,6 +172,6 @@
 					</dl>
 				</Card.Content>
 			</Card.Root>
-		</div>
+		</Page.Aside>
 	{/if}
-</div>
+</Page.Root>

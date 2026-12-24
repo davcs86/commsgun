@@ -45,6 +45,33 @@ async function signedIn(page: Page, app: string) {
 	expect((await page.context().cookies()).map((c) => c.name)).toContain(sessionCookie);
 }
 
+/** The page is where the app's home leads: '/', or where '/' redirects a signed-in person. */
+export async function expectHome(page: Page, message?: string) {
+	await signedIn(page, origin);
+	const landed = page.url();
+	await page.goto('/');
+	expect(landed, message).toBe(page.url());
+}
+
+/** The session is username's, as /account says: the home page is the app's own, and need not name anyone. */
+export async function expectSignedInAs(page: Page, username: string) {
+	await page.goto('/account');
+	await expect(page.getByText(`Signed in as ${username}`)).toBeVisible();
+}
+
+/**
+ * Ends the session signed in on this page's context on the server, as Sign out does, and checks that the context is then
+ * refused. Clearing the cookies alone leaves the session open, and with sessions.sliding an answer still in flight sets
+ * its cookie again; ended, that cookie is refused.
+ */
+export async function endSession(page: Page) {
+	const app = new URL(page.url()).origin;
+	const out = await page.request.post(`${app}/logout`, { headers: { origin: app }, maxRedirects: 0 });
+	expect(out.status()).toBe(303);
+	const home = await page.request.get(`${app}/`, { maxRedirects: 0 });
+	expect([home.status(), home.headers().location]).toEqual([303, '/login']);
+}
+
 export async function signIn(page: Page, who: { username: string; password: string }) {
 	await page.goto('/login');
 	const app = new URL(page.url()).origin;
@@ -119,8 +146,19 @@ export async function ssoSignIn(page: Page, who: SsoPerson) {
 	await atProvider(who);
 	await page.goto('/login');
 	const app = new URL(page.url()).origin;
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 	await signedIn(page, app);
+}
+
+/**
+ * Signs who in under an open page, as in another tab, whose page would also reload this one where the app has offline
+ * screens.
+ */
+export async function signInUnder(page: Page, who: Parameters<typeof signIn>[1]) {
+	const elsewhere = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+	await signIn(await elsewhere.newPage(), who);
+	await page.context().addCookies(await elsewhere.cookies());
+	await elsewhere.close();
 }
 
 /**
@@ -135,8 +173,8 @@ export function ownAddress(label: string): Record<string, string> {
 const ADMIN_REASON =
 	'api/acl/roles.yaml: give a role tenantkit_users:read and tenantkit_users:manage to test user administration';
 
-/** Skips only on what the pages show: no Users entry and a 403 from /admin/roles, or a roles table whose
- * admin role lacks the manage permission. Any other answer fails the calling test. */
+/** Skips only on what the pages show: no Users entry and a 403 from /admin/roles, or a role
+ * list whose admin role lacks the manage permission. Any other answer fails the calling test. */
 export async function adminSkipReason(page: Page): Promise<string | undefined> {
 	expect((await page.goto('/'))?.status()).toBe(200);
 	await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible();
@@ -148,27 +186,54 @@ export async function adminSkipReason(page: Page): Promise<string | undefined> {
 	}
 	expect(res?.status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
-	await expect(page.getByRole('table', { name: 'Roles' })).toBeVisible();
-	const admin = page
-		.getByRole('row')
-		.filter({ has: page.getByRole('rowheader', { name: personRole, exact: true }) });
+	const roles = page.getByRole('list', { name: 'Roles' });
+	await expect(roles).toBeVisible();
+	const admin = roles
+		.getByRole('group')
+		.filter({ has: page.getByText(personRole, { exact: true }) });
 	await expect(admin).toHaveCount(1);
 	const permissions = (await admin.getByRole('listitem').allTextContents()).map((p) => p.trim());
 	return permissions.includes('tenantkit_users:manage') ? undefined : ADMIN_REASON;
 }
 
+/** A user's row on /admin/users: it says who they are and opens to what can be done. */
+export const userRow = (page: Page, username: string) =>
+	page
+		.getByRole('list', { name: 'Users' })
+		.getByRole('listitem')
+		.filter({ has: page.getByText(username, { exact: true }) });
+
+/** Opens that row unless it is open, as a person does with JavaScript or without. */
+export async function openUserRow(page: Page, username: string) {
+	await page.waitForLoadState('networkidle');
+	const row = userRow(page, username);
+	const action = row.getByRole('button', { name: /^(Disable|Enable) / });
+	await expect(row).toHaveCount(1);
+	if (!(await action.isVisible())) await row.locator('summary').click();
+	await expect(action).toBeVisible();
+	return row;
+}
+
+/** A token's row on /account/tokens. */
+export const tokenRow = (page: Page, name: string) =>
+	page
+		.getByRole('list', { name: 'Access tokens' })
+		.getByRole('listitem')
+		.filter({ has: page.getByText(name, { exact: true }) });
+
 /**
- * On /account/tokens: opens New token in its sheet and skips only when the scope list there renders empty; any other
- * answer fails the calling test.
+ * On /account/tokens: opens Create token in its sheet, and skips only when the page offers none and says that the
+ * person's roles give no scope; any other answer fails the calling test.
  */
 export async function tokenSkipReason(page: Page): Promise<string | undefined> {
 	await expect(page.getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
-	await page.getByRole('link', { name: 'New token', exact: true }).click();
-	const sheet = page.getByRole('dialog', { name: 'New access token' });
-	await expect(sheet).toBeVisible();
-	const scopes = sheet.getByRole('group', { name: 'Scopes' });
-	await expect(scopes).toBeVisible();
-	return (await scopes.getByRole('checkbox').count()) === 0
-		? 'api/acl/roles.yaml: declare a scope under scopes: whose permissions the admin role holds to test access tokens'
-		: undefined;
+	const create = page.getByRole('link', { name: 'Create token', exact: true });
+	const none = page.getByText('Your roles give no access that a token could carry.');
+	await expect(create.or(none)).toBeVisible();
+	if (await none.isVisible()) {
+		return 'api/acl/roles.yaml: declare a scope under scopes: whose permissions the admin role holds to test access tokens';
+	}
+	await create.click();
+	await expect(page.getByRole('dialog', { name: 'Create token' })).toBeVisible();
+	return undefined;
 }

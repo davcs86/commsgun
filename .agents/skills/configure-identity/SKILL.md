@@ -16,7 +16,7 @@ names.
 | `identity` | `AUTH_MODE` values | Default | What people see |
 |---|---|---|---|
 | `[local]` | `local` | `local` | The password form |
-| `[sso]` | `oidc` | `oidc` | The "Sign in with SSO" button only; no password change, user creation or password reset |
+| `[sso]` | `oidc` | `oidc` | The "Sign in with single sign-on" button only; no password change, user creation or password reset |
 | `[local, sso]` | `local`, `oidc`, `both` | `both` | Both; `both` also offers linking on `/account` |
 | `[ldap]` | `local` | `local` | The password form, proved by the directory; no password change, user creation or password reset |
 | `[local, ldap]` | `local` | `local` | The password form: the local password first, then the directory's |

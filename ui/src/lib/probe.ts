@@ -1,7 +1,19 @@
+import { SENTENCES, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+import type { ActionResult } from '$app/forms';
 import { PROBE_DESTINATION_MAX, PROBE_KEY, PROVIDER_NAME } from './constants.js';
 import { CHANNELS, type Channel } from './types.js';
 
-export type ProbeInput = { channel: Channel; to: string; provider: string | null; key: string };
+/** The probe form's title: the sheet's and the page's. */
+export const PROBE_TITLE = 'Send probe';
+
+export type ProbeInput = {
+	channel: Channel;
+	to: string;
+	provider: string | null;
+	key: string;
+	/** An earlier try of this very probe had no answer. */
+	lost: boolean;
+};
 export type ProbeResult =
 	| { kind: 'queued'; messageId: string; held: boolean }
 	| { kind: 'invalid'; field: 'to' | 'from' | 'other' }
@@ -10,6 +22,8 @@ export type ProbeResult =
 	| { kind: 'unavailable' }
 	| { kind: 'offline' }
 	| { kind: 'no_answer' }
+	| { kind: 'signed_out' }
+	| { kind: 'someone_else' }
 	| { kind: 'error' };
 
 /** A failed SendProbe: the HTTP status toHttpError gives its code, and refusalOf's name and details. */
@@ -37,14 +51,21 @@ export function parseProbeInput(form: FormData): ProbeInput | null {
 	const get = (name: string) => form.get(name);
 	const channel = get('channel');
 	const to = get('to');
-	const key = get('key');
+	const key = get('idempotency-key');
 	if (!CHANNELS.some((c) => c === channel)) return null;
 	if (typeof to !== 'string' || typeof key !== 'string' || !PROBE_KEY.test(key)) return null;
 	// The provider the person saw for that channel; empty when it had none.
 	const provider = get(`provider_${channel}`);
 	if (typeof provider !== 'string' || (provider !== '' && !PROVIDER_NAME.test(provider)))
 		return null;
-	return { channel: channel as Channel, to: to.trim(), provider: provider || null, key };
+	return {
+		channel: channel as Channel,
+		to: to.trim(),
+		provider: provider || null,
+		key,
+		// The destination of the probe that had none, which an edit without JavaScript leaves as it was.
+		lost: get('lost') === to.trim()
+	};
 }
 
 /** The legacy probe's outcomes, by the refusal's status and error name (CG-05). */
@@ -68,45 +89,81 @@ export function refusedProbe(r: ProbeRefusal): ProbeResult {
 }
 
 /**
- * A send that brought back no result: the status of the answer, if one came, and whether the browser had a connection
- * when Send was pressed. Without one nothing left; with one the message may have.
+ * A send that brought back no result of the action's own. A gateway that fails does not know whether the message left,
+ * whatever status it gives. `online` is `navigator.onLine` as Send was pressed.
  */
-export function failedProbe(status: number | undefined, online: boolean): ProbeResult {
-	if (status === undefined) return { kind: online ? 'no_answer' : 'offline' };
-	if (status === 503) return { kind: 'unavailable' };
-	return { kind: status >= 500 ? 'no_answer' : 'error' };
+export function failedProbe(res: ActionResult, online: boolean): ProbeResult {
+	const outcome = saveFailure(res, online)?.outcome;
+	switch (outcome) {
+		case 'offline':
+			return { kind: 'offline' };
+		case 'signed-out':
+			return { kind: 'signed_out' };
+		case 'someone-else':
+			return { kind: 'someone_else' };
+	}
+	// The status of an answer that is not the app's is in its error alone.
+	const status = res.status ?? (res.type === 'error' ? res.error.status : 0);
+	return { kind: outcome === 'no-answer' || status >= 500 ? 'no_answer' : 'error' };
 }
 
-const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
+/** The lead of a probe that was not sent: the kit's own says that something was not saved. */
+const NOT_SENT = "Couldn't send.";
 
-/** What the alert says of a probe that was not sent; null when it was, or when its field says it. */
-export function probeFailure(r: ProbeResult, app: string): { lead: boolean; text: string } | null {
-	const couldNotSend = (text: string) => ({ lead: true, text });
+/**
+ * What is told of a probe that was not sent; null when it was. `lost`: a try before this one had no answer, so nothing
+ * here may say that the probe was not sent.
+ */
+export function probeFailure(r: ProbeResult, app: string, lost: boolean): SaveFailure | null {
+	const notSent = (outcome: SaveFailure['outcome'], sentence: string): SaveFailure => ({
+		outcome,
+		title: lost ? "Couldn't send again." : NOT_SENT,
+		sentence: lost ? `${sentence} It may have been sent the first time.` : sentence
+	});
+	const soNotSent = lost ? '' : ", so this wasn't sent";
+	const serverError = () =>
+		notSent(
+			'server-error',
+			`Something went wrong on our side${lost ? '' : " and this wasn't sent"}. Try again in a moment.`
+		);
 	switch (r.kind) {
 		case 'queued':
 			return null;
 		case 'invalid':
-			if (r.field === 'to') return null;
-			return couldNotSend(
-				r.field === 'from' ? `App ${app} has no default sender configured.` : SERVER
-			);
+			if (r.field === 'to') return notSent('conflict', SENTENCES.notAccepted);
+			return r.field === 'from'
+				? notSent('conflict', `App ${app} has no default sender configured.`)
+				: serverError();
 		case 'rate_limited': {
 			const limit = r.window === 'day' ? 'daily' : 'per-minute';
 			const wait = formatWait(r.retryAfterSeconds);
-			return couldNotSend(`The ${app} ${limit} limit is reached. Try again in ${wait}.`);
+			return notSent(
+				'too-many-attempts',
+				`The ${app} ${limit} limit is reached. Try again in ${wait}.`
+			);
 		}
 		case 'stale':
-			return couldNotSend(
+			return notSent(
+				'conflict',
 				'The configuration changed. Options were reloaded; check them and send again.'
 			);
 		case 'offline':
-			return couldNotSend(
-				"No connection, so this wasn't sent. Try again when you're back online."
-			);
+			return notSent('offline', `No connection${soNotSent}. Try again when you're back online.`);
 		case 'no_answer':
-			return { lead: false, text: 'No answer. This may not be sent. Send again.' };
+			return {
+				outcome: 'no-answer',
+				title: 'No answer.',
+				sentence: 'This may not be sent. Send again.'
+			};
+		case 'signed_out':
+			return {
+				...notSent('signed-out', `You've been signed out${soNotSent}. Sign in, then send again.`),
+				offer: 'sign-in'
+			};
+		case 'someone_else':
+			return { ...notSent('someone-else', SENTENCES.someoneElse), offer: 'reload' };
 		default:
-			return couldNotSend(SERVER);
+			return serverError();
 	}
 }
 

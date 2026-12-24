@@ -1,6 +1,7 @@
 // tenantkit: generated, do not edit
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
+import { SENTENCES, passwordProblems } from '@hom3lab/tenant-kit-ui';
 import { accountActions, shown, type AccountSection } from '../../../lib/account-sections.js';
 import { server } from '../../../lib/server/api.js';
 import { sections as tenantSections } from '../../../lib/slots/account.js';
@@ -35,24 +36,32 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		passwordChange: offer.password,
 		ssoLink: mode === 'both',
-		ssoLinked: reason === 'linked',
+		// Whether the provider knows the person: never read from the address, which outlives an unlink.
+		ssoAccountLinked: (await event.locals.user)?.ssoLinked ?? false,
 		ssoLinkError:
 			reason === null || reason === 'linked' ? undefined : (LINK_MESSAGES[reason] ?? LINK_MESSAGES.failed),
 		sections: await sectionData(event)
 	};
 };
 
-/** Change password: its answers carry section: 'password', beside saved and message as before. */
+/** Change password: its answers carry section: 'password', beside saved, message and, by field, errors. */
 async function changePassword(event: RequestEvent) {
 	const form = await event.request.formData();
-	const current = form.get('current');
-	const next = form.get('next');
-	if (typeof current !== 'string' || !current || typeof next !== 'string' || !next) {
-		return fail(400, { message: 'Enter your current and your new password', section: 'password' });
-	}
-	// The page checks this with JavaScript; without it the form posts the repeat too.
-	if (form.get('confirm') !== next) {
-		return fail(400, { message: 'The two new passwords do not match.', section: 'password' });
+	const text = (name: string) => {
+		const v = form.get(name);
+		return typeof v === 'string' ? v : '';
+	};
+	const current = text('current');
+	const next = text('next');
+	// AccountScreen checks the same with JavaScript, before anything is sent.
+	const problems = passwordProblems(next, text('confirm'));
+	const errors = {
+		current: current ? undefined : 'Enter your password',
+		next: problems.find((p) => p.field === 'password')?.message,
+		confirm: problems.find((p) => p.field === 'confirm')?.message
+	};
+	if (errors.current || errors.next || errors.confirm) {
+		return fail(400, { errors, section: 'password' });
 	}
 	try {
 		await server()
@@ -60,10 +69,12 @@ async function changePassword(event: RequestEvent) {
 			.session.changePassword({ currentPassword: current, newPassword: next });
 	} catch (e) {
 		const err = toHttpError(e);
+		// The new password's rule was checked above, so the refusal is about the current one.
+		if (err.status === 400) {
+			return fail(400, { errors: { current: 'The current password is wrong' }, section: 'password' });
+		}
 		const message =
-			err.status === 400
-				? 'The current password is wrong, or the new one is not allowed'
-				: err.body.message;
+			err.status === 504 ? `${err.body.message} ${SENTENCES.noAnswerPassword}` : err.body.message;
 		return fail(err.status, { message, section: 'password' });
 	}
 	return { saved: true, section: 'password' };
@@ -71,6 +82,9 @@ async function changePassword(event: RequestEvent) {
 
 // The password card's action is default, or password once a section has actions of its own (SvelteKit allows no
 // default beside named actions); each section's is <id>.<name>.
-export const actions: Actions = accountActions(sections, changePassword, (event) =>
-	server().api.forRequest(event)
+export const actions: Actions = accountActions(
+	sections,
+	changePassword,
+	(event) => server().api.forRequest(event),
+	toHttpError
 );

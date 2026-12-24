@@ -8,6 +8,25 @@ import type { ProbeResult } from '../../../lib/probe.js';
 // setScenario('down') and setProbeMode cases).
 const at = vi.hoisted(() => ({ api: undefined as unknown }));
 vi.mock('../../../lib/server/api.js', () => ({ server: () => ({ api: at.api }) }));
+// What the page hands Try again, which a server render cannot press.
+const pressed = vi.hoisted(() => ({
+	refreshAll: vi.fn(async () => {}),
+	onretry: undefined as ((event: MouseEvent) => Promise<void>) | undefined
+}));
+vi.mock('$app/navigation', async (actual) => ({
+	...(await actual<object>()),
+	refreshAll: pressed.refreshAll
+}));
+vi.mock('$app/state', async (actual) => ({ ...(await actual<object>()), page: { data: {} } }));
+vi.mock('../../../lib/components/ApiError.svelte', async (actual) => {
+	const { default: ApiError } = await actual<{ default: (...args: unknown[]) => void }>();
+	return {
+		default: (renderer: unknown, props: Pick<typeof pressed, 'onretry'>) => {
+			pressed.onretry = props.onretry;
+			ApiError(renderer, props);
+		}
+	};
+});
 
 const { load, actions } = await import('./+page.server.js');
 const { default: Page } = await import('./+page.svelte');
@@ -22,8 +41,9 @@ const OPS = {
 };
 const page = (options: unknown, form: unknown = null) =>
 	render(Page, { props: { data: { key: 'k', options }, form } as never }).body;
+const values = { channel: 'email', to: 'me@example.com' };
 const answered = (result: ProbeResult) =>
-	textOf(page(OPS, { values: { channel: 'email', to: 'me@example.com' }, key: 'k', result }));
+	textOf(page(OPS, { values, key: 'k', lost: false, result }));
 
 let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -53,6 +73,13 @@ describe('the probe page', () => {
 		expect(body).not.toContain('action="/probe"');
 	});
 
+	it('Try again loads the page anew by its script, as the link to the same address shows nothing new', async () => {
+		page({ ok: false, reason: 'unavailable' });
+		expect(pressed.onretry).toBeTypeOf('function');
+		await pressed.onretry?.({ preventDefault() {} } as MouseEvent);
+		expect(pressed.refreshAll).toHaveBeenCalledOnce();
+	});
+
 	it('a send the API did not answer says so, and the form stays to send again', () => {
 		const text = answered({ kind: 'unavailable' });
 		expect(text).toContain(
@@ -73,6 +100,22 @@ describe('the probe page', () => {
 		expect(text).not.toContain("Couldn't send");
 	});
 
+	it('a probe without an answer is in the form of the next try, and of no other page', () => {
+		const lost = page(OPS, { values, key: 'used', lost: true, result: { kind: 'no_answer' } });
+		const fields = (body: string) =>
+			Object.fromEntries(elements(body, 'input').map(({ name, value }) => [name, value]));
+		expect(fields(lost)).toMatchObject({
+			to: 'me@example.com',
+			'idempotency-key': 'used',
+			lost: 'me@example.com'
+		});
+		// The server's module serves everybody.
+		const next = fields(page(OPS));
+		expect(next).toMatchObject({ 'idempotency-key': 'k' });
+		expect(next.to || '').toBe('');
+		expect(next).not.toHaveProperty('lost');
+	});
+
 	it('an account that may not send probes is told so', () => {
 		expect(textOf(page({ ok: false, reason: 'forbidden' }))).toContain(
 			'Your account can sign in but cannot send probes. Ask an administrator for access.'
@@ -91,8 +134,14 @@ describe('the probe server', () => {
 	});
 
 	const key = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
-	const form = { channel: 'email', to: 'me@example.com', key, provider_email: 'fake' };
-	const post = () => actions.default(fakeEvent('/probe', { form }) as never);
+	const form = {
+		channel: 'email',
+		to: 'me@example.com',
+		'idempotency-key': key,
+		provider_email: 'fake'
+	};
+	const post = (more = {}) =>
+		actions.default(fakeEvent('/probe', { form: { ...form, ...more } }) as never);
 	// As Node's fetch rejects: what happened to the connection is the cause's code.
 	const network = (code: string, message = 'fetch failed') => () => {
 		throw new TypeError(message, { cause: Object.assign(new Error(code), { code }) });
@@ -122,7 +171,7 @@ describe('the probe server', () => {
 	])('a send that may have arrived has no answer: %s', async (_name, answer) => {
 		at.api = fakeApi({ SendProbe: answer }).api;
 		expect(await post()).toMatchObject({
-			status: 503,
+			status: 504,
 			data: { key, result: { kind: 'no_answer' } }
 		});
 	});
@@ -134,7 +183,7 @@ describe('the probe server', () => {
 			const answer = post();
 			await vi.advanceTimersByTimeAsync(10_000);
 			expect(await answer).toMatchObject({
-				status: 503,
+				status: 504,
 				data: { key, result: { kind: 'no_answer' } }
 			});
 		} finally {
@@ -170,5 +219,34 @@ describe('the probe server', () => {
 			'203.0.113.9',
 			'203.0.113.9'
 		]);
+	});
+
+	it('a refusal after a try without an answer says that the probe may have been sent', async () => {
+		at.api = fakeApi({ SendProbe: () => refuse('unavailable') }).api;
+		const refused = async (more = {}) => ((await post(more)) as { data: unknown }).data;
+		expect(await refused()).toMatchObject({ lost: false });
+		expect(textOf(page(OPS, await refused({ lost: form.to })))).toContain(
+			"Couldn't send again. Something went wrong on our side. Try again in a moment. It may have been sent the first time."
+		);
+	});
+
+	it('a key that was used for another content is replaced once, as the probe is another one', async () => {
+		let conflicts = 1;
+		const fake = fakeApi({
+			SendProbe: () =>
+				conflicts-- > 0
+					? refuse('failed_precondition', 'idempotency_conflict')
+					: { requestId: 'r2', messageIds: ['m-2'], held: false }
+		});
+		at.api = fake.api;
+		expect(await post()).toMatchObject({ result: { kind: 'queued', messageId: 'm-2' } });
+		const keys = fake.calls.map((c) => c.headers.get('idempotency-key'));
+		expect(keys).toHaveLength(2);
+		expect(keys[0]).toBe(key);
+		expect(keys[1]).not.toBe(key);
+
+		conflicts = 2;
+		expect(await post()).toMatchObject({ status: 500, data: { result: { kind: 'error' } } });
+		expect(fake.calls).toHaveLength(4);
 	});
 });

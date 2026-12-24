@@ -64,7 +64,7 @@ describe('section failure log', () => {
 			() => {
 				throw new TypeError('fetch failed secret-recipient@example.test');
 			},
-			503
+			504
 		]
 	])('logs one fixed-shape line to stderr for %s', async (_name, answer, status) => {
 		await getStats(answer);
@@ -86,7 +86,7 @@ describe('section failure log', () => {
 	it('logs one line for a timeout', async () => {
 		await getStats(() => hang, 20);
 		expect(logged()).toEqual([
-			{ level: 'error', msg: 'admin api call failed', rpc: 'GetStats', status: 503 }
+			{ level: 'error', msg: 'admin api call failed', rpc: 'GetStats', status: 504 }
 		]);
 	});
 

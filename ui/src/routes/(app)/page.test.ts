@@ -133,7 +133,6 @@ describe('the overview page', () => {
 		expect(text).toContain("Couldn't load the overview. Try again in a moment. Try again");
 		expect(count(text, "Couldn't load")).toBe(1);
 		expect(tries(body)).toEqual([expect.objectContaining({ href: '/?range=1h' })]);
-		expect(text).toContain('Signed in as tester');
 		expect(text).not.toContain('updated');
 		expect(body).not.toContain('data-testid="stat-tiles"');
 		expect(text).not.toContain('Provider usage');
@@ -149,7 +148,7 @@ describe('the overview page', () => {
 		});
 		const text = textOf(body);
 		expect(text).toBe(
-			'Overview Your account can sign in but cannot read messages. Ask an administrator for access. Signed in as tester'
+			'Overview Your account can sign in but cannot read messages. Ask an administrator for access.'
 		);
 		expect(elements(body, 'form')).toEqual([]);
 		expect(elements(body, 'a')).toEqual([]);

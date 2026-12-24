@@ -1,8 +1,8 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
-	import { applyAction, deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import { UsersScreen } from '@hom3lab/tenant-kit-ui';
+	import { onDestroy } from 'svelte';
+	import { applyAction } from '$app/forms';
+	import { SENTENCES, UsersScreen, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke' | 'unlink';
@@ -12,45 +12,73 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	let lockedOut = $state(false);
-	let errors = $state<Partial<Record<Action, string>>>({});
+	/** The user of the last change sent from here: a refusal is said in that user's row. */
+	let about = $state<string>();
+	let errors = $state<Partial<Record<Action, string | SaveFailure>>>({});
 	let unlinked = $state(false);
 
+	// Shown when no one is added here: the directory's groups, as the platform names them from the roles.
+	const directoryNote =
+		'People are added in the directory: put them in the group commsgun and in the group commsgun-<role> of each role they need. An operator then adds their account with the admin command create-external.';
+
+	// The answer to a post without JavaScript, until a change is sent from here.
+	const posted = $derived(about === undefined ? form : undefined);
 	const answer = $derived(
-		form?.action === 'disable' || form?.action === 'enable' ? form : undefined
+		posted?.action === 'disable' || posted?.action === 'enable' ? posted : undefined
 	);
 	// Unlink without JavaScript: the question, a refusal or what went through.
-	const unlinkAnswer = $derived(form?.action === 'unlink' ? form : undefined);
+	const unlinkAnswer = $derived(posted?.action === 'unlink' ? posted : undefined);
 
-	async function send(action: Action, fields: Record<string, string>) {
+	let left = false;
+	onDestroy(() => (left = true));
+
+	/** An action's failure in the fixed words: only a role is said to be saved. */
+	function words(action: Action, failure: SaveFailure): string | SaveFailure {
+		if (failure.offer || failure.outcome === 'no-answer') return failure;
+		if (action !== 'assign' && action !== 'revoke') {
+			if (failure.outcome === 'offline') return SENTENCES.offline;
+			if (failure.outcome === 'server-error') return SENTENCES.serverError;
+		}
+		return failure.sentence;
+	}
+
+	/** Posts the action and says whether the change is stored. */
+	async function send(action: Action, fields: Record<string, string>): Promise<boolean> {
 		busy = true;
+		about = fields.id;
 		lockedOut = false;
 		errors = {};
-		if (action === 'unlink') unlinked = false;
+		let username: string | undefined;
+		if (action === 'unlink') {
+			unlinked = false;
+			username = data.users.find((u) => u.id === fields.id)?.username;
+		}
+		const online = navigator.onLine;
+		const here = stillAt();
+		const result = await postAction<{ id: string }, { message?: string; lockedOut?: boolean }>(
+			`/admin/users?/${action}`,
+			fields
+		);
 		try {
-			const body = new FormData();
-			for (const [name, value] of Object.entries(fields)) body.set(name, value);
-			const res = await fetch(`?/${action}`, {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize<{ id: string }, { message?: string; lockedOut?: boolean }>(
-				await res.text()
-			);
-			if (result.type === 'success') {
-				await invalidateAll();
-				if (action === 'unlink') unlinked = true;
-			} else if (result.type === 'failure') {
-				if (result.data?.lockedOut) lockedOut = true;
-				else errors = { [action]: result.data?.message ?? 'The change failed' };
-			} else if (result.type === 'error') {
-				errors = { [action]: 'Something went wrong, try again' };
-			} else await applyAction(result);
-		} catch {
-			errors = { [action]: 'The app cannot be reached, try again' };
+			const failure = saveFailure(result, online);
+			const refused = result.type === 'failure' ? (result.data?.message ?? 'The change failed') : undefined;
+			const error = failure ? words(action, failure) : refused;
+			// Somebody who has left stays where they are, and a toast says what became of it: UsersScreen has its own for
+			// Disable and Enable, whose Undo is also tapped on another page.
+			const away = !(await here()) || left;
+			// Without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
+			if (away) {
+				if (error) toast.failure(error);
+				else if (action === 'unlink') toast(`Single sign-on unlinked for ${username}`);
+			} else if (result.type === 'failure' && result.data?.lockedOut) lockedOut = true;
+			else if (error) errors = { [action]: error };
+			else if (result.type === 'success') unlinked = action === 'unlink';
+			else if (result.type === 'redirect') await applyAction(result);
 		} finally {
 			busy = false;
 		}
+		return result.type === 'success';
 	}
 </script>
 
@@ -63,8 +91,10 @@ sheet too (relinkHref); Unlink single sign-on asks first, in a dialog or on this
 	users={data.users}
 	roles={data.roles}
 	localAccounts={data.localAccounts}
+	{directoryNote}
 	{busy}
 	lockedOut={lockedOut || answer?.lockedOut === true || unlinkAnswer?.lockedOut === true}
+	refusedId={about ?? answer?.id ?? unlinkAnswer?.id}
 	disableError={errors.disable ?? (answer?.action === 'disable' ? answer.message : undefined)}
 	enableError={errors.enable ?? (answer?.action === 'enable' ? answer.message : undefined)}
 	assignError={errors.assign}
@@ -73,6 +103,7 @@ sheet too (relinkHref); Unlink single sign-on asks first, in a dialog or on this
 	{unlinked}
 	confirmUnlink={unlinkAnswer?.confirm}
 	unlinkedUsername={unlinkAnswer?.unlinked}
+	savedMessage={data.saved}
 	toggled={answer && !answer.message && !answer.lockedOut
 		? { id: answer.id, disabled: answer.action === 'disable' }
 		: undefined}

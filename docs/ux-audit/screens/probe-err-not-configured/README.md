@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
+| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
 
 ## Screenshots
 

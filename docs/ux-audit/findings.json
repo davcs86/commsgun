@@ -1333,8 +1333,8 @@
    "same_as": [
     "KIT-06"
    ],
-   "status": "open",
-   "resolution": "Built in place: titles, actions and refusals are on the grid, with the grid class of today, and spec 7.3 has the map. Open: the kit’s Page component (KIT-06)."
+   "status": "fixed",
+   "resolution": "Built. The pages stand on the kit’s Page; the grid class that three pages had copied is gone."
   },
   {
    "id": "CG-10",
@@ -1704,8 +1704,8 @@
    "same_as": [
     "KIT-23"
    ],
-   "status": "open",
-   "resolution": "Built: the line under the title and the icon. Open: \"Signed in as\" stands at the foot of the page, because the kit’s generated tests read it on / (KIT-23)."
+   "status": "fixed",
+   "resolution": "Built. \"Signed in as\" is on Account now."
   },
   {
    "id": "CG-23",
@@ -1947,7 +1947,8 @@
    "same_as": [
     "KIT-01"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-32",
@@ -1968,8 +1969,9 @@
    "same_as": [
     "KIT-03"
    ],
-   "status": "open",
-   "here": "In commsgun: that a lost connection reaches this page at all is CG-39. The page for an unknown message stays the app's own."
+   "status": "fixed",
+   "here": "In commsgun: that a lost connection reaches this page at all is CG-39. The page for an unknown message stays the app's own.",
+   "resolution": "Built in tenant kit v1.7.0. commsgun keeps the kit’s words on both error pages."
   },
   {
    "id": "CG-33",
@@ -2276,7 +2278,8 @@
    "same_as": [
     "KIT-04"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-34",
@@ -2583,8 +2586,9 @@
    "same_as": [
     "KIT-05"
    ],
-   "status": "open",
-   "here": "In commsgun: the kit cures its own entries. Overview and Messages need CG-10; until then they get the dot."
+   "status": "fixed",
+   "here": "In commsgun: the kit cures its own entries. Overview and Messages need CG-10; until then they get the dot.",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-35",
@@ -2670,8 +2674,9 @@
    "same_as": [
     "KIT-06"
    ],
-   "status": "open",
-   "here": "In commsgun: Overview, Messages and Message need CG-09."
+   "status": "fixed",
+   "here": "In commsgun: Overview, Messages and Message need CG-09.",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-36",
@@ -2697,8 +2702,9 @@
    "same_as": [
     "KIT-07"
    ],
-   "status": "open",
-   "here": "In commsgun: the probe form has a footer of its own and takes FormActions too."
+   "status": "fixed",
+   "here": "In commsgun: the probe form has a footer of its own and takes FormActions too.",
+   "resolution": "Built in tenant kit v1.7.0; the probe’s form uses the same row of buttons."
   },
   {
    "id": "CG-38",
@@ -2716,7 +2722,8 @@
    "same_as": [
     "KIT-22"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-39",
@@ -2756,7 +2763,7 @@
    },
    "same_as": [],
    "status": "fixed",
-   "resolution": "Built. \"No answer\" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and 500, 502 or 504 from a proxy. That includes the app’s own call to the API, the part of CG-77 about the probe. Reopened after \"No answer\", the sheet keeps the address and the key, while the overview stays open. If it is closed during a send, the answer is not shown."
+   "resolution": "Built. \"No answer\" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and any 5xx that is not the app’s own answer. The probe is remembered with its key while the tab is open, also after the sheet or the page is closed, and what became of it is told there, or in a toast."
   },
   {
    "id": "CG-41",
@@ -2783,7 +2790,8 @@
    "same_as": [
     "KIT-33"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-42",
@@ -2802,7 +2810,8 @@
    "same_as": [
     "KIT-35"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0; commsgun’s filter form tells a refused range on its field."
   },
   {
    "id": "CG-43",
@@ -2825,7 +2834,8 @@
    "same_as": [
     "KIT-36"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-44",
@@ -2849,7 +2859,8 @@
    "same_as": [
     "KIT-11"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-45",
@@ -2867,7 +2878,8 @@
    "same_as": [
     "KIT-38"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-46",
@@ -2885,8 +2897,9 @@
    "same_as": [
     "KIT-41"
    ],
-   "status": "open",
-   "here": "In commsgun: the new field is on the kit's session answer, so the API takes the kit upgrade as well as the UI."
+   "status": "fixed",
+   "here": "In commsgun: the new field is on the kit's session answer, so the API takes the kit upgrade as well as the UI.",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-47",
@@ -2908,7 +2921,8 @@
    "same_as": [
     "KIT-40"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-48",
@@ -2997,7 +3011,8 @@
    "same_as": [
     "KIT-12"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-52",
@@ -3041,7 +3056,8 @@
    "same_as": [
     "KIT-13"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-53",
@@ -3347,7 +3363,8 @@
    "same_as": [
     "KIT-14"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-54",
@@ -3386,7 +3403,8 @@
    "same_as": [
     "KIT-15"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0 as written: title and action are centred on each other. So a title beside a button stands 6 px lower than one without."
   },
   {
    "id": "CG-55",
@@ -3418,7 +3436,8 @@
    "same_as": [
     "KIT-16"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-56",
@@ -3443,7 +3462,8 @@
    "same_as": [
     "KIT-17"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-57",
@@ -3461,7 +3481,8 @@
    "same_as": [
     "KIT-19"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-58",
@@ -3494,7 +3515,8 @@
    "same_as": [
     "KIT-20"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0; the probe’s form uses the same labels."
   },
   {
    "id": "CG-59",
@@ -3513,7 +3535,8 @@
    "same_as": [
     "KIT-21"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-60",
@@ -3820,8 +3843,9 @@
    "same_as": [
     "KIT-25"
    ],
-   "status": "open",
-   "here": "In commsgun: CG-23 takes the entry out, so nothing is left to order."
+   "status": "fixed",
+   "here": "In commsgun: CG-23 takes the entry out, so nothing is left to order.",
+   "resolution": "Built in tenant kit v1.7.0. commsgun has no secondary pages of its own."
   },
   {
    "id": "CG-61",
@@ -4096,7 +4120,8 @@
    "same_as": [
     "KIT-31"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-62",
@@ -4115,7 +4140,8 @@
    "same_as": [
     "KIT-34"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-63",
@@ -4138,7 +4164,8 @@
    "same_as": [
     "KIT-37"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-64",
@@ -4161,7 +4188,8 @@
    "same_as": [
     "KIT-42"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-65",
@@ -4180,7 +4208,8 @@
    "same_as": [
     "KIT-43"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-66",
@@ -4198,7 +4227,8 @@
    "same_as": [
     "KIT-45"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-67",
@@ -4218,7 +4248,8 @@
    "same_as": [
     "KIT-46"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-68",
@@ -4237,7 +4268,8 @@
    "same_as": [
     "KIT-48"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-69",
@@ -4257,7 +4289,8 @@
    "same_as": [
     "KIT-49"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-70",
@@ -4278,7 +4311,8 @@
    "same_as": [
     "KIT-50"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-71",
@@ -4332,7 +4366,8 @@
    "same_as": [
     "KIT-61"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-73",
@@ -4364,7 +4399,8 @@
    "same_as": [
     "KIT-62"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-74",
@@ -4382,7 +4418,8 @@
    "same_as": [
     "KIT-63"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0; the section is listed in ui/src/lib/slots/account.ts."
   },
   {
    "id": "CG-75",
@@ -4402,7 +4439,8 @@
    "same_as": [
     "KIT-64"
    ],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-76",
@@ -4420,8 +4458,9 @@
    "same_as": [
     "KIT-66"
    ],
-   "status": "open",
-   "here": "In commsgun: Send probe has a submit of its own and not savedAs. After the session has ended it goes to Sign in, and the typed address is lost. It asks saveFailure too, stays open and says \"You've been signed out, so this wasn't sent. Sign in, then send again.\""
+   "status": "fixed",
+   "here": "In commsgun: Send probe has a submit of its own and not savedAs. After the session has ended it goes to Sign in, and the typed address is lost. It asks saveFailure too, stays open and says \"You've been signed out, so this wasn't sent. Sign in, then send again.\"",
+   "resolution": "Built in tenant kit v1.7.0, which commsgun uses now."
   },
   {
    "id": "CG-77",
@@ -4439,9 +4478,9 @@
    "same_as": [
     "KIT-67"
    ],
-   "status": "open",
+   "status": "fixed",
    "here": "In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason \"unavailable\" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome \"no answer\", with the words of CG-40. Its tests for the time limit change with it.",
-   "resolution": "The probe’s part is built, see CG-40. Open: the kit’s forms."
+   "resolution": "Built, in the kit for its forms and here for the probe. A probe whose answer was lost is remembered while the tab is open, with its key, so sending it again never makes a second message. A later failure says \"Couldn't send again.\" and that it may have been sent the first time."
   }
  ]
 }

@@ -1,6 +1,6 @@
 // tenantkit: generated, do not edit
 import { expect, type Locator, type Page } from '@playwright/test';
-import { adminSkipReason, linked, person, signIn } from './env';
+import { adminSkipReason, linked, openUserRow, person, signIn } from './env';
 
 /** The design system's three layouts: the phone, the side navigation (from 768 px) and the wide layout. */
 export const WIDTHS = [390, 980, 1280] as const;
@@ -69,9 +69,15 @@ async function more(page: Page) {
 	return dialog(page, () => page.getByRole('button', { name: 'More', exact: true }), 'More');
 }
 
+/** The Users page with that user's row open. */
+async function openUser(page: Page, username: string) {
+	expect((await page.goto('/admin/users'))?.status()).toBe(200);
+	await openUserRow(page, username);
+}
+
 /** The Reset password page of person, read from their row's link. */
 async function resetPasswordPath(page: Page): Promise<string> {
-	expect((await page.goto('/admin/users'))?.status()).toBe(200);
+	await openUser(page, person.username);
 	const link = page.getByRole('link', {
 		name: `Reset password for ${person.username}`,
 		exact: true
@@ -83,7 +89,7 @@ async function resetPasswordPath(page: Page): Promise<string> {
 
 /** The Change single sign-on page of the user linked beforehand, read from their row's link. */
 async function relinkPath(page: Page): Promise<string> {
-	expect((await page.goto('/admin/users'))?.status()).toBe(200);
+	await openUser(page, linked.viewed.username);
 	const link = page.getByRole('link', {
 		name: `Change single sign-on for ${linked.viewed.username}`,
 		exact: true
@@ -99,6 +105,14 @@ export const views: View[] = [
 	{ title: '/', who: 'person', open: (page) => atPage(page, '/') },
 	{ title: '/account', who: 'person', open: (page) => atPage(page, '/account') },
 	{ title: '/admin/users', who: 'administrator', open: (page) => atPage(page, '/admin/users') },
+	{
+		title: 'a user\'s open row',
+		who: 'administrator',
+		open: async (page) => {
+			await openUser(page, person.username);
+			return undefined;
+		}
+	},
 	{ title: '/admin/roles', who: 'administrator', open: (page) => atPage(page, '/admin/roles') },
 	{
 		title: '/admin/users/new',
@@ -151,7 +165,7 @@ export const views: View[] = [
 		title: 'the Reset password sheet',
 		who: 'administrator',
 		open: async (page) => {
-			await hydrated(page, '/admin/users');
+			await openUser(page, person.username);
 			const name = `Reset password for ${person.username}`;
 			return dialog(page, () => page.getByRole('link', { name, exact: true }), name);
 		}
@@ -160,7 +174,7 @@ export const views: View[] = [
 		title: 'the Roles sheet',
 		who: 'administrator',
 		open: async (page) => {
-			await hydrated(page, '/admin/users');
+			await openUser(page, person.username);
 			return dialog(
 				page,
 				() => page.getByRole('button', { name: `Edit roles for ${person.username}`, exact: true }),
@@ -172,7 +186,7 @@ export const views: View[] = [
 		title: 'the Change single sign-on sheet',
 		who: 'administrator',
 		open: async (page) => {
-			await hydrated(page, '/admin/users');
+			await openUser(page, linked.viewed.username);
 			const name = `Change single sign-on for ${linked.viewed.username}`;
 			return dialog(page, () => page.getByRole('link', { name, exact: true }), name);
 		}
@@ -181,7 +195,7 @@ export const views: View[] = [
 		title: 'the Unlink single sign-on dialog',
 		who: 'administrator',
 		open: async (page) => {
-			await hydrated(page, '/admin/users');
+			await openUser(page, linked.viewed.username);
 			const name = `Unlink single sign-on for ${linked.viewed.username}`;
 			return dialog(
 				page,

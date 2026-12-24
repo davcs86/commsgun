@@ -1,6 +1,6 @@
 // tenantkit: generated, do not edit
 import { expect, test } from '@playwright/test';
-import { nobody, origin, ownAddress, person, secondOrigin, sessionCookie, signIn } from './env';
+import { endSession, expectHome, expectSignedInAs, nobody, ownAddress, origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -20,10 +20,26 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(person.username);
 		await page.getByLabel('Password').fill(`${person.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 		await expect(page.getByLabel('Username')).toHaveValue(person.username);
+		await expect(page.getByLabel('Password')).toHaveValue('');
 		expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
+	});
+
+	test('a sign-in that failed for another reason keeps the password too', async ({ page }) => {
+		await page.goto('/login');
+		await page.waitForLoadState('networkidle');
+		await page.getByLabel('Username').fill(person.username);
+		await page.getByLabel('Password').fill(person.password);
+		await page.route('**/login', (route) => route.abort());
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(page.getByRole('alert')).toBeVisible();
+		await expect(page.getByLabel('Username')).toHaveValue(person.username);
+		await expect(page.getByLabel('Password')).toHaveValue(person.password);
+		await page.unroute('**/login');
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expectHome(page);
 	});
 });
 
@@ -48,17 +64,17 @@ test('signing in returns to the page asked for, and never leaves the app', async
 	await expect(page).toHaveURL('/account?from=e2e');
 	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 	for (const next of ELSEWHERE) {
-		await page.context().clearCookies();
+		await endSession(page);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
 		await signInHere();
-		await expect(page, next).toHaveURL('/');
+		await expectHome(page, next);
 	}
 });
 
-test('signing in lands on the home page, which names the user', async ({ page }) => {
+test('signing in lands on the home page, as the person who signed in', async ({ page }) => {
 	await signIn(page, person);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, person.username);
 });
 
 test('signing in works on another origin, as a test that starts its own UI signs in there', async ({ browser }) => {
@@ -83,7 +99,21 @@ test('signing out returns to /login and removes the session cookie', async ({ pa
 	await expect(page).toHaveURL('/login');
 });
 
-test('signing in again ends the session the browser held', async ({ page }) => {
+test('/api/session names the signed-in user and nothing else, is never cached, and answers 401 without a session', async ({
+	page
+}) => {
+	const ask = () => page.request.get('/api/session', { maxRedirects: 0 });
+	expect((await ask()).status()).toBe(401);
+	await signIn(page, person);
+	const res = await ask();
+	expect(res.status()).toBe(200);
+	expect(res.headers()['cache-control']).toBe('no-store');
+	expect(await res.json()).toEqual({ username: person.username });
+	await endSession(page);
+	expect((await ask()).status()).toBe(401);
+});
+
+test('signing in again ends the session the browser held', async ({ page, browser }) => {
 	const session = async () =>
 		(await page.context().cookies()).find((c) => c.name === sessionCookie);
 	await signIn(page, person);
@@ -91,10 +121,14 @@ test('signing in again ends the session the browser held', async ({ page }) => {
 	expect(old).toBeDefined();
 	await signIn(page, person);
 	expect((await session())?.value).not.toBe(old?.value);
-	await page.context().clearCookies();
-	await page.context().addCookies([old!]);
-	await page.goto('/');
-	await expect(page).toHaveURL('/login');
+	// The old cookie is tried in a context of its own. On this page an answer still in flight can set the new
+	// session's cookie again (sessions.sliding sets it on every answer), and the old one would never be sent.
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await elsewhere.addCookies([old!]);
+	const held = await elsewhere.newPage();
+	await held.goto('/');
+	await expect(held).toHaveURL('/login');
+	await elsewhere.close();
 });
 
 test.describe(() => {
@@ -106,9 +140,8 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(nobody());
 		await page.getByLabel('Password').fill(`${person.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
-		await page.goto('/');
-		await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
+		await expectSignedInAs(page, person.username);
 	});
 });
 

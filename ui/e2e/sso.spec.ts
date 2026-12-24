@@ -2,6 +2,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	atProvider,
+	endSession,
+	expectHome,
+	expectSignedInAs,
 	issuer,
 	lastAuthorize,
 	linker,
@@ -30,7 +33,7 @@ const session = async (page: Page) =>
 
 async function startAtLogin(page: Page) {
 	await page.goto('/login');
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 }
 
 test('the provider signs a person in, with a session token the browser did not hold', async ({
@@ -41,16 +44,16 @@ test('the provider signs a person in, with a session token the browser did not h
 	await page.context().addCookies([{ ...planted, domain: new URL(origin).hostname }]);
 	const who = ssoSigner(memberGroup());
 	await ssoSignIn(page, who);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, who.username);
 	expect(await session(page)).not.toBe('planted-elsewhere');
 
-	// The same without JavaScript: Sign in with SSO is a form that posts to /auth/login.
+	// The same without JavaScript: Sign in with single sign-on is a form that posts to /auth/login.
 	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
 	const plain = await plainContext.newPage();
 	await ssoSignIn(plain, who);
-	await expect(plain).toHaveURL('/');
-	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await expectHome(plain);
+	await expectSignedInAs(plain, who.username);
 	await plainContext.close();
 });
 
@@ -73,17 +76,30 @@ test('a provider that says nothing of the groups signs nobody in, asking for an 
 });
 
 test('a callback is spent at its first use: replaying it signs nobody in', async ({ page }) => {
-	let captured: Promise<{ url: string; cookie: string }> | undefined;
+	const who = ssoSigner(memberGroup());
+	// With nobody to sign in the provider answers 400 and the browser stops there, holding the cookie of the
+	// sign-in under way: it is read from the browser's jar, never from a request's headers, which can lack it.
+	expect((await fetch(`${issuer}/e2e/next`, { method: 'POST', body: 'null' })).status).toBe(200);
+	await page.goto('/login');
+	const app = new URL(page.url()).origin;
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
+	await page.waitForURL((url) => url.href.startsWith(`${issuer}/authorize?`));
+	const authorize = page.url();
+	const oidc = (await page.context().cookies(app)).find((c) => c.name === oidcCookie)?.value;
+	expect(oidc).toBeTruthy();
+	let callback: string | undefined;
 	page.on('request', (r) => {
-		if (new URL(r.url()).pathname === '/auth/callback') {
-			captured = r.allHeaders().then((h) => ({ url: r.url(), cookie: h.cookie ?? '' }));
-		}
+		if (new URL(r.url()).pathname === '/auth/callback') callback = r.url();
 	});
-	await ssoSignIn(page, ssoSigner(memberGroup()));
-	const replay = await captured;
-	expect(replay?.cookie).toContain(oidcCookie);
-	const res = await page.request.get(replay!.url, {
-		headers: { cookie: replay!.cookie },
+	await atProvider(who);
+	await page.goto(authorize);
+	await page.waitForURL(
+		(url) => url.origin === app && url.pathname !== '/login' && !url.pathname.startsWith('/auth/')
+	);
+	expect(await session(page)).toBeDefined();
+	expect(callback).toBeDefined();
+	const res = await page.request.get(callback!, {
+		headers: { cookie: `${oidcCookie}=${oidc}` },
 		maxRedirects: 0
 	});
 	expect(res.status()).toBe(303);
@@ -123,14 +139,14 @@ test('single sign-on returns to the page asked for, and never leaves the app', a
 	await page.goto('/account?from=e2e');
 	await expect(page).toHaveURL(`/login?next=${encodeURIComponent('/account?from=e2e')}`);
 	await atProvider(who);
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 	await expect(page).toHaveURL('/account?from=e2e');
 	for (const next of ['//elsewhere.example/x', '/\\elsewhere.example/x', 'https://elsewhere.example/x', '/auth/login']) {
-		await page.context().clearCookies();
+		await endSession(page);
 		await atProvider(who);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
-		await page.getByRole('button', { name: 'Sign in with SSO' }).click();
-		await expect(page, next).toHaveURL('/');
+		await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
+		await expectHome(page, next);
 	}
 
 	// The same without JavaScript: the form posts the page's next to /auth/login.
@@ -139,7 +155,7 @@ test('single sign-on returns to the page asked for, and never leaves the app', a
 	await plain.goto('/account');
 	await expect(plain).toHaveURL('/login?next=%2Faccount');
 	await atProvider(who);
-	await plain.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await plain.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 	await expect(plain).toHaveURL('/account');
 	await plainContext.close();
 });
@@ -151,23 +167,44 @@ test('a first sign-in under a local username creates nothing and is refused', as
 	expect(await session(page)).toBeUndefined();
 });
 
+/** Whether the Account page's load says that the provider knows the person: a data answer holds each value by its index. */
+async function accountLinked(page: Page): Promise<unknown> {
+	const answer = (await (await page.request.get('/account/__data.json')).json()) as {
+		nodes: { data: [Record<string, number>, ...unknown[]] }[];
+	};
+	const { data } = answer.nodes.at(-1)!;
+	return data[data[0].ssoAccountLinked];
+}
+
 test('linking asks the provider for a fresh sign-in and attaches it to the signed-in user', async ({
 	page
 }) => {
 	await signIn(page, linker);
+	expect(await accountLinked(page)).toBe(false);
+	// The address of a link that went through says nothing about who is linked.
+	await page.goto('/account?sso=linked');
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toBeVisible();
+	await expect(page.getByText('This account is linked to single sign-on.')).toHaveCount(0);
 	const before = await session(page);
 	const who = ssoPerson(memberGroup());
 	await atProvider(who);
 	await page.goto('/account');
 	await page.getByRole('button', { name: 'Link single sign-on' }).click();
 	await expect(page).toHaveURL('/account?sso=linked');
-	await expect(page.getByText('Your account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toHaveCount(0);
 	const asked = await lastAuthorize();
 	expect([asked.prompt, asked.max_age]).toEqual(['login', '1']);
 	expect(await session(page)).not.toBe(before);
+	expect(await accountLinked(page)).toBe(true);
 
-	await page.context().clearCookies();
+	await endSession(page);
 	await ssoSignIn(page, who);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${linker.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, linker.username);
+	expect(await accountLinked(page)).toBe(true);
+	// A later visit says so too.
+	await page.goto('/account');
+	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toHaveCount(0);
 });

@@ -4,7 +4,15 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Button, Collapsible, Field, Input, Sheet } from '@hom3lab/tenant-kit-ui';
+	import {
+		Button,
+		Collapsible,
+		Field,
+		FormActions,
+		Input,
+		NativeSelect,
+		Sheet
+	} from '@hom3lab/tenant-kit-ui';
 	import {
 		CHANNELS,
 		STATES,
@@ -14,7 +22,6 @@
 		type Filters
 	} from '../filters.js';
 	import { channelLabel, errorLabel, stateLabel, type Facets, type Section } from '../types.js';
-	import Select from './Select.svelte';
 	import ZoneName from './ZoneName.svelte';
 
 	// Filters and Custom range, two cells of the grid in ListControls: buttons that open a sheet, and without JavaScript
@@ -64,9 +71,6 @@
 	const otherParams = $derived(params.filter(([k]) => !RANGE_KEYS.includes(k)));
 	const stateParam = $derived(params.filter(([k]) => stateRow && k === 'state'));
 	const custom = $derived(filters.range === 'custom');
-
-	const options = (values: readonly string[], text: (v: string) => string = (v) => v) =>
-		values.map((value) => ({ value, label: text(value) }));
 
 	afterNavigate(({ type }) => {
 		errors = {};
@@ -159,6 +163,11 @@
 	{/each}
 {/snippet}
 
+{#snippet choices(values: readonly string[], text = (v: string) => v)}
+	<option value="">Any</option>
+	{#each values as value (value)}<option {value}>{text(value)}</option>{/each}
+{/snippet}
+
 {#snippet filtersForm()}
 	<form
 		method="GET"
@@ -170,13 +179,9 @@
 		{@render hidden([...rangeParams, ...stateParam])}
 		<Field label="Message type">
 			{#snippet children(control)}
-				<Select
-					{...control}
-					name="channel"
-					anyLabel="Any"
-					options={options(CHANNELS, channelLabel)}
-					bind:value={fields.channel}
-				/>
+				<NativeSelect {...control} name="channel" bind:value={fields.channel}>
+					{@render choices(CHANNELS, channelLabel)}
+				</NativeSelect>
 			{/snippet}
 		</Field>
 		<Field
@@ -185,13 +190,9 @@
 		>
 			{#snippet children(control)}
 				{#if facets.ok}
-					<Select
-						{...control}
-						name="app"
-						anyLabel="Any"
-						options={options(facets.data.apps)}
-						bind:value={fields.app}
-					/>
+					<NativeSelect {...control} name="app" bind:value={fields.app}>
+						{@render choices(facets.data.apps)}
+					</NativeSelect>
 				{:else}
 					<Input {...control} name="app" bind:value={fields.app} />
 				{/if}
@@ -200,13 +201,9 @@
 		{#if !stateRow}
 			<Field label="State">
 				{#snippet children(control)}
-					<Select
-						{...control}
-						name="state"
-						anyLabel="Any"
-						options={options(STATES, stateLabel)}
-						bind:value={fields.state}
-					/>
+					<NativeSelect {...control} name="state" bind:value={fields.state}>
+						{@render choices(STATES, stateLabel)}
+					</NativeSelect>
 				{/snippet}
 			</Field>
 		{/if}
@@ -218,13 +215,9 @@
 		>
 			{#snippet children(control)}
 				{#if facets.ok}
-					<Select
-						{...control}
-						name="error_type"
-						anyLabel="Any"
-						options={options(facets.data.errorTypes, errorLabel)}
-						bind:value={fields.error_type}
-					/>
+					<NativeSelect {...control} name="error_type" bind:value={fields.error_type}>
+						{@render choices(facets.data.errorTypes, errorLabel)}
+					</NativeSelect>
 				{:else}
 					<Input {...control} name="error_type" bind:value={fields.error_type} />
 				{/if}
@@ -240,10 +233,10 @@
 				<Input {...control} name="recipient" autocomplete="off" bind:value={fields.recipient} />
 			{/snippet}
 		</Field>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+		<FormActions>
 			<Button type="submit">Apply</Button>
 			<Button variant="outline" href={clearHref}>Clear</Button>
-		</div>
+		</FormActions>
 	</form>
 {/snippet}
 

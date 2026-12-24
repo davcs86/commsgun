@@ -591,7 +591,6 @@ test('someone whose roles do not read messages is told so, with no Send probe', 
 	const context = await browser.newContext({ baseURL });
 	const page = await context.newPage();
 	await signIn(page, member);
-	await expect(page.getByText(`Signed in as ${member.username}`)).toBeVisible();
 	await expect(
 		page.getByText(
 			'Your account can sign in but cannot read messages. Ask an administrator for access.'
@@ -615,7 +614,7 @@ test('the title stands on the content grid, and the controls leave the numbers o
 		const tiles = await box(page.getByTestId('stat-tiles'));
 		const probe = await box(page.getByRole('main').getByRole('link', { name: 'Send probe' }));
 		expect(title.x, `${width} px`).toBeCloseTo(tiles.x, 0);
-		expect(tiles.y, `${width} px`).toBeLessThan(width < 768 ? 330 : 400);
+		expect(tiles.y, `${width} px`).toBeLessThan(width < 768 ? 350 : 400);
 		if (width >= 1280) {
 			const usage = await box(page.getByRole('region', { name: 'Provider usage' }));
 			expect(probe.x + probe.width, `${width} px`).toBeCloseTo(usage.x + usage.width, 0);

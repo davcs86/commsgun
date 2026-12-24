@@ -43,18 +43,21 @@ there when it is a path of this app; v1.4.2), and the `(app)` layout gives each 
 Three files under `ui/src/lib/slots/` are yours, written once with a default that changes nothing (by
 `tenantkit upgrade` too, when absent); the kit's own files call them:
 
-- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries` (the
-  kit's, then `lib/nav.ts`), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
+- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries`
+  (`lib/nav.ts`, then the kit's), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
-  `title`: `{id, title, component, load?}`. `load(event, api)` runs on the server with the API's clients for the
+  `title`: `{id, title, component, column?, load?}`. From 1280 px a section stands in the right column, or in the left
+  one with `column: 'main'`. `load(event, api)` runs on the server with the API's clients for the
   signed-in person, and `component` gets what it returns as `data`. The module also reaches the browser, so it never
-  imports `$lib/server`: call the API through `api` (`api.session.listSessions({})` lists the person's own sessions;
-  `api.service(...)` reaches your own). From v1.4.2 a section may also have `actions` and `visible` (the type is
-  `AccountSection` in the kit's `lib/account-sections.ts`): `actions: { save: async (event, api) => ... }` is posted as
+  imports `$lib/server`: call the API through `api` (`api.service(...)` reaches your own). `devicesSection` of the kit's
+  `lib/devices-section.ts` (v1.7.0) is the list of the person's signed-in devices, each with Sign out: a new tenant
+  lists it; an older one adds it to `sections`, in place of a list of its own. From v1.4.2 a section may also have `actions` and `visible` (the type is
+  `AccountSection` in the kit's `lib/account-sections.ts`): `actions: { save: async (event, api, httpError) => ... }` is posted as
   `?/<id>.save` (`<form method="POST" action="?/nickname.save">`, letters, digits, `_` and `-` in both names), and what
   it returns, or its `fail()`'s data, comes back to that section only, as its `form`, with `section: <id>` added; the
-  kit's password card never sees it. `visible: (user) => user.roles.includes('parent')` hides the section from anyone
+  kit's password card never sees it. `httpError(err)` (v1.7.0) gives the `status` and the fixed words (`body.message`)
+  for a call of `api` that failed, to hand to `fail()`. `visible: (user) => user.roles.includes('parent')` hides the section from anyone
   else: its `load` does not run for them and its actions answer 404. Once a section has actions, the password card posts
   `?/password` instead of the default action (SvelteKit allows no default beside named actions); nothing else changes.
 - `handle.ts` exports `handle`, which the kit runs on every request after it has read the session
@@ -71,8 +74,9 @@ the UI server's internal token, which would give a page open to the internet the
 see the visitor's address on an anonymous call; throttle such a page with the manifest's `rate_limits`.
 
 With `ui: {offline: true}` a fourth slot, `worker.ts`, holds worker code of your own, and the layout slot is also
-handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and the sign-out that keeps unsent changes. A screen that must work with no connection goes under
-`ui/src/routes/(offline)/`: the `add-offline-screen` skill.
+handed `sync`: the outbox's status for `SyncStatus`, the sync page's link, `open`, which shows the sync sheet over the
+page (pass it on as `onopen`), and the sign-out that keeps unsent changes. A screen that must work with no connection
+goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
 
 ## Steps
 
@@ -99,42 +103,49 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```
 
    `forRequest(event)` sends the signed-in person's session, so the API checks their permission. Return plain
-   objects with only the fields the page shows. `toHttpError` turns a failed call into 401, 403, 429, 503 or 500
-   with a fixed message; the API's own text never reaches the browser. Never call the API from the browser and
-   never read `process.env`: `server()` holds the environment.
+   objects with only the fields the page shows. `toHttpError` turns a failed call into 401, 403, 429, 503, 504 or 500
+   with a fixed message; 503 is an API that was not reached or said so itself. 504 is an answer that did not come, from
+   the time limit or a connection that broke, so the call may have been done all the same (a page that failed to load
+   says for it what it says for 503). The API's own text never reaches the browser. Never call the API from the browser
+   and never read `process.env`: `server()` holds the environment.
 
 3. **Render with the design system.** `ui/src/routes/(app)/items/+page.svelte`:
 
    ```svelte
    <script lang="ts">
-   	import { PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+   	import { EmptyState, Page, PageHeader, RowList } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
    </script>
 
    <svelte:head><title>Items</title></svelte:head>
 
-   <PageHeader title="Items" />
-   <Table.Root label="Items">
-   	<Table.Header>
-   		<Table.Row><Table.Head>Title</Table.Head></Table.Row>
-   	</Table.Header>
-   	<Table.Body>
-   		{#each data.items as item (item.id)}
-   			<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
-   		{/each}
-   	</Table.Body>
-   </Table.Root>
+   <Page.Root>
+   	<PageHeader title="Items" />
+   	<Page.Main>
+   		{#if data.items.length === 0}
+   			<EmptyState title="No items yet" description="What an item is for, in one sentence." />
+   		{:else}
+   			<RowList.Root aria-label="Items">
+   				{#each data.items as item (item.id)}
+   					<RowList.Row title={item.title} />
+   				{/each}
+   			</RowList.Root>
+   		{/if}
+   	</Page.Main>
+   </Page.Root>
    ```
 
-   Use the package's components (`COMPONENTS.md` lists every one with its sizes: `PageHeader`, `Card.*`, `Table.*`,
-   `Field`, `Input`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
-   `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormErrorSummary`) and Tailwind classes that read its tokens
+   Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
+   `RowList.*`, `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
-   the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. A
-   list or detail page is at most 720 px wide (`max-w-180`); from 1280 px, content is the fixed two-column block,
-   the task left and its context right, in DOM order (`DESIGN.md` §2.1). An empty list is an invitation: one sentence
-   and the action that fills it (P4, P6).
+   the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
+   page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
+   1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
+   things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
+   `EmptyState`, one sentence and the action that fills it (P4, P6).
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it
@@ -163,14 +174,23 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```
 
    A refusal returns `fail(400, …)` with every value and a message per field, in words that state the rule; a
-   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Its page,
+   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Redirect with
+   a path, never with the app's own address in full: that is how a proxy's redirect looks, which is not a save. Its page,
    `items/new/+page.svelte`, renders the same form as a page and, inside a sheet, without its header (`FormFrame`):
 
    ```svelte
    <script lang="ts">
    	import { enhance } from '$app/forms';
-   	import { Button, Field, FormCancel, FormFrame, Input, PageHeader } from '@hom3lab/tenant-kit-ui';
-   	import { savedInSheet } from '../sheet.js';
+   	import {
+   		Button,
+   		Field,
+   		FormActions,
+   		FormCancel,
+   		FormFrame,
+   		Input,
+   		PageHeader,
+   		savedAs
+   	} from '@hom3lab/tenant-kit-ui';
 
    	let { form } = $props();
    </script>
@@ -184,102 +204,111 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		action="/items/new"
    		class="flex flex-col gap-3.5"
    		novalidate
-   		use:enhance={savedInSheet('Item added')}
+   		use:enhance={savedAs('Item added')}
    	>
    		<Field label="Title" error={form?.errors?.title}>
    			{#snippet children(control)}
    				<Input {...control} name="title" autocomplete="off" value={form?.title ?? ''} />
    			{/snippet}
    		</Field>
-   		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+   		<FormActions>
    			<Button type="submit" size="lg">Add item</Button>
    			<FormCancel href="/items" />
-   		</div>
+   		</FormActions>
    	</form>
    </FormFrame>
    ```
 
-   The shell's own sheet opens the kit's form pages only, so the list opens yours in its own `FormSheet`, with the
-   page's data kept in `page.state` under a key of its own (never `drawer`, the shell's). `items/sheet.ts`:
+   `savedAs` closes the sheet after a save, loads the list again and toasts the message; a refusal stays in the sheet;
+   a failure keeps the sheet and every value. As a page, SvelteKit applies the answer and the message is toasted after
+   the redirect. Somebody who has left the form before the answer stays where they are, and a toast says what became of
+   it. Its options (`after`, `inPlace`, `undo`) are in P1.
 
-   ```ts
-   import type { SubmitFunction } from '$app/forms';
-   import { invalidateAll } from '$app/navigation';
-   import { page } from '$app/state';
-   import { failedSave, toast } from '@hom3lab/tenant-kit-ui';
+   A refusal about no field, such as an item that somebody else has locked, returns its sentence as `message`
+   (`fail(409, { title, message: '…' })`), and the page hands the answer to its frame: `<FormFrame documentTitle="Add
+   item" answer={form}>` shows it where a failure is shown. Draw no alert of your own for either.
 
-   /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
-   export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
-
-   export const openSheet = (): OpenSheet | undefined =>
-   	(page.state as { items?: OpenSheet } | undefined)?.items;
-
-   const SERVER_ERROR =
-   	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
-
-   /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer. */
-   export function savedInSheet(message: string): SubmitFunction {
-   	return () =>
-   		async ({ result, update }) => {
-   			if (result.type === 'error') {
-   				failedSave(SERVER_ERROR);
-   				return;
-   			}
-   			if (!openSheet() || result.type === 'failure') {
-   				await update({ reset: false });
-   				return;
-   			}
-   			history.back();
-   			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
-   			await invalidateAll();
-   			toast.dismiss();
-   			toast(message);
-   		};
-   }
-   ```
-
-   The list page links to the form page, marked `data-drawer` with the sheet's title, and opens it in the sheet on a
-   plain click (any other click, and every click without JavaScript, follows the link):
+   The shell's own sheet opens the kit's form pages only. The list opens yours with a `DrawerHost` of its own, given
+   those pages. A link to one of them is marked `data-drawer` with the sheet's title: a plain click opens the sheet, and
+   any other click, and every click without JavaScript, follows the link:
 
    ```svelte
    <script lang="ts">
-   	import { goto, preloadData } from '$app/navigation';
-   	import { page } from '$app/state';
-   	import { Button, FormSheet, PageHeader } from '@hom3lab/tenant-kit-ui';
-   	import NewItem from './new/+page.svelte';
-   	import { openSheet, type OpenSheet } from './sheet.js';
+   	import { Button, DrawerHost, drawerRoutes, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
-   	const open = $derived(openSheet());
-
-   	async function inSheet(e: MouseEvent, title: string) {
-   		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-   			return;
-   		const a = e.currentTarget as HTMLAnchorElement;
-   		e.preventDefault();
-   		const result = await preloadData(a.href);
-   		if (result.type !== 'loaded' || result.status !== 200) return goto(a.href);
-   		const items: OpenSheet = { href: a.pathname, title, data: result.data };
-   		await goto(a.href, { state: { items } as App.PageState, shallow: true });
-   	}
+   	// With an Edit page, '/src/routes/*/items/*/edit/+page.svelte' too.
+   	const forms = drawerRoutes(import.meta.glob(['/src/routes/*/items/new/+page.svelte']));
    </script>
 
-   <PageHeader title="Items">
-   	{#snippet actions()}
-   		<Button href="/items/new" data-drawer="Add item" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
-   			Add item
-   		</Button>
-   	{/snippet}
-   </PageHeader>
-   <!-- the list, as in step 3 -->
+   {#snippet addItem()}
+   	<Button href="/items/new" data-drawer="Add item">Add item</Button>
+   {/snippet}
 
-   {#if open}
-   	<FormSheet title={open.title} open onClose={() => history.back()}>
-   		<NewItem data={open.data as never} form={page.form as never} />
-   	</FormSheet>
-   {/if}
+   <Page.Root>
+   	<PageHeader title="Items" actions={data.items.length > 0 ? addItem : undefined} />
+   	<!-- Page.Main with the list, as in step 3, and {@render addItem()} inside its EmptyState -->
+   </Page.Root>
+
+   <DrawerHost routes={forms} />
    ```
+
+   **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can
+   tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
+   closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
+   Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
+   awaited, so the button is free with the answer; it waits for an open sheet and for a connection. It asks for the
+   page's data before it loads them, so a `load` may run twice: it must not use up what it reads, such as a message that
+   a cookie holds for one time. Such an action shows its "No answer" itself and not through `form`, which the load
+   clears. A sheet or a form page with a list of its own calls `loadAgain(load)`, with a `load` that keeps what is typed;
+   any other form that is open as a page loads nothing.
+
+   **What is typed while a save runs stays.** Where its answer, or a load, writes to the fields of the page, `once` and
+   `loadAgain` put back what the person typed or chose since, in their order, and tell each field with an `input` or a
+   `change` event. A field's own `onchange` or `oninput` hears that like the person's own. A field is known by its
+   element: where a choice changes what a number means, such as the unit of a weight, draw a new field for it
+   (`{#key unit}`), or 80 typed as kilograms comes back as 80 pounds.
+
+   **A form is sent once.** `once` drops a second tap while the first waits for its answer, and marks the button as
+   busy; `savedAs` has it built in. A page with a submit function of its own around either wraps that function too:
+   `use:enhance={once(submit)}`. It cannot stop a double tap without JavaScript, a reload that posts again, or a second
+   Save after an answer that never arrived: there the API must know a repeated request by its `Idempotency-Key` header,
+   and no request message changes for it. The method is marked in one of two ways (`add-rpc`):
+
+   - `(tenantkit.auth.v1.replay) = {}`, with its work in `rpc.ReplayTx`: the kit does all of it, and keeps every answer
+     for 90 days.
+   - `(tenantkit.auth.v1.own_idempotency_key) = {}`: the kit only passes the header on. The method stores the key and a
+     hash of what was sent with the item, under a unique index per person, and looks them up; there is no second copy
+     of the item.
+
+   In both a repeat with the same content gets the stored item, and the same key with other content is refused
+   (`rpc.Refuse(connect.CodeFailedPrecondition, "idempotency_key_reused")`), or a correction would be lost under "Item
+   added": `toHttpError` words it. The form asks for a key with a hidden field named `idempotency-key`:
+
+   ```ts
+   // items/new/+page.server.ts: the kit passes the key on unread, so the action checks it
+   const KEY = /^[A-Za-z0-9_-]{22,64}$/;
+   export const load: PageServerLoad = () => ({ key: crypto.randomUUID() });
+   // in the action, with key from the form's idempotency-key: 400 unless KEY.test(key)
+   const create = () =>
+   	server()
+   		.api.forRequest(event)
+   		.service(ReportsService)
+   		.createItem({ title }, { headers: { 'Idempotency-Key': key } });
+   // 423: two presses at the same moment, so the same call once more, with the same key
+   await create().catch((err) => (toHttpError(err).status === 423 ? create() : Promise.reject(err)));
+   ```
+
+   ```svelte
+   <!-- items/new/+page.svelte, in the form -->
+   <input type="hidden" name="idempotency-key" value={form?.key ?? data.key} />
+   ```
+
+   That value is for the page without JavaScript, where every `fail` returns the key with the values. With JavaScript
+   `once` puts a key of its own in its place, since the page's data can be an earlier sheet's: one for each opening of
+   the form, until its save is stored. So a retry after "No answer" repeats the key, and the next item has another. A
+   form that is only a button (it adds something at once) also gets a new key when the page has loaded again and shows
+   what is stored, or a second press that is meant would be dropped.
 
    An Edit page (`items/[id]/edit/`) is the same with a load function; the list opens whichever page the link names.
    The sheet's Escape, Close and overlay return to the list and focus the link. A destructive action keeps its word
@@ -287,10 +316,13 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    names the result in the action's own words (P3). Filters are `ToggleGroup` chips, or checkboxes in a GET form
    without JavaScript (P4).
 
-5. **Navigation.** Add `{ href: '/items', label: 'Items' }` to `ui/src/lib/nav.ts`. The shell shows the kit's
-   entries, then yours, then Change theme and Sign out: as tabs and a More sheet on a phone, a side navigation from
-   768 px (`DESIGN.md` §3.1). To make an entry one of the phone's tabs (up to three), type the list as the
-   package's `NavEntry[]` and give it `primary: true`; `note` is its line in More.
+5. **Navigation.** Add `{ href: '/items', label: 'Items' }` to `ui/src/lib/nav.ts`. The shell shows your entries,
+   then the kit's, then Change theme and Sign out: as tabs and a More sheet on a phone, a side navigation from 768 px
+   (`DESIGN.md` §3.1). The list is typed as the package's `NavEntry[]`: `primary: true` makes an entry one of the
+   phone's tabs (up to three); `icon` is a Lucide icon, the default export of `@lucide/svelte/icons/<name>` (add
+   `@lucide/svelte` to `ui/package.json` at the version the kit's package uses), and an entry without one gets a dot;
+   `note` is its line in More. `permission: 'item:read'` leaves an entry out for a person who does not hold it; the
+   API still refuses the page's calls.
 
 6. **Test it** against the verification matrix (`VERIFICATION.md`): axe in light and dark at 390, 980 and 1280 px,
    the sheet with JavaScript and the page without. `ui/e2e/items.spec.ts`:

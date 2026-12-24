@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-51](../../README.md#cg-51) Actions change their name between the button and the form | open |
-| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
-| minor | [CG-59](../../README.md#cg-59) Reset password lays its buttons out unlike other sheets | open |
-| minor | [CG-65](../../README.md#cg-65) A field says its rule twice when it is broken | open |
-| minor | [CG-70](../../README.md#cg-70) Refused forms have no summary | open |
+| minor | [CG-51](../../README.md#cg-51) Actions change their name between the button and the form | fixed |
+| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
+| minor | [CG-59](../../README.md#cg-59) Reset password lays its buttons out unlike other sheets | fixed |
+| minor | [CG-65](../../README.md#cg-65) A field says its rule twice when it is broken | fixed |
+| minor | [CG-70](../../README.md#cg-70) Refused forms have no summary | fixed |
 
 ## Screenshots
 

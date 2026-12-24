@@ -6,23 +6,23 @@
 
 **What works:** On a desktop each person and every action is on one line.
 
-**Verdict:** On a phone it is a list of names with nothing to press.
+**Verdict before the fixes:** On a phone it is a list of names with nothing to press.
 
 ## Findings on this screen
 
 | Severity | Finding | Status |
 |---|---|---|
-| critical | [CG-31](../../README.md#cg-31) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | open |
+| critical | [CG-31](../../README.md#cg-31) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | fixed |
 | major | [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon | fixed |
-| major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | open |
-| major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [CG-54](../../README.md#cg-54) Page titles sit at different heights | open |
-| minor | [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm | open |
-| minor | [CG-56](../../README.md#cg-56) A user with no role shows an empty cell | open |
-| minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | open |
-| minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | open |
+| major | [CG-33](../../README.md#cg-33) The current page is not marked in the navigation | fixed |
+| major | [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap | fixed |
+| minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [CG-54](../../README.md#cg-54) Page titles sit at different heights | fixed |
+| minor | [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm | fixed |
+| minor | [CG-56](../../README.md#cg-56) A user with no role shows an empty cell | fixed |
+| minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | fixed |
+| minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | fixed |
 
 ## Screenshots
 
@@ -32,7 +32,9 @@
 - **major:** [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon
 - **minor:** [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm; [CG-56](../../README.md#cg-56) A user with no role shows an empty cell; [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone
 
-<img src="before/phone-390-light.webp" width="260" alt="Users, phone-390-light">
+| Before | After |
+|---|---|
+| <img src="before/phone-390-light.webp" width="260" alt="Users, phone-390-light, before"> | <img src="after/phone-390-light.webp" width="260" alt="Users, phone-390-light, after"> |
 
 ### phone-390-dark
 
@@ -40,7 +42,9 @@
 - **major:** [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon
 - **minor:** [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm; [CG-56](../../README.md#cg-56) A user with no role shows an empty cell; [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone
 
-<img src="before/phone-390-dark.webp" width="260" alt="Users, phone-390-dark">
+| Before | After |
+|---|---|
+| <img src="before/phone-390-dark.webp" width="260" alt="Users, phone-390-dark, before"> | <img src="after/phone-390-dark.webp" width="260" alt="Users, phone-390-dark, after"> |
 
 ### phone-360-light
 
@@ -64,7 +68,9 @@
 - **major:** [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes; [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap
 - **minor:** [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm; [CG-56](../../README.md#cg-56) A user with no role shows an empty cell; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
 
-<img src="before/desktop-1280-light.webp" width="720" alt="Users, desktop-1280-light">
+| Before | After |
+|---|---|
+| <img src="before/desktop-1280-light.webp" width="420" alt="Users, desktop-1280-light, before"> | <img src="after/desktop-1280-light.webp" width="420" alt="Users, desktop-1280-light, after"> |
 
 ### desktop-1280-dark
 
@@ -72,7 +78,9 @@
 - **major:** [CG-10](../../README.md#cg-10) The app's own navigation entries have no icon; [CG-33](../../README.md#cg-33) The current page is not marked in the navigation; [CG-34](../../README.md#cg-34) Most navigation entries have no icon and leave a hole where it goes; [CG-35](../../README.md#cg-35) Kit pages do not follow the two-column decision or the 720 px cap
 - **minor:** [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up; [CG-54](../../README.md#cg-54) Page titles sit at different heights; [CG-55](../../README.md#cg-55) The space under the page header is twice the rhythm; [CG-56](../../README.md#cg-56) A user with no role shows an empty cell; [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration
 
-<img src="before/desktop-1280-dark.webp" width="720" alt="Users, desktop-1280-dark">
+| Before | After |
+|---|---|
+| <img src="before/desktop-1280-dark.webp" width="420" alt="Users, desktop-1280-dark, before"> | <img src="after/desktop-1280-dark.webp" width="420" alt="Users, desktop-1280-dark, after"> |
 
 ### desktop-1920-light
 

@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-32](../../README.md#cg-32) Three bare pages stand in for the error pages | open |
+| major | [CG-32](../../README.md#cg-32) Three bare pages stand in for the error pages | fixed |
 
 ## Screenshots
 

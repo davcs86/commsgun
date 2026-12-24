@@ -1,73 +1,64 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { refreshAll } from '$app/navigation';
 	import {
 		Alert,
 		Button,
 		Field,
+		FormActions,
 		FormCancel,
 		FormFrame,
 		Input,
 		PageHeader,
 		RadioGroup,
 		closeDrawer,
-		isEmbed
+		failedSave,
+		isEmbed,
+		loadAgain,
+		once,
+		stillAt,
+		toast
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../lib/app.js';
 	import ApiError from '../../../lib/components/ApiError.svelte';
-	import {
-		failedProbe,
-		probeFailure,
-		validDestination,
-		type ProbeResult
-	} from '../../../lib/probe.js';
+	import { PROBE_TITLE, failedProbe, probeFailure, validDestination } from '../../../lib/probe.js';
 	import { CHANNEL_LABELS, type Channel, type ProbeChannel } from '../../../lib/types.js';
 	import type { ActionData, PageProps } from './$types';
-	import { PROBE_TITLE, reloadProbe } from './sheet.js';
+	import { Probe, lastProbe } from './last-probe.svelte.js';
 
-	let {
-		data,
-		form,
-		answer = $bindable(null)
-	}: Pick<PageProps, 'data' | 'form'> & {
-		/** The answer to the last probe sent from here; form is the one of a page without JavaScript. */
-		answer?: ActionData;
-	} = $props();
+	let { data, form }: Pick<PageProps, 'data' | 'form'> = $props();
 
 	const embed = isEmbed();
-	// The choices loaded again inside the sheet, after they could not be loaded with it.
-	let reloaded = $state.raw<typeof data | null>(null);
-	let retries = 0;
+	const last = untrack(() => lastProbe(data, form));
 	let choices = $state<HTMLElement | null>(null);
-	const got = $derived(answer ?? form);
-	const options = $derived(got?.options ?? (reloaded ?? data).options);
+	const options = $derived(last.options);
 	const probe = $derived(options.ok && options.data.available ? options.data : null);
+	const app = $derived(probe?.app ?? 'ops');
 	const firstEnabled = $derived(probe?.channels.find((c) => c.enabled)?.channel ?? 'email');
 
-	// Overridden while the person edits; a new answer from the server replaces them.
-	let channel = $derived<Channel>(got?.values?.channel ?? firstEnabled);
-	let to = $derived(got?.values?.to ?? '');
-	let key = $derived(got?.key ?? (reloaded ?? data).key);
-	let result = $derived<ProbeResult | null>(got?.result ?? null);
-	let sending = $state(false);
+	let chosen = $state(last.probe?.channel);
+	const channel = $derived<Channel>(chosen ?? firstEnabled);
+	let to = $state(last.probe?.to ?? '');
+	// Forward opens a sheet with the data it had, and with them a key that was used.
+	let newKey = $state(browser ? crypto.randomUUID() : untrack(() => data.key));
+	/** The last probe, while the form holds its content: it is told here, and goes out with its own key. */
+	const known = $derived(
+		last.probe?.channel === channel && last.probe.to === to.trim() ? last.probe : null
+	);
+	const result = $derived(known?.result);
+	let badDestination = $state(false);
 	let hydrated = $state(false);
 	let toInput = $state<HTMLInputElement | null>(null);
-	let sendButton = $state<HTMLElement | null>(null);
 	let closeButton = $state<HTMLElement | null>(null);
-	let closed = false;
 
 	onMount(() => {
 		hydrated = true;
-		return () => {
-			closed = true;
-		};
 	});
 
-	const failure = $derived(result && probeFailure(result, probe?.app ?? 'ops'));
 	const sent = $derived(result?.kind === 'queued');
 	const current = $derived(probe?.channels.find((c) => c.channel === channel) ?? null);
-	const invalidTo = $derived(result?.kind === 'invalid' && result.field === 'to');
+	const invalidTo = $derived(badDestination || (result?.kind === 'invalid' && result.field === 'to'));
 	const toError = $derived(
 		invalidTo
 			? channel === 'sms'
@@ -75,86 +66,97 @@
 				: 'Enter one valid email address.'
 			: undefined
 	);
+	// Drawn by the server: without JavaScript nothing else tells it.
+	const drawn = untrack(() =>
+		form && !invalidTo ? probeFailure(form.result, app, form.lost) : null
+	);
+
+	// Tells what became of the probe in the form, also as the form opens; a toast is then of an older try.
+	$effect(() => {
+		if (!known || !result) return;
+		last.told = result;
+		toast.dismiss();
+		const failure = probeFailure(result, app, known.lost);
+		// Once the sheet that the form opened in takes a failure, and Close is drawn.
+		void tick().then(() => {
+			if (invalidTo) toInput?.focus();
+			else if (failure) failedSave(failure);
+			else closeButton?.focus();
+		});
+	});
 
 	function describe(c: ProbeChannel): string {
 		if (!c.enabled) return `Not enabled for app ${probe?.app}`;
 		return c.provider ? `Provider: ${c.provider}` : 'No provider: held, not delivered';
 	}
 
-	// A changed probe is a new one: it takes a new key, and the last answer goes.
+	// After a probe that was sent, an edit begins another one, also where it ends with the same words.
 	function edited() {
-		result = null;
-		key = crypto.randomUUID();
+		badDestination = false;
+		if (last.probe?.result?.kind === 'queued') last.probe = null;
 	}
 
-	const submit: SubmitFunction = ({ cancel }) => {
-		if (sending) return cancel();
+	const submit: SubmitFunction = once(({ cancel, formData }) => {
 		if (!validDestination(channel, to.trim())) {
-			result = { kind: 'invalid', field: 'to' };
+			badDestination = true;
 			toInput?.focus();
 			return cancel();
 		}
-		sending = true;
+		const mine = known ?? new Probe(data.username, channel, to.trim(), newKey);
+		const answered = mine.send();
+		last.probe = mine;
+		newKey = crypto.randomUUID();
+		// In the place of the key that once gives each form, which an edit would not change.
+		formData.set('idempotency-key', mine.key);
 		const online = navigator.onLine;
-		const tried = { values: { channel, to: to.trim() }, key, options: got?.options };
-		return async ({ result: res, update }) => {
-			sending = false;
-			if (res.type === 'redirect') return update();
-			const next =
-				res.type === 'error'
-					? { ...tried, result: failedProbe(res.status ?? answered(res.error), online) }
-					: (res.data as ActionData);
-			// The sheet that waited for it is gone, and the next one has a probe of its own.
-			if (!closed) answer = next;
+		const arrived = stillAt();
+		return async ({ result: res }) => {
+			const answer =
+				res.type === 'success' || res.type === 'failure' ? (res.data as ActionData) : null;
+			const became = answer?.result ?? failedProbe(res, online);
+			// A navigation under way ends first.
+			await arrived();
+			if (answer?.options) last.options = answer.options;
+			if (!answered(became)) return;
+			if (became.kind === 'queued') loadAgain();
 			await tick();
-			if (invalidTo) toInput?.focus();
-			// Send, which had the focus, is gone.
-			else if (sent) closeButton?.focus();
-			// Send was disabled meanwhile, which drops the focus.
-			else if (document.activeElement === document.body) sendButton?.focus();
-			if (res.type === 'success') await refreshAll();
+			// A form that holds the probe has told it by now.
+			if (last.told === became) return;
+			const failure = probeFailure(became, app, mine.lost);
+			if (failure) toast.failure(failure);
+			else if (became.kind === 'queued')
+				toast(became.held ? 'Probe accepted and held' : 'Probe queued');
 		};
-	};
-
-	// The status of an answer that is not the app's. SvelteKit gives a request without an answer 500 of its own.
-	const answered = (error: App.Error) => (error.status === 500 ? undefined : error.status);
+	});
 
 	async function reload(e: MouseEvent) {
 		e.preventDefault();
-		const again = await reloadProbe(++retries);
-		// Another object even when nothing came: the alert is then a new one, which is announced again.
-		reloaded = { ...((again as typeof data | null) ?? reloaded ?? data) };
+		await last.tryAgain(embed);
 		await tick();
 		(toInput ?? choices?.querySelector('a'))?.focus();
 	}
 </script>
 
-<FormFrame documentTitle="{PROBE_TITLE} · {appName}">
+<FormFrame
+	documentTitle="{PROBE_TITLE} · {appName}"
+	answer={drawn && { message: `${drawn.title} ${drawn.sentence}` }}
+>
 	{#snippet chrome()}
 		<PageHeader title={PROBE_TITLE} back={{ href: '/', label: 'Overview' }} />
 	{/snippet}
 	<div class="flex flex-col gap-3.5">
-		{#if failure}
-			<Alert.Root variant="destructive">
-				<Alert.Description>
-					{#if failure.lead}<strong>Couldn't send.</strong>{/if}
-					{failure.text}
-				</Alert.Description>
-			</Alert.Root>
-		{/if}
 		<p class="text-muted-foreground">
-			Sends a fixed test message as app {probe?.app ?? 'ops'}. The subject and body cannot be
-			changed.
+			Sends a fixed test message as app {app}. The subject and body cannot be changed.
 		</p>
 		{#if !options.ok}
 			<div bind:this={choices}>
-				{#key reloaded}
+				{#key options}
 					<ApiError
 						reason={options.reason}
 						what="the choices"
 						cannot="send probes"
 						retryHref="/probe"
-						onretry={embed ? reload : undefined}
+						onretry={reload}
 					/>
 				{/key}
 			</div>
@@ -172,7 +174,8 @@
 				novalidate
 				use:enhance={submit}
 			>
-				<input type="hidden" name="key" value={key} />
+				<input type="hidden" name="idempotency-key" value={known?.key ?? newKey} />
+				{#if known?.lost}<input type="hidden" name="lost" value={known.to} />{/if}
 				<!-- Options reloaded after a refusal replace these, whatever the page holds. -->
 				{#key options}
 					{#each probe.channels as c (c.channel)}
@@ -182,8 +185,9 @@
 				<RadioGroup.Root
 					name="channel"
 					legend="Message type"
-					bind:value={channel}
-					onValueChange={() => {
+					value={channel}
+					onValueChange={(value) => {
+						chosen = value as Channel;
 						to = '';
 						edited();
 					}}
@@ -231,18 +235,10 @@
 					{/if}
 				</div>
 
-				<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+				<FormActions>
 					<!-- An edit brings Send back; without JavaScript there is no edit to wait for, so it stays. -->
 					{#if !(sent && hydrated)}
-						<Button
-							type="submit"
-							size="lg"
-							disabled={sending || (hydrated && !current?.enabled)}
-							aria-busy={sending}
-							bind:ref={sendButton}
-						>
-							Send
-						</Button>
+						<Button type="submit" size="lg" disabled={hydrated && !current?.enabled}>Send</Button>
 					{/if}
 					{#if !sent}
 						<FormCancel href="/" />
@@ -253,7 +249,7 @@
 					{:else}
 						<Button variant="outline" size="lg" href="/" bind:ref={closeButton}>Close</Button>
 					{/if}
-				</div>
+				</FormActions>
 			</form>
 		{/if}
 	</div>

@@ -1,6 +1,7 @@
 // tenantkit: generated, do not edit
 import { error, fail, redirect } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
+import type { FormError } from '@hom3lab/tenant-kit-ui';
 import { server } from '../../../../../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -35,29 +36,33 @@ const text = (form: FormData, name: string) => {
 };
 
 export const actions: Actions = {
-	// A change goes back to the list, which a sheet closes onto; a refusal keeps the subject. The subject is sent as
-	// given: the provider's is compared byte for byte. The roles stay (RelinkIdentity).
+	// A change goes back to the list, which a sheet closes onto; a refusal keeps the subject, and names the field when it
+	// is about it. The subject is sent as given: the provider's is compared byte for byte. The roles stay (RelinkIdentity).
 	default: async (event) => {
 		const issuer = ssoIssuer();
 		const form = await event.request.formData();
 		const subject = text(form, 'subject');
-		if (!subject) {
-			return fail(400, { action: 'relink' as const, subject, message: 'Enter the new subject' });
-		}
+		const refuse = (status: number, errors: FormError[], message?: string) =>
+			fail(status, { action: 'relink' as const, subject, errors, message });
+		if (!subject) return refuse(400, [{ field: 'subject', message: 'Enter the new subject' }]);
 		try {
 			await server()
 				.api.forRequest(event)
 				.admin.relinkIdentity({ userId: event.params.id, issuer, subject });
 		} catch (err) {
 			const e = toHttpError(err);
-			const message =
-				e.status === 409
-					? 'Another user already signs in with that subject'
-					: e.status === 404
-						? 'This user no longer signs in with single sign-on'
-						: e.body.message;
-			return fail(e.status, { action: 'relink' as const, subject, message });
+			if (e.status === 409) {
+				return refuse(409, [
+					{ field: 'subject', message: 'Another user already signs in with that subject' }
+				]);
+			}
+			return refuse(
+				e.status,
+				[],
+				e.status === 404 ? 'This user no longer signs in with single sign-on' : e.body.message
+			);
 		}
-		redirect(303, '/admin/users');
+		// With JavaScript (SvelteKit's header) savedAs says it; without it the list does.
+		redirect(303, event.request.headers.has('x-sveltekit-action') ? '/admin/users' : '/admin/users?saved=relinked');
 	}
 };

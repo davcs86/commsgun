@@ -1,5 +1,6 @@
 // tenantkit: generated, do not edit
 import { expect, test } from '@playwright/test';
+import { endSession, personRole } from './env';
 import { reach, viewport, views } from './views';
 
 // The design system's layout floor at a phone's width (390 px), on every kit page and every sheet and dialog open:
@@ -125,3 +126,103 @@ for (const view of views) {
 		}
 	});
 }
+
+const SWEEP_WIDTHS = [320, 360, 390, 768, 980, 1280];
+
+/**
+ * The names people and code give, as long as they come: 64 characters without a space. Test accounts and tokens, the
+ * role, and every permission and scope on the page take one. Runs in the page.
+ */
+function lengthen(role: string) {
+	const long = (name: string) => name.padEnd(64, '_and_corrections');
+	const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const text = node.nodeValue ?? '';
+		if (!text.trim() || node.parentElement?.closest('script, style, noscript')) continue;
+		const next =
+			text.trim() === role
+				? long(role)
+				: text.replace(/\be2e-[0-9a-f]+\b|\b[a-z][a-z0-9_-]*(?:[.:][a-z0-9_-]+)+\b/g, long);
+		if (next !== text) node.nodeValue = next;
+	}
+}
+
+/**
+ * What is wider than its window: the page, or the open sheet or dialog, that scrolls sideways, and each text that
+ * leaves the window, its control or its badge. What scrolls or cuts inside its own box is left out. Runs in the page.
+ */
+function tooWide(root: Element | null): string[] {
+	const scope = root ?? document.body;
+	const scroller = root ?? document.scrollingElement!;
+	const out: string[] = [];
+	if (scroller.scrollWidth > scroller.clientWidth)
+		out.push(`${root ? 'the sheet' : 'the page'}: ${scroller.scrollWidth} > ${scroller.clientWidth}`);
+	const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const el = node.parentElement;
+		const text = (node.nodeValue ?? '').replace(/\s+/g, ' ').trim();
+		if (!text || !el?.checkVisibility({ visibilityProperty: true })) continue;
+		let skip = false;
+		for (let a: Element | null = el; a && a !== scroller; a = a.parentElement) {
+			const { overflowX, clipPath } = getComputedStyle(a);
+			if (overflowX !== 'visible' || clipPath !== 'none') skip = a.getAttribute('data-slot') !== 'badge';
+			if (skip) break;
+		}
+		if (skip) continue;
+		const range = document.createRange();
+		range.selectNodeContents(node);
+		const { left, right } = range.getBoundingClientRect();
+		const box = el.closest('a, button, summary, [data-slot=badge]')?.getBoundingClientRect();
+		if (left < Math.max(0, box?.left ?? 0) - 0.5 || right > Math.min(innerWidth, box?.right ?? innerWidth) + 0.5)
+			out.push(`"${text.slice(0, 40)}": ${Math.round(left)} to ${Math.round(right)}`);
+	}
+	return out;
+}
+
+// The home page is the app's own, and so are its sections of Account; the kit's devices are measured.
+test('no kit page, sheet or dialog is wider than its window, from 320 to 1280 px, at 100 and 200 % text, with long names', async ({
+	page
+}) => {
+	test.setTimeout(views.length * 20_000);
+	const wide: string[] = [];
+	for (const view of views.filter((v) => v.title !== '/')) {
+		await page.setViewportSize(viewport(1280));
+		const skip = await reach(page, view);
+		try {
+			if (skip !== undefined) continue;
+			// Opened as a phone and as a wide window, since what opens a sheet differs.
+			for (const [from, widths] of [
+				[390, SWEEP_WIDTHS.filter((w) => w < 768)],
+				[1280, SWEEP_WIDTHS.filter((w) => w >= 768)]
+			] as const) {
+				if (view.widths && !view.widths.includes(from)) continue;
+				await page.setViewportSize(viewport(from));
+				const scope = await view.open(page);
+				await page.evaluate(() => document.fonts.ready);
+				// Before the names change: a dialog is found by its own.
+				const root = scope ? await scope.elementHandle() : null;
+				await page.addStyleTag({
+					content:
+						'[data-account-section]:not(:has([data-slot=devices-section])) { display: none !important; }'
+				});
+				await page.evaluate(lengthen, personRole);
+				for (const width of widths) {
+					await page.setViewportSize({ width, height: 800 });
+					for (const size of [100, 200]) {
+						await page.evaluate((s) => (document.documentElement.style.fontSize = `${s}%`), size);
+						for (const what of await page.evaluate(tooWide, root))
+							wide.push(`${view.title}, ${width} px, ${size} %: ${what}`);
+					}
+				}
+			}
+		} finally {
+			if (skip === undefined) {
+				await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+				await view.cleanup?.(page);
+			}
+			// The next view signs in again, or needs nobody signed in.
+			if (view.who !== 'nobody') await endSession(page);
+		}
+	}
+	expect(wide).toEqual([]);
+});

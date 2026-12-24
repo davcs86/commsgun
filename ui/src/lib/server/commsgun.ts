@@ -38,7 +38,8 @@ const REASONS: Record<number, FailReason> = {
 	400: 'invalid',
 	403: 'forbidden',
 	404: 'not_found',
-	503: 'unavailable'
+	503: 'unavailable',
+	504: 'unavailable'
 };
 
 // One fixed-shape line per failure: the method and status, never the request or the API's message.
@@ -62,28 +63,15 @@ export async function section<R, T>(
 	}
 }
 
-// The codes of a connection that was never made; after any other failure the API may have the request.
-const NOT_CONNECTED: unknown[] = [
-	'ECONNREFUSED',
-	'ENOTFOUND',
-	'EAI_AGAIN',
-	'EHOSTUNREACH',
-	'ENETUNREACH',
-	'UND_ERR_CONNECT_TIMEOUT'
-];
-
-// fetch gives the network's error as the cause of its own, and Connect gives fetch's as the cause of its own.
-function unanswered(err: unknown): boolean {
-	const e = err as { isWireError?: boolean; cause?: { cause?: { code?: unknown } } };
-	return !e.isWireError && !NOT_CONNECTED.includes(e.cause?.cause?.code);
-}
-
 /** A failed SendProbe as the probe's outcome mapping reads it. */
 export function probeRefusal(err: unknown): ProbeRefusal {
 	const r = refusalOf(err);
+	const { status } = toHttpError(err);
+	const { isWireError, cause } = err as { isWireError?: boolean; cause?: unknown };
 	return {
-		status: toHttpError(err).status,
-		unanswered: unanswered(err),
+		status,
+		// Neither the API's own refusal nor a connection that was never made, which the kit answers with 503.
+		unanswered: !isWireError && !(status === 503 && cause),
 		name: r?.name,
 		field: r?.field,
 		quota: r?.quota,
