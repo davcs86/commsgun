@@ -490,8 +490,10 @@ From 1280 px the content is a block of 920 px, centred, that the title, the acti
 - A message opens with its state and recipient, and with why it was not delivered; its last attempt comes first.
 - A custom range is 30 days at most, as long as messages are kept; a refusal is shown on its field. A longer one in an
   address is cut at the API's limit of 31 days, the whole days it counts for 30 days and some minutes.
-- A probe without an answer may have been sent, and the form says so. While the overview stays open the probe is still
-  there when its sheet is opened again, with the same key, so sending it again cannot send it twice.
+- A probe without an answer may have been sent, and the form says so, also when a later try of it fails. The open tab
+  keeps it with its key, for the person who sent it, until its fate is known or another probe is sent: it is in the
+  form when the sheet is opened again, also after another page, and sending it from there cannot send it twice. A
+  reload forgets it.
 - Charts use shadcn-svelte's chart components; counts are also given as numbers, never by colour
   alone. Light and dark follow the system setting.
 - **(Amended in the final review.)** The chart stacks only the five final outcomes (delivered,
