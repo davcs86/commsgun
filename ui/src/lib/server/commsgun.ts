@@ -38,7 +38,8 @@ const REASONS: Record<number, FailReason> = {
 	400: 'invalid',
 	403: 'forbidden',
 	404: 'not_found',
-	503: 'unavailable'
+	503: 'unavailable',
+	504: 'unavailable'
 };
 
 // One fixed-shape line per failure: the method and status, never the request or the API's message.
