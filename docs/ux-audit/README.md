@@ -14,16 +14,18 @@ Keep: every number is also text, the outcome colours in both themes, the pages w
 
 Not covered: a message page in the state sending. A daily limit, a missing sender, a failed or unreachable API on sending, single failed sections and four of the toasts were made in the browser, as their titles say. The toast after changing single sign-on, its other refusals, and a channel switched off for the probe were only read in the code. The new layouts were tried in the browser, not built. Real devices, Safari, screen readers and 200 % text were not tried. All data is synthetic.
 
-**Progress.** First round of fixes, on kit 1.5.3: what the app can fix without the next kit. The pictures after the fixes are taken once, after the kit upgrade, because that changes every screen again; until then each finding says what was built.
+**Progress.** 74 of the 75 findings are fixed: the first round on kit 1.5.3, the second with the upgrade to kit 1.7.0. CG-71, a line that says what a role allows, is put off: it needs a new input that every app would have to write. Each finding says what was built, and where that differs from its text.
+
+The pictures under "after" show 65 of the 95 screens at 390 and 1280 px, in light and dark. The other 30 are mostly single error messages; they were checked by the tests or by hand, and have no new picture. Behind the open probe sheet the overview shows zeros in some pictures, because the test data were older than the last hour.
 
 ## Tracker
 
 | Severity | open | fixed | kit | deferred | rejected | total |
 |---|---|---|---|---|---|---|
-| critical | 3 | 0 | 0 | 0 | 0 | 3 |
-| major | 10 | 11 | 0 | 0 | 0 | 21 |
-| minor | 27 | 18 | 0 | 0 | 0 | 45 |
-| polish | 2 | 3 | 0 | 1 | 0 | 6 |
+| critical | 0 | 3 | 0 | 0 | 0 | 3 |
+| major | 0 | 21 | 0 | 0 | 0 | 21 |
+| minor | 0 | 45 | 0 | 0 | 0 | 45 |
+| polish | 0 | 5 | 0 | 1 | 0 | 6 |
 
 ## Consolidated: one cause, several screens
 
@@ -100,35 +102,38 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-31
 
-**On a phone the actions of a user are off screen, and scrolling to them hides whose they are** · usability · kit · **open**
+**On a phone the actions of a user are off screen, and scrolling to them hides whose they are** · usability · kit · **fixed**
 
 - **Seen:** At 390 px the Users table shows 358 of its 541 px. Roles, Reset password, Change single sign-on, Unlink and Disable start between 359 and 479 px, past the right edge. Rows are 169 to 273 px tall and look empty. At 768 px the column is cut by 30 px.
 - **Why it matters:** An administrator with a phone sees a list with nothing to do in it. Disabling an account is the urgent job of this page.
 - **Fix:** Rows in one card (COMPONENTS 15 already asks for it), one native disclosure per user, so it works without JavaScript. Closed: username 15/600, a muted line with the roles and "Single sign-on" where it applies, a Disabled badge only when disabled. Open: Roles, Reset password, Change single sign-on, Unlink single sign-on and Disable or Enable as a wrapping row of 48 px sm buttons under the name. The same at every width: one more click on a desktop, in exchange for a list that can be read. Roles, passwords and Unlink keep their sheets and dialog, and focus returns to the button in the open row; Disable keeps its toast with Undo. Collapsible gets a row form without border, radius or fill of its own, with a hairline between rows (adds to COMPONENTS 5), so that no card stands in a card.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte
 - **Same cause as:** KIT-01
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Users](screens/admin-users/README.md), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md)
 
 ### CG-41
 
-**A refused Disable is silent when the list is scrolled** · state · kit · **open**
+**A refused Disable is silent when the list is scrolled** · state · kit · **fixed**
 
 - **Seen:** Disable on morgan, the only administrator, puts "That change would leave no one able to manage users" in an alert above the list. The button is at 397 px and the alert at -445 px on a phone, 318 and -524 px at 768 px. There is no toast and the row does not change. The same holds when the app cannot be reached.
 - **Why it matters:** An administrator who has to lock someone out can walk away believing it is done.
 - **Fix:** With KIT-01 the action is in the open row, so the refusal is an alert in that row, above the buttons, and the row is scrolled into view if it is not. Without JavaScript the page returns with that row open.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte:336
 - **Same cause as:** KIT-33
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (phone-390-light, phone-390-dark, tablet-768-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (phone-390-light, phone-390-dark, tablet-768-light)
 
 ### CG-76
 
-**After the session has ended, a user who was not added is announced as added** · state · kit · **open**
+**After the session has ended, a user who was not added is announced as added** · state · kit · **fixed**
 
 - **Seen:** Tried by dropping the cookie while Add user was open: Create user leads to Sign in, and after signing in Users says "User added". No user was stored. The picture is the same toast after a real save; nothing tells the two apart.
 - **Why it matters:** The person has it in writing that the account exists.
 - **Fix:** A redirect to the path /login, or an error 401, means that nothing was saved. The sheet and every value stay, and the alert says "You've been signed out, so this wasn't saved. Sign in, then save again." with a link Sign in that opens in a new tab. The next Save first asks who is signed in now: a small generated route, GET /api/session, answers with the username (the hooks already answer 401 under /api/ without a session). Nobody: the same alert. The same person: the save goes on. Somebody else: nothing is sent, and the alert says "Someone else is signed in on this device." with Reload, the words that the offline screens have; if the question itself gets no answer, nothing was sent, and the sentence for no connection or a failing server applies; without this check the fix would send one person's entry into another person's account. The package exports saveFailure(result, online): it returns the title, the sentence and whether to offer Sign in, and nothing for a save or a refusal. savedAs, Undo, FormFrame as a page (KIT-38), the helper in the add-screen skill, and the page actions use it, each where it shows its other failures; a failed Undo offers Sign in instead of Try again. happybabytracker and glpbuddy use it in their own helpers in place of their copies of the sentences. DESIGN 8.2 gets the row. Tests: drop the cookie, save, find the sheet open and no toast; sign in as somebody else, save, find nothing sent. Not known: whether a new tab shares the cookie with an installed app on an iPhone. The sentence stays true if it does not; it needs a try on a device. In commsgun: Send probe has a submit of its own and not savedAs. After the session has ended it goes to Sign in, and the typed address is lost. It asks saveFailure too, stays open and says "You've been signed out, so this wasn't sent. Sign in, then send again."
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:176 (failedSave takes only a string), 192, 263 to 276; go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl (revoke), account/+page.svelte.tmpl (changePassword); go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:221; ui/design-system/DESIGN.md 8.2; new: go/scaffold/templates/ui/kit/ui/src/routes/api/session/+server.ts.tmpl
 - **Same cause as:** KIT-66
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md)
 
 ## Major
@@ -250,7 +255,7 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-09
 
-**The page title and actions are not on the content's grid from 1280 px** · layout · this repository · **open**
+**The page title and actions are not on the content's grid from 1280 px** · layout · this repository · **fixed**
 
 - **Seen:** At 1280 px the title starts at 241 px and the content at 293 px. At 1920 px it is 241 against 613 px: the title is 372 px left of the page it names, and Refresh and Send probe end 371 px right of it. The Send probe page puts its title on the grid. The refusal for a person with no role and the unknown message sit at the left edge with their title, off the grid that the other pages use.
 - **Why it matters:** The title and the buttons read as part of the window, not of the page, and the eye crosses the screen to reach them. DESIGN 2.1: the content is a 920 px block, centred.
@@ -265,7 +270,7 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
   A refusal or an error in place of the content spans the block.
 - **Code:** ui/src/routes/(app)/+page.svelte; ui/src/routes/(app)/messages/+page.svelte; ui/src/routes/(app)/messages/[id]/+page.svelte, +error.svelte
 - **Same cause as:** KIT-06
-- **Resolution:** Built in place: titles, actions and refusals are on the grid, with the grid class of today, and spec 7.3 has the map. Open: the kit’s Page component (KIT-06).
+- **Resolution:** Built. The pages stand on the kit’s Page; the grid class that three pages had copied is gone.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (desktop-1280-light)
 
 ### CG-10
@@ -282,57 +287,62 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-32
 
-**Three bare pages stand in for the error pages** · state · kit · **open**
+**Three bare pages stand in for the error pages** · state · kit · **fixed**
 
 - **Seen:** An unknown address, a page without permission and a failed load show two lines of text in the top left corner: no navigation, no title, no link. axe reports a missing document title (serious) and no main landmark. With the API unreachable every page is the framework's own 503 in another font, because the session is checked first. Only a message has an error page of its own (messages/[id]/+error.svelte).
 - **Why it matters:** A stale link or a short outage leaves the person with the browser's Back button and no word on whether they are still signed in.
 - **Fix:** Two pages, because two things fail. (1) One generated +error.svelte at the root, drawing a new ErrorScreen (one centred card outside the shell, as DESIGN 3.4 asks: h1, one sentence, one action). 404 and 403: "Page not found", "It may have moved, or you may not have access to it.", "Go to the home page". 503: "Can't reach the server", "You are still signed in. Try again in a moment.", "Try again". Any other status: "Something went wrong", the kit's message for it, "Try again". Without a connection (navigator.onLine is false, also when SvelteKit reports a status of its own): "No connection", "Try again when you're back online.", "Try again", which loads the data again and not the page. A tenant with offline screens lists them there, as KIT-56 does. (2) With the API down the session check fails before any route is chosen, and it must keep failing there (letting the request through would serve pages without a check). SvelteKit answers that with the static error.html, so the kit generates one: the same card and words that hold for every status it can carry ("This page can't be shown", the message, "Try again"), in the device's own system colours, because the app's stylesheet and theme do not reach that file. Both files are the tenant's own, written once like app.html: an upgrade refuses to write a kit file where a tenant has its own, and one tenant has both already. A tenant with its own pages keeps them; the others get these. ErrorScreen stays in the package. In commsgun: that a lost connection reaches this page at all is CG-39. The page for an unknown message stays the app's own.
 - **Code:** go/scaffold/templates/ui/tenant/ui/src/routes (no +error.svelte), go/scaffold/templates/ui/tenant/ui/src (no error.html), go/scaffold/repo.go (tenantFilesSince)
 - **Same cause as:** KIT-03
+- **Resolution:** Built in tenant kit v1.7.0. commsgun keeps the kit’s words on both error pages.
 - **Screens:** [Unknown page, signed in](screens/not-found/README.md), [Users, opened by a person without that permission](screens/error-no-access/README.md), [Any page while the API is unreachable (503, a second UI with no API)](screens/overview-err-api-down/README.md), [Overview, refreshed with no connection](screens/overview-err-offline/README.md)
 
 ### CG-33
 
-**The current page is not marked in the navigation** · usability · kit · **open**
+**The current page is not marked in the navigation** · usability · kit · **fixed**
 
 - **Seen:** The current entry has a --background fill on a --card bar. Both are oklch(1 0 0) in light, and its text is oklch(0.205 0 0) against oklch(0.145 0 0) for the others at the same weight. In dark the fill shows and is darker than the bar. On message pages, whose title is only "Message", nothing else says where one is.
 - **Why it matters:** A person cannot tell where they are, on every page from 768 px up, in every tenant that keeps the default palette.
 - **Fix:** Use the selected look the kit already has for a radio row and a pressed chip: --accent fill and a 1 px --primary border, in the side navigation and in More. The border, not the fill, carries it (--accent on --card is 1.09:1); hover stays the fill alone. Changes COMPONENTS 10.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:101
 - **Same cause as:** KIT-04
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (tablet-768-light, desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (tablet-768-light, desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (tablet-768-light, desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (tablet-768-light, desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (tablet-768-light, desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (tablet-768-light, desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (tablet-768-light, desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (tablet-768-light, desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (tablet-768-light, desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (tablet-768-light, desktop-1280-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Account](screens/account/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (tablet-768-light, desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (tablet-768-light, desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (tablet-768-light, desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (tablet-768-light, desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (tablet-768-light, desktop-1280-light), [Users](screens/admin-users/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (tablet-768-light, desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (tablet-768-light, desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (tablet-768-light, desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (tablet-768-light, desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (tablet-768-light, desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (tablet-768-light, desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (tablet-768-light, desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (tablet-768-light, desktop-1280-light), [Roles](screens/admin-roles/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [More sheet](screens/more-sheet/README.md)
 
 ### CG-34
 
-**Most navigation entries have no icon and leave a hole where it goes** · consistency · kit · **open**
+**Most navigation entries have no icon and leave a hole where it goes** · consistency · kit · **fixed**
 
 - **Seen:** Account, Users and Roles are drawn beside an empty box in the side navigation and in More, while Change theme and Sign out have icons.
 - **Why it matters:** The list is harder to scan and looks unfinished on every page.
 - **Fix:** The package exports the icons of the kit's own entries and of Home (navIcons), the generated layout passes them, and an entry without an icon gets a small dot, so the column never has a hole. The layout cannot import an icon library itself: ui/package.json is the tenant's and need not have one. nav.ts is typed NavEntry[], so a tenant can give an icon and mark an entry primary, which its type forbids today; a tenant with entries of its own adds @lucide/svelte at the kit's version, as one already does. In commsgun: the kit cures its own entries. Overview and Messages need CG-10; until then they get the dot.
 - **Code:** go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.svelte.tmpl
 - **Same cause as:** KIT-05
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (tablet-768-light, desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (tablet-768-light, desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (tablet-768-light, desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (tablet-768-light, desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (tablet-768-light, desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (tablet-768-light, desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (tablet-768-light, desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (tablet-768-light, desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (tablet-768-light, desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (tablet-768-light, desktop-1280-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Account](screens/account/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (tablet-768-light, desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (tablet-768-light, desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (tablet-768-light, desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (tablet-768-light, desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (tablet-768-light, desktop-1280-light), [Users](screens/admin-users/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (tablet-768-light, desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (tablet-768-light, desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (tablet-768-light, desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (tablet-768-light, desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (tablet-768-light, desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (tablet-768-light, desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (tablet-768-light, desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (tablet-768-light, desktop-1280-light), [Roles](screens/admin-roles/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [More sheet](screens/more-sheet/README.md)
 
 ### CG-35
 
-**Kit pages do not follow the two-column decision or the 720 px cap** · layout · kit · **open**
+**Kit pages do not follow the two-column decision or the 720 px cap** · layout · kit · **fixed**
 
 - **Seen:** At 1920 px Account is a 448 px column at the left edge of a 1695 px area, Users stretches from edge to edge, and Add user is a centred 920 px block with 920 px wide text fields. Send probe inherits the last from FormFrame.
 - **Why it matters:** The eye has to travel across blank space to match a person with an action. Tenants inherit no width from the shell, so each invents its own.
 - **Fix:** A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users left, its note under the title as P14 has it (owner decision, 2026-12-17); Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left. In commsgun: Overview, Messages and Message need CG-09.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:153; ui/packages/tenant-kit-ui/src/lib/patterns/FormFrame.svelte
 - **Same cause as:** KIT-06
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Account](screens/account/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (desktop-1280-light), [Users](screens/admin-users/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (desktop-1280-light), [Roles](screens/admin-roles/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (desktop-1280-light, desktop-1280-dark, desktop-1920-light)
 
 ### CG-36
 
-**The submit label of Change single sign-on overflows its button** · usability · kit · **open**
+**The submit label of Change single sign-on overflows its button** · usability · kit · **fixed**
 
 - **Seen:** At 390 px the text is 171 px wide in a 175 px button and touches both edges. At 360 px the button is 160 px wide and the text is cut on both sides.
 - **Why it matters:** The one action of the sheet looks broken, and part of its name is missing.
 - **Fix:** One FormActions component for the footer of every form, in place of the copied grid class, and the same row inside AlertDialog.Footer: a wrapping row; each button flex 1 1 9.375rem, min-width fit-content, white-space normal. Tried in Chromium: two short labels stay side by side from 326 px up, a long one puts the buttons on two lines, and at 200 % text a label that is wider than the sheet wraps inside its button. In commsgun: the probe form has a footer of its own and takes FormActions too.
 - **Code:** go/scaffold/templates/ui-sso/kit/ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-footer.svelte
 - **Same cause as:** KIT-07
+- **Resolution:** Built in tenant kit v1.7.0; the probe’s form uses the same row of buttons.
 - **Screens:** [Change single sign-on sheet](screens/admin-users-relink/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Change single sign-on sheet, refused](screens/admin-users-relink-err/README.md) (phone-390-light, phone-390-dark)
 
 ### CG-39
@@ -359,47 +369,50 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-64
 
-**At 200 % text a long name pushes a dialog out of its own box** · accessibility · kit · **open**
+**At 200 % text a long name pushes a dialog out of its own box** · accessibility · kit · **fixed**
 
 - **Seen:** Not tried in this app. The kit's audit measured it at 200 % text on these two, the Unlink dialog and the Change single sign-on sheet, with the same name, and commsgun shows them unchanged. The pictures here are at 100 %, where the names fit.
 - **Why it matters:** DESIGN 2: the layout MUST survive 200 % text, and names use overflow-wrap: anywhere. The person who needs large text cannot read what they are about to confirm.
 - **Fix:** Titles and descriptions of Dialog, AlertDialog and Sheet wrap anywhere, the content grid has a zero minimum width, and the sheet header does not shrink (the panel squeezes it below its own content today).
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-content.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-title.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-header.svelte
 - **Same cause as:** KIT-42
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Unlink single sign-on dialog](screens/admin-users-unlink/README.md) (phone-390-light), [Change single sign-on sheet](screens/admin-users-relink/README.md) (phone-390-light)
 
 ### CG-72
 
-**A second tap on Create user sends the form again** · state · kit · **open**
+**A second tap on Create user sends the form again** · state · kit · **fixed**
 
 - **Seen:** While the save runs, the button stays enabled and has no aria-busy. Tried with an answer held back by 1.5 s: two taps, two requests. Reset password and Change single sign-on use the same helper. The probe has its own guard and a key per probe, so it is not concerned.
 - **Why it matters:** On a slow line nothing shows that the tap was taken. A second request to add the same person can only be refused, because the username is taken by then (read in the code; the requests of the test were dropped before the server).
 - **Fix:** savedAs cancels a submit while the same form waits for an answer, and marks the button that sent it with aria-busy and aria-disabled, its label unchanged. aria-disabled and not disabled: Button draws both the same, the guard already stops the second request, and the focus stays where it is. COMPONENTS 1 says: aria-busy, with aria-disabled where the submit is guarded (savedAs, once), otherwise disabled, as the sign-in and the password forms do. The guard ends with the answer, and also when the submit is cancelled or aborted, because SvelteKit does not call back then. It is exported as `once(submit)` for a helper that does not use savedAs. A page with a submit of its own around savedAs (New access token, Add user) wraps that submit in `once`, because savedAs sees an answer only if the page passes it on; the inner guard recognises the same submission by its controller and does not stop it. The add-screen skill gives out a savedInSheet without a guard, which glpbuddy copied: it uses `once`. A double tap without JavaScript, a reload that posts again and an answer that never arrives are not solved by it: there the API must know a repeated request. No request message changes for that; the kit has two ways. `replay` with rpc.ReplayTx (v1.5.0) does all of it, and keeps every answer for 90 days. `own_idempotency_key` (v1.5.1) only passes the Idempotency-Key header on to the method: the tenant stores the key and a hash of what was sent with the entry, under a unique index per person, and looks it up (commsgun has this, per app); no second copy of the entry exists. In both ways a repeat with the same content gets the stored entry, and the same key with other content is refused with "This was already saved, with the values from before your change. You can change it in the list.", a new row of DESIGN 8.2; answered with the old entry, a correction would be lost under "Saved". The add-screen skill says so, and how a form carries the key: a hidden field made with the page. A form with typed values keeps its key until its save is stored, also when the data of the page loads again; a button that adds something at once keeps it only until the page has loaded again and shows what is stored, or a second press that is meant would be dropped. After a stored save there is a new key at once. The key is checked against a pattern and a length, because the kit passes it on unread. One more try with the same key when the API answers Aborted (two presses at the same moment on Postgres). What the person is told when no answer arrives is KIT-67. errors.ts gives idempotency_key_reused the sentence of DESIGN 8.2 (today "That is not possible for this account") and tells Aborted apart; the action tries once more.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:245 (savedAs); go/scaffold/templates/ui*/kit/ui/src/routes/(app)/account/tokens/new, admin/users/new; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:221; ui/design-system/COMPONENTS.md 1; ui/packages/tenant-kit-server/src/errors.ts
 - **Same cause as:** KIT-61
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user sheet](screens/admin-users-add/README.md) (phone-390-light), [Reset password sheet](screens/admin-users-password/README.md) (phone-390-light), [Change single sign-on sheet](screens/admin-users-relink/README.md) (phone-390-light)
 
 ### CG-75
 
-**On a phone in landscape a failed Add user is told out of sight** · state · kit · **open**
+**On a phone in landscape a failed Add user is told out of sight** · state · kit · **fixed**
 
 - **Seen:** Tried with the connection dropped, from the Create user button: at 844 by 390 the message "Couldn't save." ends 61 px above the screen. At 390 by 844 and at 320 by 640 it is in view.
 - **Why it matters:** The person sees a button that does nothing and presses it again, or leaves believing that it was saved.
 - **Fix:** The alert sticks to the top of what scrolls: in the sheet at a negative `top` as large as the sheet's own padding, or the form shows in a gap of 10 px above it; in FormFrame as a page (KIT-38) at 0. Its background is opaque. Save stays under the finger as the retry: FormSheet and FormFrame measure the pressed button before and after the alert appears and scroll by the difference, with the browser's own scroll anchoring off for that moment (Safari has none, Chrome would correct twice). Focus does not move. While the alert stands, the scroller gets a scroll-padding of its height, so that a focused field is never under it. It goes at the next `submit` event of the form, which FormSheet listens to itself. PATTERNS P1 says so. A refusal is not touched: there the focus goes to the first refused field, or to the summary when no field was refused (KIT-50).
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/FormSheet.svelte, FormFrame.svelte; ui/design-system/PATTERNS.md P1
 - **Same cause as:** KIT-64
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user sheet, the server fails (simulated)](screens/admin-users-add-err-failed/README.md) (landscape-844-light)
 
 ### CG-77
 
-**A save whose answer was lost is told as not saved** · state · kit · **open**
+**A save whose answer was lost is told as not saved** · state · kit · **fixed**
 
 - **Seen:** Add user uses the kit's savedAs (read in the code). Tried on the kit's own app: the change was stored, the answer was dropped, and the sheet said "Couldn't save. Something went wrong on our side and this wasn't saved."
 - **Why it matters:** The person saves again. For a new user the second try is then refused as a name that is taken, and nothing says why.
 - **Fix:** One more outcome, in the words "No answer. We can't tell whether it worked. Check before you try again.", for a save and for Disable or Revoke alike. saveFailure also returns which outcome it is, so that a form whose second try does no harm (a setting, a delete) can say so instead: there is nothing to check. saveFailure (KIT-66) uses it only where it is true. It reads `result.status`, or else the status that the error carries: a request of the browser that failed (500 without a status of its own) is "no answer", or "no connection" when the device was offline as the button was pressed, a value that every caller reads at that moment; 502 and 504 are "no answer"; 503 keeps "this wasn't saved". On the server only DeadlineExceeded changes: errors.ts answers 504 with this sentence, which a form that returns fail(status, message) then shows by itself, with or without JavaScript. The session check keeps 503 for its own time limit, because the action has not run. The error page and the add-screen skill treat 504 like 503, and Sign in says for both what KIT-11 has where nothing was being saved. Accepted: a call that breaks because the API was stopped keeps 503, although it may have been stored in the milliseconds between the commit and the answer. After every "No answer", a refusal with status 504 included, the list must show what is stored. One principle: a lost answer loads what a stored one would have loaded, and never replaces a typed value. The caller decides whether to load, and the package has one function for it, loadAgain(). That one knows two things by itself, both by registration: it waits for an open FormSheet, and does nothing on a page in FormFrame. It is called for the page under a FormSheet when that sheet closes and a save in it got no answer, whatever its alert says by then; and by an action whose success refreshes the page it stands on (Disable, Enable, roles, Revoke, Sign out of a device). It is not called by a form that is open as a page, because its success would have left the page; nor by a form whose fields are drawn from the page's data, because a second Save sets the same values, unless that Save would be refused without the load, as with a version (trackstand TS-12). loadAgain calls refreshAll (invalidateAll, which the generated pages and the skill use today, resets page.state and so closes an open sheet), waits while a FormSheet is open, as registerSheet knows it (Roles, More and dialogs do not count), and is dropped when the person goes to another page. It does nothing on a page in FormFrame, which registers itself (KIT-38), so that an Undo tapped there does not replace what is typed. A sheet or a form page that holds a list of its own gives its own load, loadAgain(load): that one neither waits for the sheet nor is skipped, keeps what is typed itself, and still starts only after the question below. A load of a sheet's own is dropped when that sheet closes, or it would open the sheet again over the next one; the page under it loads then, as after any save without an answer. The caller does not await it: busy ends with the answer. Undo and savedAs with after: "stay" load through it too, also after an answer: today they load at once, and what was typed in an open sheet can be lost (happybabytracker HB-86). An action that loads shows its "no answer" itself, a refusal with status 504 included, and does not put it into page.form, because the load clears that. (A page's form prop stays.) A toast never waits for a load: UsersScreen takes the outcome from its callbacks (onDisable and onEnable may return a promise of it) and not from the changed list. An Undo without an answer offers no "Try again" (KIT-38): the Undo of a delete adds the entry anew, and a second one would add it twice. Any of these loads starts only when GET /api/session (KIT-66) has answered 200, because a load without a connection would put an error page in its place; without that the question is asked again after 5 s, at the `online` event and when the page becomes visible. A 401 ends the asking. A failure with status 500 or more is drawn without the summary's title "Check the fields with a message." (KIT-50). New access token adds: "If the token is in the list, revoke it and create another.", since its text was in the lost answer. Change password has nothing to check, so it adds: "If your current password is refused next time, the new one is already set." DESIGN 8.2 gets the row. A second Save that stores twice is KIT-61. Tests: drop the answer after the server stored it; refuse the connection; hold the API past its limit. UsersScreen's part is in ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte:204. In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason "unavailable" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome "no answer", with the words of CG-40. Its tests for the time limit change with it.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:259 to 262; ui/packages/tenant-kit-server/src/errors.ts:15, README.md:57, tests/errors.test.ts:13, auth.ts (currentUser); go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:47, :75; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:101; ui/design-system/DESIGN.md 8.2, 8.3; PATTERNS P6; the reload: go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl, account/tokens/new/+page.svelte.tmpl
 - **Same cause as:** KIT-67
-- **Resolution:** The probe’s part is built, see CG-40. Open: the kit’s forms.
+- **Resolution:** Built, in the kit for its forms and here for the probe. A probe whose answer was lost is remembered while the tab is open, with its key, so sending it again never makes a second message. A later failure says "Couldn't send again." and that it may have been sent the first time.
 - **Screens:** [Add user sheet, the username is taken](screens/admin-users-add-err-taken/README.md)
 
 ## Minor
@@ -527,14 +540,14 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-22
 
-**Refresh repeats what the page does, and nothing says how fresh it is** · redundancy · this repository · **open**
+**Refresh repeats what the page does, and nothing says how fresh it is** · redundancy · this repository · **fixed**
 
 - **Seen:** The overview reloads itself every 30 seconds while its tab is visible and no form is open. The Refresh button does the same and gives no sign that it did: no busy state, no message, no time. The line under the title says "Signed in as morgan", which Account says too.
 - **Why it matters:** The operator cannot tell live numbers from stale ones, and presses Refresh without learning whether it worked.
 - **Fix:** The line under the title becomes the range and the time: "Last hour · updated 09:38". It does not promise an interval, because the page does not refresh while a form is open or without JavaScript. Refresh becomes a 48 px icon button named "Refresh" beside the title (icon as in CG-10), busy until the answer arrives.
 - **Code:** ui/src/routes/(app)/+page.svelte (PageHeader, refresh)
 - **Same cause as:** KIT-23
-- **Resolution:** Built: the line under the title and the icon. Open: "Signed in as" stands at the foot of the page, because the kit’s generated tests read it on / (KIT-23).
+- **Resolution:** Built. "Signed in as" is on Account now.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md)
 
 ### CG-23
@@ -594,13 +607,14 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-38
 
-**Add user checks one field at a time** · state · kit · **open**
+**Add user checks one field at a time** · state · kit · **fixed**
 
 - **Seen:** Submitting the empty form marks only the password. The blank username is accepted without a word until the next try, and focus stays on the button.
 - **Why it matters:** Two rounds to learn what one could have said. DESIGN 4.3 asks for a message on every refused field.
 - **Fix:** Check every field before sending, on the client and on the server; show every message and focus the first refused field, as PATTERNS P1 has it.
 - **Code:** go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl
 - **Same cause as:** KIT-22
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user sheet, refused](screens/admin-users-add-refused/README.md)
 
 ### CG-40
@@ -611,62 +625,67 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 - **Why it matters:** DESIGN 8.1 and 8.2 fix how a failed write looks and what it says, so that people know it at a glance in every app.
 - **Fix:** The kit's Alert at the top of the sheet for every outcome that is not a field: "Couldn't send." and the reason. No connection: "No connection, so this wasn't sent. Try again when you're back online." Server: "Something went wrong on our side and this wasn't sent. Try again in a moment." No answer: "No answer. This may not be sent. Send again." without "Couldn't send."; a second Send does no harm, because an unchanged probe keeps its key. The limits and the changed provider keep their sentences. The alert speaks (it has role="alert"), and the live region above the buttons keeps only "Probe queued." and "Probe accepted and held.", so nothing is said twice.
 - **Code:** ui/src/routes/(app)/probe/+page.svelte:154; ui/src/lib/probe.ts
-- **Resolution:** Built. "No answer" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and 500, 502 or 504 from a proxy. That includes the app’s own call to the API, the part of CG-77 about the probe. Reopened after "No answer", the sheet keeps the address and the key, while the overview stays open. If it is closed during a send, the answer is not shown.
+- **Resolution:** Built. "No answer" covers every case in which the API may have taken the probe: a lost or reset connection, a time limit, and any 5xx that is not the app’s own answer. The probe is remembered with its key while the tab is open, also after the sheet or the page is closed, and what became of it is told there, or in a toast.
 - **Screens:** [Send probe sheet, the provider changed since the sheet opened](screens/probe-err-stale/README.md), [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md), [Send probe sheet, the app has no sender (answer simulated)](screens/probe-err-sender/README.md), [Send probe sheet, the API is unreachable (answer simulated)](screens/probe-err-unavailable/README.md), [Send probe sheet, the server fails (answer simulated)](screens/probe-err-failed/README.md), [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md), [Send probe sheet, rate limited](screens/probe-rate-limited/README.md)
 
 ### CG-42
 
-**A refusal that belongs to a field is shown at the top of the form** · content · kit · **open**
+**A refusal that belongs to a field is shown at the top of the form** · content · kit · **fixed**
 
 - **Seen:** "That name is already taken", for a field called Username, and "Another user already signs in with that subject" are alerts above the form. No field is marked.
 - **Why it matters:** DESIGN 4.3 puts the message under its field. The person has to work out which one is meant.
 - **Fix:** The three pages return the field with the message. "That username is already taken" under Username; the subject message under New subject; "Choose at least one scope" under the boxes of Scopes, in a new Fieldset component (legend, controls, hint and message, aria-describedby on the fieldset). An alert stays for what no field caused. A fieldset cannot take focus, so for Scopes the focus and the link of the summary go to its first checkbox. The package gets a NativeSelect in the same step, with the refused state of Input: COMPONENTS 2 leaves it to its first user, and all four tenants have styled one by hand, one of them without that state (happybabytracker HB-63).
 - **Code:** go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.server.ts.tmpl:62; tokens/new; relink
 - **Same cause as:** KIT-35
+- **Resolution:** Built in tenant kit v1.7.0; commsgun’s filter form tells a refused range on its field.
 - **Screens:** [Add user sheet, the username is taken](screens/admin-users-add-err-taken/README.md), [Change single sign-on sheet, refused](screens/admin-users-relink-err/README.md)
 
 ### CG-43
 
-**Change password does not say the rule, and its refusal does not say which password is wrong** · content · kit · **open**
+**Change password does not say the rule, and its refusal does not say which password is wrong** · content · kit · **fixed**
 
 - **Seen:** A wrong current password answers "The current password is wrong, or the new one is not allowed", with no field marked. The card does not say "At least 16 characters", which the other password forms do.
 - **Why it matters:** The person has two fields to suspect and one rule nobody told them.
 - **Fix:** Show the hint and check the length first with passwordProblem, as Reset password does. The refusal left is then the current password: "The current password is wrong", at that field. The hint goes while the field has the message that says the same (KIT-43).
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/+page.server.ts.tmpl:76
 - **Same cause as:** KIT-36
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Account](screens/account/README.md), [Change password, wrong current password](screens/account-err-current/README.md), [Change password, the two do not match](screens/account-err-mismatch/README.md), [Change password, saved (answer simulated)](screens/account-saved/README.md), [Account, linking single sign-on refused](screens/account-err-sso/README.md), [Account, single sign-on linked](screens/account-sso-linked/README.md)
 
 ### CG-44
 
-**Fixed sentences are not used, and one event has several** · content · kit · **open**
+**Fixed sentences are not used, and one event has several** · content · kit · **fixed**
 
 - **Seen:** A wrong password: "The username or password is not right", where DESIGN 8.4 fixes "Incorrect username or password". No answer: "The service is not responding, try again soon" and "The app cannot be reached, try again" on the same sign-in form. Too many attempts: "try again later", where DESIGN 8.2 says "try again in a minute". Different passwords: "The passwords do not match" and "The two new passwords do not match."
 - **Why it matters:** The sentences are fixed so that a person meets one wording for one event in every tenant.
 - **Fix:** The kit exports them once and the screens, the generated pages and errors.ts use them, telling offline from a server that fails as savedAs does. Where nothing was being saved (Sign in, Revoke, Disable): "No connection. Try again when you're back online." and "Something went wrong on our side. Try again in a moment." Adds these two to DESIGN 8.2.
 - **Code:** ui/packages/tenant-kit-server/src/errors.ts:13; go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:74; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte:52
 - **Same cause as:** KIT-11
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Sign in, wrong password](screens/login-refused/README.md), [Sign in while the API is unreachable](screens/login-err-api-down/README.md), [Sign in, the app cannot be reached (request aborted in the browser)](screens/login-err-unreachable/README.md), [Sign in, too many attempts](screens/login-err-rate/README.md), [Change password, the two do not match](screens/account-err-mismatch/README.md), [Add user sheet, the passwords differ](screens/admin-users-add-err-mismatch/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md)
 
 ### CG-45
 
-**A failed save on a page is told in a toast that leaves** · state · kit · **open**
+**A failed save on a page is told in a toast that leaves** · state · kit · **fixed**
 
 - **Seen:** On the Add user page a server failure is said in a toast and nowhere else. In the sheet the same failure is an alert that stays.
 - **Why it matters:** Look away for 6 seconds and the page looks saved: the form still shows the values.
 - **Fix:** FormFrame, as a page, registers itself the way FormSheet does and shows the same alert above the form, "Couldn't save." and the reason; the submit button is the retry, and the alert goes at the next submit. That is what PATTERNS P1 has for the page. A failure that has a place on the page is said there (KIT-33 for Disable); only a failed Undo has none, and it moves to toast.failure, whose "Try again" posts the Undo again. DESIGN 4.3 gets that wording in place of "only when no sheet is open". When a sheet over such a page closes, the page is registered again: registerSheet holds one value today and lets it go with the sheet.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:182; ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts (registerSheet)
 - **Same cause as:** KIT-38
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md)
 
 ### CG-46
 
-**Account offers to link single sign-on to someone who is linked** · state · kit · **open**
+**Account offers to link single sign-on to someone who is linked** · state · kit · **fixed**
 
 - **Seen:** "Your account is linked to single sign-on." stands between the text that explains linking and the button "Link single sign-on".
 - **Why it matters:** The person cannot tell whether it worked, and links again.
 - **Fix:** The card has two states. Linked: "This account is linked to single sign-on." and no button. Not linked: the text and the button. The page needs to know which: a new field sso_linked on the session answer (tenantkit.identity.v1.User, additive). In commsgun: the new field is on the kit's session answer, so the API takes the kit upgrade as well as the UI.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/SsoSection.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/+page.server.ts.tmpl:47
 - **Same cause as:** KIT-41
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Account, single sign-on linked](screens/account-sso-linked/README.md)
 
 ### CG-49
@@ -682,222 +701,242 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-51
 
-**Actions change their name between the button and the form** · content · kit · **open**
+**Actions change their name between the button and the form** · content · kit · **fixed**
 
 - **Seen:** "Add user" opens "Add user" and submits "Create user". "Reset password" submits "Set password".
 - **Why it matters:** The person checks twice that the button does what they came for.
 - **Fix:** One name each. "Add user" opens "Add user" and submits "Add user". "Create token" opens "Create token" and submits "Create token". "Reset password" submits "Reset password" (SetPasswordForm takes the label). Listed in the release notes as deliberate renames. The default label of SetPasswordForm stays "Set password", which is right under "Set your password"; only the Reset password page passes its own.
 - **Code:** go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte
 - **Same cause as:** KIT-12
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user sheet](screens/admin-users-add/README.md), [Add user sheet, refused](screens/admin-users-add-refused/README.md), [Add user sheet, the username is taken](screens/admin-users-add-err-taken/README.md), [Add user sheet, the passwords differ](screens/admin-users-add-err-mismatch/README.md), [Add user sheet, the server fails (simulated)](screens/admin-users-add-err-failed/README.md), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md), [Reset password sheet](screens/admin-users-password/README.md), [Reset password sheet, too short](screens/admin-users-password-err/README.md)
 
 ### CG-52
 
-**The sheet title and the Close button are not on one line** · visual · kit · **open**
+**The sheet title and the Close button are not on one line** · visual · kit · **fixed**
 
 - **Seen:** The title is centred 53 px from the top edge of the sheet and Close 33 px. On the Roles sheet of a user it is 42 and 33 px.
 - **Why it matters:** It reads as a mistake at the first thing the person looks at.
 - **Fix:** Close is centred on the 48 px header block: level with a one-line title, and between the lines of a title with a second line.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-content.svelte
 - **Same cause as:** KIT-13
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Send probe sheet](screens/probe-sheet/README.md), [Send probe sheet, destination refused](screens/probe-refused/README.md), [Send probe sheet, queued](screens/probe-queued/README.md), [Send probe sheet, SMS accepted and held](screens/probe-held/README.md), [Send probe sheet, rate limited](screens/probe-rate-limited/README.md), [Send probe sheet, phone number refused](screens/probe-err-phone/README.md), [Send probe sheet, the provider changed since the sheet opened](screens/probe-err-stale/README.md), [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md), [Send probe sheet, the app has no sender (answer simulated)](screens/probe-err-sender/README.md), [Send probe sheet, the API is unreachable (answer simulated)](screens/probe-err-unavailable/README.md), [Send probe sheet, the server fails (answer simulated)](screens/probe-err-failed/README.md), [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md), [Send probe sheet, its choices cannot be loaded (answer changed in the browser)](screens/probe-err-options/README.md), [Send probe sheet, app ops is not configured (answer changed in the browser)](screens/probe-err-not-configured/README.md), [More sheet](screens/more-sheet/README.md), [Change theme sheet](screens/theme-sheet/README.md), [Roles sheet of a user](screens/admin-users-roles/README.md), [Role removal refused: the last administrator](screens/admin-users-err-roles/README.md), [Reset password sheet](screens/admin-users-password/README.md), [Reset password sheet, too short](screens/admin-users-password-err/README.md), [Change single sign-on sheet](screens/admin-users-relink/README.md), [Change single sign-on sheet, refused](screens/admin-users-relink-err/README.md), [Add user sheet](screens/admin-users-add/README.md), [Add user sheet, refused](screens/admin-users-add-refused/README.md), [Add user sheet, the username is taken](screens/admin-users-add-err-taken/README.md), [Add user sheet, the passwords differ](screens/admin-users-add-err-mismatch/README.md), [Add user sheet, the server fails (simulated)](screens/admin-users-add-err-failed/README.md)
 
 ### CG-53
 
-**A blank 48 px row sits above every title from 768 px up** · layout · kit · **open**
+**A blank 48 px row sits above every title from 768 px up** · layout · kit · **fixed**
 
 - **Seen:** From 768 px the first 48 px of every page are blank, so the title starts at 64 px.
 - **Why it matters:** It pushes the content of every page down for nothing, and the title does not line up with the app name beside it.
 - **Fix:** Draw the header row from 768 px only when it has something in it (a header or actions snippet).
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:158
 - **Same cause as:** KIT-14
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (tablet-768-light, desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (tablet-768-light, desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (tablet-768-light, desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (tablet-768-light, desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (tablet-768-light, desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (tablet-768-light, desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (tablet-768-light, desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (tablet-768-light, desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (tablet-768-light, desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (tablet-768-light, desktop-1280-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Account](screens/account/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (tablet-768-light, desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (tablet-768-light, desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (tablet-768-light, desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (tablet-768-light, desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (tablet-768-light, desktop-1280-light), [Users](screens/admin-users/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (tablet-768-light, desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (tablet-768-light, desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (tablet-768-light, desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (tablet-768-light, desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (tablet-768-light, desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (tablet-768-light, desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (tablet-768-light, desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (tablet-768-light, desktop-1280-light), [Roles](screens/admin-roles/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light)
 
 ### CG-54
 
-**Page titles sit at different heights** · consistency · kit · **open**
+**Page titles sit at different heights** · consistency · kit · **fixed**
 
 - **Seen:** The title of Users starts at 75 px and those of Messages, Roles and Account at 64 px. On a phone the two buttons of Overview stand on a row of their own under its description.
 - **Why it matters:** The title jumps as the person moves between pages.
 - **Fix:** Title and action share a row, centred on each other; the description goes under both, over the full width. The action drops below only when the two do not fit on one line (Access tokens at 360 px).
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/page-header/page-header.svelte
 - **Same cause as:** KIT-15
+- **Resolution:** Built in tenant kit v1.7.0 as written: title and action are centred on each other. So a title beside a button stands 6 px lower than one without.
 - **Screens:** [Users](screens/admin-users/README.md), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md), [Overview, last hour (the default)](screens/overview/README.md), [Overview, 24 hours](screens/overview-24h/README.md), [Overview, 7 days](screens/overview-7d/README.md), [Overview, 30 days](screens/overview-30d/README.md), [Overview, a range with no messages](screens/overview-empty/README.md), [Overview, Filters open](screens/overview-filters/README.md), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md), [Overview, Custom range open](screens/overview-custom-range/README.md), [Overview, custom range refused](screens/overview-custom-refused/README.md), [Overview, Chart data open](screens/overview-chart-data/README.md), [Overview, email provider paused](screens/overview-paused/README.md), [Overview without JavaScript](screens/overview-nojs/README.md), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md)
 
 ### CG-55
 
-**The space under the page header is twice the rhythm** · layout · kit · **open**
+**The space under the page header is twice the rhythm** · layout · kit · **fixed**
 
 - **Seen:** 40 px separate the title of Users from its table. On Messages it is 24 px.
 - **Why it matters:** A phone loses a row of content on every page.
 - **Fix:** The header gives 18 px to what follows, once: screens add no gap of their own. With a rule: 18 px above it and 18 px below.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/page-header/page-header.svelte
 - **Same cause as:** KIT-16
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Users](screens/admin-users/README.md), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md), [Account](screens/account/README.md), [Change password, wrong current password](screens/account-err-current/README.md), [Change password, the two do not match](screens/account-err-mismatch/README.md), [Change password, saved (answer simulated)](screens/account-saved/README.md), [Account, linking single sign-on refused](screens/account-err-sso/README.md), [Account, single sign-on linked](screens/account-sso-linked/README.md), [Roles](screens/admin-roles/README.md)
 
 ### CG-56
 
-**A user with no role shows an empty cell** · content · kit · **open**
+**A user with no role shows an empty cell** · content · kit · **fixed**
 
 - **Seen:** Seven of eight people have nothing under Roles, and "Active" is repeated down the list.
 - **Why it matters:** Blank can mean "none" or "not loaded". The badge that matters, Disabled, is the odd one out among identical pills.
 - **Fix:** Say "No roles", and show a badge only for Disabled.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte
 - **Same cause as:** KIT-17
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Users](screens/admin-users/README.md), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md)
 
 ### CG-57
 
-**Roles nests cards inside a table, and the names do not line up** · visual · kit · **open**
+**Roles nests cards inside a table, and the names do not line up** · visual · kit · **fixed**
 
 - **Seen:** The word "admin" stands against the top hairline, and the card with its four permissions starts below it, a border inside the table.
 - **Why it matters:** The pairing of name and permissions takes a second look.
 - **Fix:** One card with a row per role, as on Users (KIT-01): each row is a native disclosure whose summary is the name (15/600) with the count as a muted note, and the permissions are inside.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/RolesScreen.svelte
 - **Same cause as:** KIT-19
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Roles](screens/admin-roles/README.md)
 
 ### CG-58
 
-**Two styles of label for one kind of group** · consistency · kit · **open**
+**Two styles of label for one kind of group** · consistency · kit · **fixed**
 
 - **Seen:** "Message type" is 400 and muted above the options of the probe form, "Destination email" below them is 600 and dark.
 - **Why it matters:** The weaker label reads as a note, not as the question.
 - **Fix:** The Fieldset of KIT-35 draws every group's legend in the label style; RadioGroup uses it. ThemeSheet hides its legend, which repeats the title. Changes COMPONENTS section 3.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/radio-group/radio-group.svelte
 - **Same cause as:** KIT-20
+- **Resolution:** Built in tenant kit v1.7.0; the probe’s form uses the same labels.
 - **Screens:** [Send probe sheet](screens/probe-sheet/README.md), [Send probe sheet, destination refused](screens/probe-refused/README.md), [Send probe sheet, queued](screens/probe-queued/README.md), [Send probe sheet, SMS accepted and held](screens/probe-held/README.md), [Send probe sheet, rate limited](screens/probe-rate-limited/README.md), [Send probe sheet, phone number refused](screens/probe-err-phone/README.md), [Send probe sheet, the provider changed since the sheet opened](screens/probe-err-stale/README.md), [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md), [Send probe sheet, the app has no sender (answer simulated)](screens/probe-err-sender/README.md), [Send probe sheet, the API is unreachable (answer simulated)](screens/probe-err-unavailable/README.md), [Send probe sheet, the server fails (answer simulated)](screens/probe-err-failed/README.md), [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md), [Change theme sheet](screens/theme-sheet/README.md), [Roles sheet of a user](screens/admin-users-roles/README.md), [Role removal refused: the last administrator](screens/admin-users-err-roles/README.md)
 
 ### CG-59
 
-**Reset password lays its buttons out unlike other sheets** · consistency · kit · **open**
+**Reset password lays its buttons out unlike other sheets** · consistency · kit · **fixed**
 
 - **Seen:** "Set password" is 358 by 52 px over a Cancel of 358 by 56 px. Add user has two buttons of 175 by 56 px side by side.
 - **Why it matters:** Muscle memory for "primary left, Cancel right" fails here.
 - **Fix:** SetPasswordForm takes the footer (submit label, cancel) and uses the shared FormActions.
 - **Code:** go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/[id]/password/+page.svelte.tmpl
 - **Same cause as:** KIT-21
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Reset password sheet](screens/admin-users-password/README.md), [Reset password sheet, too short](screens/admin-users-password-err/README.md)
 
 ### CG-60
 
-**A tenant's own secondary pages come after user administration** · consistency · kit · **open**
+**A tenant's own secondary pages come after user administration** · consistency · kit · **fixed**
 
 - **Seen:** Send probe is listed under Roles, after user administration.
 - **Why it matters:** The pages used daily are under the ones used once a year.
 - **Fix:** Order: the tenant's entries, then Account, Access tokens, Users, Roles, then Change theme and Sign out. DESIGN 3.1 describes the present order without marking it as an owner decision, so the text changes with it. NavEntry gets an optional permission. The two generated layouts leave out an entry whose permission the person does not have, before they hand the entries to the slot, as DESIGN 3.1 asks: (app) takes the permissions from its server load, (offline) from the identity on the device. In commsgun: CG-23 takes the entry out, so nothing is left to order.
 - **Code:** go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.svelte.tmpl; go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.server.ts.tmpl, ui-offline/kit/ui/src/routes/(offline)/+layout.svelte.tmpl
 - **Same cause as:** KIT-25
+- **Resolution:** Built in tenant kit v1.7.0. commsgun has no secondary pages of its own.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 24 hours](screens/overview-24h/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 7 days](screens/overview-7d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, 30 days](screens/overview-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, a range with no messages](screens/overview-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Filters open](screens/overview-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview, email provider paused](screens/overview-paused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Overview without JavaScript](screens/overview-nojs/README.md) (desktop-1280-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (tablet-768-light, desktop-1280-light), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (tablet-768-light, desktop-1280-light), [Overview, a person with no role](screens/overview-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, last hour (the default)](screens/messages/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, Filters open](screens/messages-filters/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (tablet-768-light, desktop-1280-light), [Messages, nothing matches](screens/messages-empty/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (tablet-768-light, desktop-1280-light), [Messages, the API refuses the request](screens/messages-error/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Messages, a person with no role](screens/messages-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, delivered](screens/message-delivered/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (tablet-768-light, desktop-1280-light), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, SMS held with no provider](screens/message-held/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after eight attempts](screens/message-failed/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (tablet-768-light, desktop-1280-light), [Message, refused by the provider](screens/message-refused/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, bounced](screens/message-bounced/README.md) (tablet-768-light, desktop-1280-light), [Message, marked as spam by the recipient](screens/message-complained/README.md) (tablet-768-light, desktop-1280-light), [Message, expired after two attempts](screens/message-expired/README.md) (tablet-768-light, desktop-1280-light), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (tablet-768-light, desktop-1280-light), [Message, unknown id](screens/message-not-found/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Message, a person with no role](screens/message-no-role/README.md) (tablet-768-light, desktop-1280-light), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Account](screens/account/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Change password, wrong current password](screens/account-err-current/README.md) (tablet-768-light, desktop-1280-light), [Change password, the two do not match](screens/account-err-mismatch/README.md) (tablet-768-light, desktop-1280-light), [Change password, saved (answer simulated)](screens/account-saved/README.md) (tablet-768-light, desktop-1280-light), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (tablet-768-light, desktop-1280-light), [Account, single sign-on linked](screens/account-sso-linked/README.md) (tablet-768-light, desktop-1280-light), [Users](screens/admin-users/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (tablet-768-light, desktop-1280-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (tablet-768-light, desktop-1280-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (tablet-768-light, desktop-1280-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (tablet-768-light, desktop-1280-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (tablet-768-light, desktop-1280-light), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (tablet-768-light, desktop-1280-light), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (tablet-768-light, desktop-1280-light), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (tablet-768-light, desktop-1280-light), [Roles](screens/admin-roles/README.md) (tablet-768-light, desktop-1280-light, desktop-1280-dark, desktop-1920-light), [More sheet](screens/more-sheet/README.md)
 
 ### CG-61
 
-**The phone tabs mark the current page by colour alone** · accessibility · kit · **open**
+**The phone tabs mark the current page by colour alone** · accessibility · kit · **fixed**
 
 - **Seen:** The current tab is oklch(0.205 0 0) and the others oklch(0.52 0 0), at the same weight. Nothing else differs.
 - **Why it matters:** Principle 2: colour is never the only signal.
 - **Fix:** The icon of the current tab sits in a pill with the selected look of KIT-04 (56 by 28 px, --accent, 1 px --primary). More is marked in the same way when the current entry is in its sheet, and gets aria-current="true"; its name stays "More". Changes the current item of DESIGN 3.1 and the Tab bar row of COMPONENTS 10.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:187
 - **Same cause as:** KIT-31
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Overview, last hour (the default)](screens/overview/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 24 hours](screens/overview-24h/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 7 days](screens/overview-7d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, 30 days](screens/overview-30d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, a range with no messages](screens/overview-empty/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Filters open](screens/overview-filters/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, filtered to failed trackstand emails of 7 days](screens/overview-filtered/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Custom range open](screens/overview-custom-range/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, custom range refused](screens/overview-custom-refused/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, Chart data open](screens/overview-chart-data/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview, email provider paused](screens/overview-paused/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Overview without JavaScript](screens/overview-nojs/README.md) (phone-390-light), [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) (phone-390-light, phone-390-dark), [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) (phone-390-light, phone-390-dark), [Overview, a person with no role](screens/overview-no-role/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, last hour (the default)](screens/messages/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, 30 days, first page](screens/messages-30d/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, 30 days, an older page](screens/messages-older/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, Filters open](screens/messages-filters/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) (phone-390-light, phone-390-dark), [Messages, nothing matches](screens/messages-empty/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) (phone-390-light, phone-390-dark), [Messages, the API refuses the request](screens/messages-error/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) (phone-390-light, phone-390-dark), [Messages, a person with no role](screens/messages-no-role/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, delivered](screens/message-delivered/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, sent and not confirmed yet](screens/message-sent/README.md) (phone-390-light, phone-390-dark), [Message, waiting for its sixth attempt](screens/message-retrying/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, SMS held with no provider](screens/message-held/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, failed after eight attempts](screens/message-failed/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) (phone-390-light, phone-390-dark), [Message, refused by the provider](screens/message-refused/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, bounced](screens/message-bounced/README.md) (phone-390-light, phone-390-dark), [Message, marked as spam by the recipient](screens/message-complained/README.md) (phone-390-light, phone-390-dark), [Message, expired after two attempts](screens/message-expired/README.md) (phone-390-light, phone-390-dark), [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) (phone-390-light, phone-390-dark), [Message, unknown id](screens/message-not-found/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Message, a person with no role](screens/message-no-role/README.md) (phone-390-light, phone-390-dark), [Send probe, as a page (the navigation entry)](screens/probe-page/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Send probe, a person with no role](screens/probe-no-role/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Account](screens/account/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Change password, wrong current password](screens/account-err-current/README.md) (phone-390-light, phone-390-dark), [Change password, the two do not match](screens/account-err-mismatch/README.md) (phone-390-light, phone-390-dark), [Change password, saved (answer simulated)](screens/account-saved/README.md) (phone-390-light, phone-390-dark), [Account, linking single sign-on refused](screens/account-err-sso/README.md) (phone-390-light, phone-390-dark), [Account, single sign-on linked](screens/account-sso-linked/README.md) (phone-390-light, phone-390-dark), [Users](screens/admin-users/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (phone-390-light, phone-390-dark), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (phone-390-light, phone-390-dark), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (phone-390-light, phone-390-dark), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (phone-390-light, phone-390-dark), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (phone-390-light, phone-390-dark), [Disable refused: the last administrator](screens/admin-users-err-lockout/README.md) (phone-390-light, phone-390-dark), [Disable, the app cannot be reached (request aborted in the browser)](screens/admin-users-err-unreachable/README.md) (phone-390-light, phone-390-dark), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md) (phone-390-light, phone-390-dark, phone-360-light), [Add user page, the server fails: a toast (simulated)](screens/admin-users-add-page-err-failed/README.md) (phone-390-light, phone-390-dark), [Roles](screens/admin-roles/README.md) (phone-390-light, phone-390-dark, phone-360-light)
 
 ### CG-62
 
-**Several outcomes are not told, or not like the rest** · consistency · kit · **open**
+**Several outcomes are not told, or not like the rest** · consistency · kit · **fixed**
 
 - **Seen:** A changed password is told in the card and not in a toast. Add user, opened as a page, goes back to the list without a word (read in the code).
 - **Why it matters:** Revoke cannot be undone, and after a password reset the list looks as before: the person cannot know whether it happened.
 - **Fix:** Toasts "{name} revoked" and "Password changed". savedAs toasts after the redirect when it runs on a page. Without JavaScript (a post without the header x-sveltekit-action, which every enhanced post carries) the redirect says which save it was (?saved=added, a fixed list, never text from the address) and Users shows that sentence as it does for Unlink; a post with JavaScript gets the plain redirect, so nothing is said twice. Change password keeps its line in the page without JavaScript, and Access tokens gets one for Revoke, whose answer it ignores today. A sheet that cannot open because the request failed or the server answered 500 or more, keeps the page and says so in a toast with Try again, in the sentences of KIT-11: DrawerHost serves every link of the page and has no place beside one. Today it goes to the address, which shows an error page (glpbuddy GB-04). A redirect, a 403 and a 404 are still followed.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts (savedAs); ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte, AccessTokensScreen.svelte, AccountScreen.svelte; go/scaffold/templates/ui*/kit/ui/src/routes/(app)/admin/users (page, new, [id]/password, [id]/relink), account/tokens; ui/packages/tenant-kit-ui/src/lib/patterns/DrawerHost.svelte:31
 - **Same cause as:** KIT-34
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Change password, saved (answer simulated)](screens/account-saved/README.md), [Add user, as a page (no-JS route)](screens/admin-users-add-page/README.md)
 
 ### CG-63
 
-**One thing has several names** · consistency · kit · **open**
+**One thing has several names** · consistency · kit · **fixed**
 
 - **Seen:** The button on Sign in reads "Sign in with SSO". Account and Users say "single sign-on".
 - **Why it matters:** A person learns a word on one screen and does not find it on the next.
 - **Fix:** "Repeat the password" where there is one password, "Repeat the new password" where there is a current one. "Sign in with single sign-on" on the sign-in button.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte:75
 - **Same cause as:** KIT-37
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Sign in](screens/login/README.md), [Sign in, wrong password](screens/login-refused/README.md), [Sign in while the API is unreachable](screens/login-err-api-down/README.md), [Sign in, the app cannot be reached (request aborted in the browser)](screens/login-err-unreachable/README.md), [Sign in, single sign-on needs linking first](screens/login-err-sso/README.md), [Sign in, too many attempts](screens/login-err-rate/README.md)
 
 ### CG-65
 
-**A field says its rule twice when it is broken** · consistency · kit · **open**
+**A field says its rule twice when it is broken** · consistency · kit · **fixed**
 
 - **Seen:** "At least 16 characters" and, right under it, "Use at least 16 characters".
 - **Why it matters:** The eye has to compare two lines to learn that they are one.
 - **Fix:** The kit's password fields leave their hint out while the field has the message that says the same rule: in SetPasswordForm, in Add user, and in Change password once it has the hint of KIT-36. Field itself stays as it is, with both lines: elsewhere the hint says something that the message does not, such as a unit or a time zone (glpbuddy), and must stay while a person corrects the value. The date of the sample loses its hint with KIT-44.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte:63; go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl:72
 - **Same cause as:** KIT-43
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Reset password sheet, too short](screens/admin-users-password-err/README.md), [Add user sheet, refused](screens/admin-users-add-refused/README.md)
 
 ### CG-66
 
-**Buttons change sides between dialogs and sheets** · consistency · kit · **open**
+**Buttons change sides between dialogs and sheets** · consistency · kit · **fixed**
 
 - **Seen:** From 640 px the dialog has Cancel left and Unlink right. On a phone Unlink comes first, and in every sheet the action is on the left.
 - **Why it matters:** The place learned for "do it" is "leave it" in the next box.
 - **Fix:** The action first and Cancel second everywhere, in the source order too, as PATTERNS P2 lists them. The component puts the focus on Cancel when a destructive dialog opens; today it is on the dialog's box.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-footer.svelte:16; ui/packages/tenant-kit-ui/src/lib/components/dialog/dialog-footer.svelte:16
 - **Same cause as:** KIT-45
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Unlink single sign-on dialog](screens/admin-users-unlink/README.md)
 
 ### CG-67
 
-**Words from the code on people's screens** · content · kit · **open**
+**Words from the code on people's screens** · content · kit · **fixed**
 
 - **Seen:** "The provider's subject for the person: their sso-sub" under New subject, and "Roles are defined in code; this list is read-only." on Roles.
 - **Why it matters:** The administrator has to know how the kit is built to fill in a field.
 - **Fix:** "The id your sign-in provider gives this person (its sso-sub claim)" keeps the term an administrator needs to look up. Roles: "Roles come with the app and cannot be changed here." Scopes keep their code, because a script needs it; a sentence beside it waits for KIT-32.
 - **Code:** go/scaffold/templates/ui-sso/kit/ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/screens/RolesScreen.svelte
 - **Same cause as:** KIT-46
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Change single sign-on sheet](screens/admin-users-relink/README.md), [Change single sign-on sheet, refused](screens/admin-users-relink-err/README.md), [Roles](screens/admin-roles/README.md)
 
 ### CG-68
 
-**Blank fields are refused by the browser's bubble, not by the page** · state · kit · **open**
+**Blank fields are refused by the browser's bubble, not by the page** · state · kit · **fixed**
 
 - **Seen:** The forms of Sign in and Change password have required fields and no novalidate, so an empty submit gets the browser's own bubble. Read from the page; the picture shows the form before it.
 - **Why it matters:** The same mistake is answered in two ways in one app, and the bubble leaves after a few seconds.
 - **Fix:** novalidate on the three forms, each blank field refused under itself ("Enter your username", "Enter your password", "Enter a name").
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/tokens/new/+page.svelte.tmpl
 - **Same cause as:** KIT-48
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Sign in](screens/login/README.md), [Account](screens/account/README.md)
 
 ### CG-69
 
-**Sign in clears the password when the connection was the problem** · state · kit · **open**
+**Sign in clears the password when the connection was the problem** · state · kit · **fixed**
 
 - **Seen:** With too many attempts, with the app out of reach and with the API down, the username stays and the password field is empty.
 - **Why it matters:** On a phone a 16-character password is typed again for nothing.
 - **Fix:** LoginScreen takes keepPassword, which the generated page sets for every status but a wrong password.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/login/+page.svelte.tmpl
 - **Same cause as:** KIT-49
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Sign in, too many attempts](screens/login-err-rate/README.md), [Sign in, the app cannot be reached (request aborted in the browser)](screens/login-err-unreachable/README.md), [Sign in while the API is unreachable](screens/login-err-api-down/README.md)
 
 ### CG-70
 
-**Refused forms have no summary** · consistency · kit · **open**
+**Refused forms have no summary** · consistency · kit · **fixed**
 
 - **Seen:** Add user, Reset password and Change password show a message under one field and nothing above the form.
 - **Why it matters:** Without JavaScript the page comes back at its top, and nothing there says that the form was refused.
 - **Fix:** FormErrorSummary above the fields of the kit's form pages and of Change password, with the wording and look of KIT-10. Focus goes to the first refused field (PATTERNS P1): the summary takes it only when none of its errors names a field, and role="alert" announces it either way. COMPONENTS 2 ("that takes focus") changes with it. The fields of these forms get an id, which the summary links to. A new refusal clears an older "Couldn't save" alert, in FormSheet and FormFrame. The summary itself moves the focus, to the first field that its errors name, so a form that uses it gets this without code of its own.
 - **Code:** go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/form-error-summary/form-error-summary.svelte
 - **Same cause as:** KIT-50
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Add user sheet, refused](screens/admin-users-add-refused/README.md), [Add user sheet, the passwords differ](screens/admin-users-add-err-mismatch/README.md), [Reset password sheet, too short](screens/admin-users-password-err/README.md), [Change password, the two do not match](screens/account-err-mismatch/README.md)
 
 ### CG-74
 
-**Account does not show where the person is signed in** · usability · kit · **open**
+**Account does not show where the person is signed in** · usability · kit · **fixed**
 
 - **Seen:** The API lists a person's sessions and ends one, and Account has no such section. A session elsewhere ends when the password is changed or after 12 hours.
 - **Why it matters:** Somebody who loses a phone cannot see where they are still signed in, or end it alone.
 - **Fix:** A `DevicesSection` in the package, taken from happybabytracker, whose page spec fixes its words: the title "Signed-in devices"; "Each row is a device or browser where you’re signed in. Signing one out ends that session only."; a row per session with the device, the Badge "This device" with "Active now", or "Last active 3 hours ago" and Sign out; "Sign out all other devices", which opens a second step that names the number, says that this device stays signed in, and works without JavaScript; "No other devices are signed in."; the toasts "Signed out {device}" and "Signed out of all other devices". One line is added: the API moves last_seen_at only for a sliding session, so when it equals created_at the row says "Signed in 3 hours ago". When the list cannot be read the section says so and the rest of Account stays. A generated file exports it as an account section with its load and its two actions; the starter slots/account.ts lists it. An app adds one line; the two that have a list of their own replace it with that line, and for the others it stays their choice.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/ (new); go/scaffold/templates/ui/kit/ui/src/lib/devices-section.ts.tmpl (new); ui/tenant/ui/src/lib/slots/account.ts.tmpl; proto/tenantkit/identity/v1/session.proto:39,45
 - **Same cause as:** KIT-63
+- **Resolution:** Built in tenant kit v1.7.0; the section is listed in ui/src/lib/slots/account.ts.
 - **Screens:** [Account](screens/account/README.md)
 
 ## Polish
@@ -926,13 +965,14 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-47
 
-**Toasts end with and without a full stop, and differ in height** · consistency · kit · **open**
+**Toasts end with and without a full stop, and differ in height** · consistency · kit · **fixed**
 
 - **Seen:** "jordan disabled." with Undo is 56 px high, "jordan enabled." is 33 px. "User added" and "Password reset for riley" have no full stop, the others do.
 - **Why it matters:** At 33 px the toast is the smallest box on the page and is easy to miss above the tab bar; the full stops make one component read as two.
 - **Fix:** A toast of one phrase has no full stop; the fixed failure sentences keep theirs. One minimum height, 48 px. One toast at a time: the package exports a toast that clears the one before, which the kit's own code does by hand and two tenants forget.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/toaster/toaster.svelte
 - **Same cause as:** KIT-40
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md), [Toast: after Undo](screens/admin-users-toast-undone/README.md), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md)
 
 ### CG-50
@@ -960,13 +1000,14 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 
 ### CG-73
 
-**From 768 px a toast is centred on the window, not on the page** · layout · kit · **open**
+**From 768 px a toast is centred on the window, not on the page** · layout · kit · **fixed**
 
 - **Seen:** At 768 px the toast runs from 206 to 562 px and lies across the border of the side navigation.
 - **Why it matters:** It looks misplaced, and on a tablet it covers the navigation.
 - **Fix:** From 768 px the toaster is moved by half the width of the side navigation, to the middle of the main column. svelte-sonner fixes `left: 50%` above 600 px and ignores the offset there, so the shell sets it in CSS on the container. While a sheet or a dialog is open, with `bare` (KIT-58) and on a phone it stays in the middle of the window, where the sheet is. COMPONENTS 8 says so.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/components/toaster; app-shell/app-shell.svelte; ui/design-system/COMPONENTS.md 8
 - **Same cause as:** KIT-62
+- **Resolution:** Built in tenant kit v1.7.0, which commsgun uses now.
 - **Screens:** [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) (tablet-768-light), [Toast: after Undo](screens/admin-users-toast-undone/README.md) (tablet-768-light), [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) (tablet-768-light), [Toast: single sign-on unlinked (answer simulated)](screens/admin-users-toast-unlinked/README.md) (tablet-768-light), [Toast: password reset (answer simulated)](screens/admin-users-toast-password/README.md) (tablet-768-light)
 
 ## Screens
@@ -985,7 +1026,7 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 | [Overview, Chart data open](screens/overview-chart-data/README.md) | `/?range=24h` | 7 | 0 | 7 | 13 | 1 |
 | [Overview, email provider paused](screens/overview-paused/README.md) | `/` | 7 | 0 | 7 | 11 | 1 |
 | [Overview, a person with no role](screens/overview-no-role/README.md) | `/` | 7 | 0 | 4 | 4 | 1 |
-| [Overview without JavaScript](screens/overview-nojs/README.md) | `/` | 2 | 0 | 6 | 10 | 1 |
+| [Overview without JavaScript](screens/overview-nojs/README.md) | `/` | 4 | 0 | 6 | 10 | 1 |
 | [Messages, last hour (the default)](screens/messages/README.md) | `/messages` | 7 | 0 | 6 | 6 | 1 |
 | [Messages, 30 days, first page](screens/messages-30d/README.md) | `/messages?range=30d` | 7 | 0 | 6 | 6 | 1 |
 | [Messages, 30 days, an older page](screens/messages-older/README.md) | `/messages?range=30d&cursor=…` | 7 | 0 | 6 | 6 | 1 |
@@ -998,12 +1039,12 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 | [Message, failed after eight attempts](screens/message-failed/README.md) | `/messages/[id]` | 7 | 0 | 6 | 6 | 1 |
 | [Message, refused by the provider](screens/message-refused/README.md) | `/messages/[id]` | 7 | 0 | 6 | 6 | 1 |
 | [Message, SMS held with no provider](screens/message-held/README.md) | `/messages/[id]` | 7 | 0 | 5 | 6 | 1 |
-| [Message, sent and not confirmed yet](screens/message-sent/README.md) | `/messages/[id]` | 4 | 0 | 5 | 6 | 1 |
-| [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) | `/messages/[id]` | 4 | 0 | 6 | 6 | 1 |
-| [Message, bounced](screens/message-bounced/README.md) | `/messages/[id]` | 4 | 0 | 6 | 6 | 1 |
-| [Message, marked as spam by the recipient](screens/message-complained/README.md) | `/messages/[id]` | 4 | 0 | 6 | 6 | 1 |
-| [Message, expired after two attempts](screens/message-expired/README.md) | `/messages/[id]` | 4 | 0 | 6 | 6 | 1 |
-| [Message, a person with no role](screens/message-no-role/README.md) | `/messages/[id]` | 4 | 0 | 5 | 4 | 1 |
+| [Message, sent and not confirmed yet](screens/message-sent/README.md) | `/messages/[id]` | 5 | 0 | 5 | 6 | 1 |
+| [Message, failed after the provider had accepted it](screens/message-failed-later/README.md) | `/messages/[id]` | 5 | 0 | 6 | 6 | 1 |
+| [Message, bounced](screens/message-bounced/README.md) | `/messages/[id]` | 5 | 0 | 6 | 6 | 1 |
+| [Message, marked as spam by the recipient](screens/message-complained/README.md) | `/messages/[id]` | 5 | 0 | 6 | 6 | 1 |
+| [Message, expired after two attempts](screens/message-expired/README.md) | `/messages/[id]` | 5 | 0 | 6 | 6 | 1 |
+| [Message, a person with no role](screens/message-no-role/README.md) | `/messages/[id]` | 5 | 0 | 5 | 4 | 1 |
 | [Message, unknown id](screens/message-not-found/README.md) | `/messages/[id]` | 7 | 0 | 5 | 3 | 1 |
 | [Send probe sheet](screens/probe-sheet/README.md) | `/ (sheet)` | 7 | 0 | 0 | 2 | 0 |
 | [Send probe sheet, destination refused](screens/probe-refused/README.md) | `/ (sheet)` | 7 | 0 | 0 | 2 | 0 |
@@ -1027,33 +1068,33 @@ Not covered: a message page in the state sending. A daily limit, a missing sende
 | [Change single sign-on sheet](screens/admin-users-relink/README.md) | `/admin/users (sheet)` | 7 | 0 | 3 | 2 | 0 |
 | [Unlink single sign-on dialog](screens/admin-users-unlink/README.md) | `/admin/users (dialog)` | 7 | 0 | 1 | 1 | 0 |
 | [Roles](screens/admin-roles/README.md) | `/admin/roles` | 7 | 0 | 4 | 6 | 1 |
-| [Overview, refreshed with no connection](screens/overview-err-offline/README.md) | `/` | 4 | 0 | 2 | 0 | 0 |
+| [Overview, refreshed with no connection](screens/overview-err-offline/README.md) | `/` | 5 | 0 | 2 | 0 | 0 |
 | [Any page while the API is unreachable (503, a second UI with no API)](screens/overview-err-api-down/README.md) | `/` | 4 | 0 | 1 | 0 | 0 |
-| [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) | `/?range=3h` | 4 | 0 | 5 | 7 | 1 |
-| [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) | `/?range=3h` | 4 | 0 | 5 | 7 | 1 |
-| [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) | `/messages?range=3h` | 4 | 0 | 6 | 8 | 1 |
-| [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) | `/messages?range=3h` | 4 | 0 | 5 | 4 | 1 |
-| [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) | `/messages?from=…&to=…` | 4 | 0 | 6 | 4 | 1 |
-| [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) | `/messages/[id]` | 4 | 0 | 5 | 4 | 1 |
+| [Overview, the totals cannot be loaded (answer changed in the browser)](screens/overview-err-stats/README.md) | `/?range=3h` | 5 | 0 | 5 | 7 | 1 |
+| [Overview, every section fails (answer changed in the browser)](screens/overview-err-all/README.md) | `/?range=3h` | 5 | 0 | 5 | 7 | 1 |
+| [Messages, the filter choices cannot be loaded (answer changed in the browser)](screens/overview-err-facets/README.md) | `/messages?range=3h` | 5 | 0 | 6 | 8 | 1 |
+| [Messages, the list cannot be loaded (answer changed in the browser)](screens/messages-err-unavailable/README.md) | `/messages?range=3h` | 5 | 0 | 5 | 4 | 1 |
+| [Messages, no filter set and nothing in the range](screens/messages-empty-range/README.md) | `/messages?from=…&to=…` | 5 | 0 | 6 | 4 | 1 |
+| [Message, it cannot be loaded (answer changed in the browser)](screens/message-err-unavailable/README.md) | `/messages/[id]` | 5 | 0 | 5 | 4 | 1 |
 | [Send probe sheet, phone number refused](screens/probe-err-phone/README.md) | `/ (sheet)` | 4 | 0 | 0 | 2 | 1 |
 | [Send probe sheet, the provider changed since the sheet opened](screens/probe-err-stale/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
-| [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
+| [Send probe sheet, daily limit reached (answer simulated)](screens/probe-err-day/README.md) | `/ (sheet)` | 5 | 0 | 0 | 3 | 0 |
 | [Send probe sheet, the app has no sender (answer simulated)](screens/probe-err-sender/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
 | [Send probe sheet, the API is unreachable (answer simulated)](screens/probe-err-unavailable/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
 | [Send probe sheet, the server fails (answer simulated)](screens/probe-err-failed/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
-| [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md) | `/ (sheet)` | 4 | 0 | 0 | 3 | 0 |
-| [Send probe sheet, its choices cannot be loaded (answer changed in the browser)](screens/probe-err-options/README.md) | `/ (sheet)` | 4 | 0 | 0 | 2 | 0 |
+| [Send probe sheet, sent with no connection](screens/probe-err-offline/README.md) | `/ (sheet)` | 5 | 0 | 0 | 3 | 0 |
+| [Send probe sheet, its choices cannot be loaded (answer changed in the browser)](screens/probe-err-options/README.md) | `/ (sheet)` | 5 | 0 | 0 | 2 | 0 |
 | [Send probe sheet, app ops is not configured (answer changed in the browser)](screens/probe-err-not-configured/README.md) | `/ (sheet)` | 4 | 0 | 0 | 1 | 0 |
 | [Sign in while the API is unreachable](screens/login-err-api-down/README.md) | `/login` | 4 | 0 | 0 | 3 | 0 |
 | [Sign in, the app cannot be reached (request aborted in the browser)](screens/login-err-unreachable/README.md) | `/login` | 4 | 0 | 0 | 3 | 0 |
 | [Sign in, single sign-on needs linking first](screens/login-err-sso/README.md) | `/login?sso=link_required` | 4 | 0 | 0 | 1 | 0 |
 | [Sign in, too many attempts](screens/login-err-rate/README.md) | `/login` | 4 | 0 | 0 | 3 | 0 |
-| [Users, opened by a person without that permission](screens/error-no-access/README.md) | `/admin/users` | 4 | 0 | 1 | 0 | 0 |
-| [Change password, wrong current password](screens/account-err-current/README.md) | `/account` | 4 | 0 | 4 | 5 | 0 |
+| [Users, opened by a person without that permission](screens/error-no-access/README.md) | `/admin/users` | 5 | 0 | 1 | 0 | 0 |
+| [Change password, wrong current password](screens/account-err-current/README.md) | `/account` | 5 | 0 | 4 | 5 | 0 |
 | [Change password, the two do not match](screens/account-err-mismatch/README.md) | `/account` | 4 | 0 | 4 | 7 | 0 |
 | [Change password, saved (answer simulated)](screens/account-saved/README.md) | `/account` | 4 | 0 | 4 | 6 | 0 |
 | [Account, linking single sign-on refused](screens/account-err-sso/README.md) | `/account?sso=already_linked` | 4 | 0 | 4 | 5 | 0 |
-| [Account, single sign-on linked](screens/account-sso-linked/README.md) | `/account?sso=linked` | 4 | 0 | 4 | 6 | 0 |
+| [Account, single sign-on linked](screens/account-sso-linked/README.md) | `/account?sso=linked` | 5 | 0 | 4 | 6 | 0 |
 | [Toast: user disabled, with Undo](screens/admin-users-toast-disabled/README.md) | `/admin/users` | 4 | 1 | 4 | 6 | 2 |
 | [Toast: after Undo](screens/admin-users-toast-undone/README.md) | `/admin/users` | 4 | 1 | 4 | 6 | 2 |
 | [Toast: user added (answer simulated)](screens/admin-users-toast-added/README.md) | `/admin/users` | 4 | 2 | 4 | 6 | 2 |

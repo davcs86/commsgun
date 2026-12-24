@@ -12,10 +12,10 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several | open |
-| minor | [CG-51](../../README.md#cg-51) Actions change their name between the button and the form | open |
-| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
-| minor | [CG-70](../../README.md#cg-70) Refused forms have no summary | open |
+| minor | [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several | fixed |
+| minor | [CG-51](../../README.md#cg-51) Actions change their name between the button and the form | fixed |
+| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
+| minor | [CG-70](../../README.md#cg-70) Refused forms have no summary | fixed |
 | polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
 
 ## Screenshots

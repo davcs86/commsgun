@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-63](../../README.md#cg-63) One thing has several names | open |
+| minor | [CG-63](../../README.md#cg-63) One thing has several names | fixed |
 
 ## Screenshots
 

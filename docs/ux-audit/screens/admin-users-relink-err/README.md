@@ -12,10 +12,10 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [CG-36](../../README.md#cg-36) The submit label of Change single sign-on overflows its button | open |
-| minor | [CG-42](../../README.md#cg-42) A refusal that belongs to a field is shown at the top of the form | open |
-| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | open |
-| minor | [CG-67](../../README.md#cg-67) Words from the code on people's screens | open |
+| major | [CG-36](../../README.md#cg-36) The submit label of Change single sign-on overflows its button | fixed |
+| minor | [CG-42](../../README.md#cg-42) A refusal that belongs to a field is shown at the top of the form | fixed |
+| minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
+| minor | [CG-67](../../README.md#cg-67) Words from the code on people's screens | fixed |
 
 ## Screenshots
 

@@ -12,9 +12,9 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several | open |
-| minor | [CG-63](../../README.md#cg-63) One thing has several names | open |
-| minor | [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem | open |
+| minor | [CG-44](../../README.md#cg-44) Fixed sentences are not used, and one event has several | fixed |
+| minor | [CG-63](../../README.md#cg-63) One thing has several names | fixed |
+| minor | [CG-69](../../README.md#cg-69) Sign in clears the password when the connection was the problem | fixed |
 
 ## Screenshots
 
