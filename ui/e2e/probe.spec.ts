@@ -309,6 +309,28 @@ test.describe('with app ops', () => {
 		await expectHeld(page, t, [`${t}-1@example.test`, `${t}-2@example.test`]);
 	});
 
+	throughEdge('each probe is posted under its own key, not the one that once gives the form', async ({
+		page,
+		edge
+	}) => {
+		const t = tag();
+		await openProbe(page);
+		const posted = async (to: string) => {
+			await destination(page).fill(to);
+			const own = await key(page);
+			const request = page.waitForRequest((r) => r.method() === 'POST');
+			await send(page).click();
+			expect(new URLSearchParams((await request).postData() ?? '').get('idempotency-key')).toBe(own);
+			return own;
+		};
+		edge.lose('POST /probe');
+		const first = await posted(`${t}-1@example.test`);
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		edge.mend();
+		expect(await posted(`${t}-2@example.test`)).not.toBe(first);
+		await expect(status(page)).toContainText('Probe queued.');
+	});
+
 	throughEdge('a probe that is typed again after no answer is the same one', async ({
 		page,
 		edge
