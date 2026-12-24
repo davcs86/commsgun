@@ -1,11 +1,19 @@
-import { SENTENCES, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+import { SENTENCES, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+import type { ActionResult } from '$app/forms';
 import { PROBE_DESTINATION_MAX, PROBE_KEY, PROVIDER_NAME } from './constants.js';
 import { CHANNELS, type Channel } from './types.js';
 
 /** The probe form's title: the sheet's and the page's. */
 export const PROBE_TITLE = 'Send probe';
 
-export type ProbeInput = { channel: Channel; to: string; provider: string | null; key: string };
+export type ProbeInput = {
+	channel: Channel;
+	to: string;
+	provider: string | null;
+	key: string;
+	/** An earlier try of this very probe had no answer. */
+	lost: boolean;
+};
 export type ProbeResult =
 	| { kind: 'queued'; messageId: string; held: boolean }
 	| { kind: 'invalid'; field: 'to' | 'from' | 'other' }
@@ -50,7 +58,14 @@ export function parseProbeInput(form: FormData): ProbeInput | null {
 	const provider = get(`provider_${channel}`);
 	if (typeof provider !== 'string' || (provider !== '' && !PROVIDER_NAME.test(provider)))
 		return null;
-	return { channel: channel as Channel, to: to.trim(), provider: provider || null, key };
+	return {
+		channel: channel as Channel,
+		to: to.trim(),
+		provider: provider || null,
+		key,
+		// The destination of the probe that had none, which an edit without JavaScript leaves as it was.
+		lost: get('lost') === to.trim()
+	};
 }
 
 /** The legacy probe's outcomes, by the refusal's status and error name (CG-05). */
@@ -74,10 +89,11 @@ export function refusedProbe(r: ProbeRefusal): ProbeResult {
 }
 
 /**
- * A send that brought back no result: how the kit reads it, and the status of the answer, if one came. A gateway that
- * fails does not know whether the message left, unless it says 503.
+ * A send that brought back no result of the action's own. A gateway that fails does not know whether the message left,
+ * whatever status it gives. `online` is `navigator.onLine` as Send was pressed.
  */
-export function failedProbe(outcome?: SaveFailure['outcome'], status = 0): ProbeResult {
+export function failedProbe(res: ActionResult, online: boolean): ProbeResult {
+	const outcome = saveFailure(res, online)?.outcome;
 	switch (outcome) {
 		case 'offline':
 			return { kind: 'offline' };
@@ -86,29 +102,38 @@ export function failedProbe(outcome?: SaveFailure['outcome'], status = 0): Probe
 		case 'someone-else':
 			return { kind: 'someone_else' };
 	}
-	if (status === 503) return { kind: 'unavailable' };
+	// The status of an answer that is not the app's is in its error alone.
+	const status = res.status ?? (res.type === 'error' ? res.error.status : 0);
 	return { kind: outcome === 'no-answer' || status >= 500 ? 'no_answer' : 'error' };
 }
 
 /** The lead of a probe that was not sent: the kit's own says that something was not saved. */
-export const NOT_SENT = "Couldn't send.";
-const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
+const NOT_SENT = "Couldn't send.";
 
-/** What the kit's alert says of a probe that was not sent; null when it was, or when its field says it. */
-export function probeFailure(r: ProbeResult, app: string): SaveFailure | null {
+/**
+ * What is told of a probe that was not sent; null when it was. `lost`: a try before this one had no answer, so nothing
+ * here may say that the probe was not sent.
+ */
+export function probeFailure(r: ProbeResult, app: string, lost: boolean): SaveFailure | null {
 	const notSent = (outcome: SaveFailure['outcome'], sentence: string): SaveFailure => ({
 		outcome,
-		title: NOT_SENT,
-		sentence
+		title: lost ? "Couldn't send again." : NOT_SENT,
+		sentence: lost ? `${sentence} It may have been sent the first time.` : sentence
 	});
+	const soNotSent = lost ? '' : ", so this wasn't sent";
+	const serverError = () =>
+		notSent(
+			'server-error',
+			`Something went wrong on our side${lost ? '' : " and this wasn't sent"}. Try again in a moment.`
+		);
 	switch (r.kind) {
 		case 'queued':
 			return null;
 		case 'invalid':
-			if (r.field === 'to') return null;
+			if (r.field === 'to') return notSent('conflict', SENTENCES.notAccepted);
 			return r.field === 'from'
 				? notSent('conflict', `App ${app} has no default sender configured.`)
-				: notSent('server-error', SERVER);
+				: serverError();
 		case 'rate_limited': {
 			const limit = r.window === 'day' ? 'daily' : 'per-minute';
 			const wait = formatWait(r.retryAfterSeconds);
@@ -123,10 +148,7 @@ export function probeFailure(r: ProbeResult, app: string): SaveFailure | null {
 				'The configuration changed. Options were reloaded; check them and send again.'
 			);
 		case 'offline':
-			return notSent(
-				'offline',
-				"No connection, so this wasn't sent. Try again when you're back online."
-			);
+			return notSent('offline', `No connection${soNotSent}. Try again when you're back online.`);
 		case 'no_answer':
 			return {
 				outcome: 'no-answer',
@@ -135,16 +157,13 @@ export function probeFailure(r: ProbeResult, app: string): SaveFailure | null {
 			};
 		case 'signed_out':
 			return {
-				...notSent(
-					'signed-out',
-					"You've been signed out, so this wasn't sent. Sign in, then send again."
-				),
+				...notSent('signed-out', `You've been signed out${soNotSent}. Sign in, then send again.`),
 				offer: 'sign-in'
 			};
 		case 'someone_else':
 			return { ...notSent('someone-else', SENTENCES.someoneElse), offer: 'reload' };
 		default:
-			return notSent('server-error', SERVER);
+			return serverError();
 	}
 }
 

@@ -25,7 +25,6 @@
 	import { shortTime } from '../../lib/time.js';
 	import { errorLabel, type Stats } from '../../lib/types.js';
 	import { pageZone } from '../../lib/zone.svelte.js';
-	import { keepUnanswered } from './probe/in-sheet.js';
 
 	let { data } = $props();
 
@@ -47,8 +46,6 @@
 		const at = shortTime(data.now, failed?.checked ?? data.now, zone.current);
 		return `${range}${data.stats.ok ? ` · updated ${at}` : ''}${failed ? '.' : ''}`;
 	});
-
-	keepUnanswered();
 
 	onMount(() => {
 		const timer = setInterval(() => {
