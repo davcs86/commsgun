@@ -82,10 +82,36 @@ test.describe('at 390 px', () => {
 			if (!(await more.isVisible())) await nav.getByRole('button', { name: 'More' }).click();
 			await expect(more).toBeVisible({ timeout: 1000 });
 		}).toPass();
+		// Where More is the only tab this row comes up under it, and a click within half a second is its double tap.
+		await page.waitForTimeout(600);
 		await more.getByRole('button', { name: /^Sign out/ }).click();
 		await expect(page).toHaveURL('/login');
 		await page.goto('/account');
 		await expect(page).toHaveURL('/login?next=%2Faccount');
+	});
+
+	test.describe('with a finger', () => {
+		test.use({ hasTouch: true, isMobile: true });
+
+		test('a double tap on More opens the sheet, and does not tap the row that comes up under it', async ({ page }) => {
+			await signIn(page, person);
+			for (const gap of [150, 250, 400]) {
+				await page.goto('/account');
+				await page.waitForLoadState('networkidle');
+				const at = (await page.getByRole('button', { name: 'More', exact: true }).boundingBox())!;
+				const tap = () => page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+				await tap();
+				await page.waitForTimeout(gap);
+				await tap();
+				await page.waitForTimeout(700);
+				expect(new URL(page.url()).pathname, `${gap} ms`).toBe('/account');
+				await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+			}
+			// A tap after that is one.
+			const signOut = page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Sign out' });
+			await signOut.tap();
+			await expect(page).toHaveURL('/login');
+		});
 	});
 });
 

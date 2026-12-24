@@ -53,9 +53,12 @@ is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that i
    registry entry and the first pins. A bad release is rolled back on the platform by reverting that bump, never by
    pushing over a digest.
 
-5. **Moving to a newer kit** is its own pull request: `go get github.com/davcs86/homelab-tenant-kit/go@<version>`, then
-   `go tool tenantkit upgrade`, which changes `kit:` in `tenantkit.yaml`, `go.mod`, the kit packages in `ui/package.json`
-   and only kit-owned files. It then ships like any other change.
+5. **Moving to a newer kit** is its own pull request: `go get github.com/davcs86/homelab-tenant-kit/go@<version>`, then `go mod tidy`,
+   then `go tool tenantkit upgrade`. Without the tidy, the tool stops at a missing `go.sum` entry when the kit moved one
+   of its dependencies. The upgrade changes `kit:` and `codegen_digest:` in `tenantkit.yaml` (the codegen image's digest at
+   that version, which it reads from the registry so CI runs that image and no later one under the tag), `go.mod`, the kit packages in
+   `ui/package.json` and only kit-owned files. It ends with notices: advice that fails nothing. What a version changes for
+   files of yours is in `.agents/tenantkit.md`. It then ships like any other change.
    A kit version is released once its tags exist. A kit release that stopped partway can already have pushed the
    codegen image and published the npm packages without tagging: the Go module version then does not resolve. Do not
    work around it; the kit's release run, re-run on the same commit, skips what exists and finishes.

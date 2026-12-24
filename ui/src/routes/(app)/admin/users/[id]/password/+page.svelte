@@ -1,7 +1,6 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
 	import {
-		FormCancel,
 		FormFrame,
 		PageHeader,
 		SetPasswordForm,
@@ -16,15 +15,15 @@
 	const title = $derived(`Reset password for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}">
+<FormFrame documentTitle="{title} · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
 	<SetPasswordForm
 		action="/admin/users/{data.user.id}/password"
-		labels={{ new: 'New password', confirm: 'Repeat the new password' }}
-		error={answer?.message}
+		labels={{ submit: 'Reset password' }}
+		cancel="/admin/users"
+		errors={answer?.errors}
 		enhance={savedAs(`Password reset for ${data.user.username}`)}
 	/>
-	<FormCancel href="/admin/users" class="w-full" />
 </FormFrame>

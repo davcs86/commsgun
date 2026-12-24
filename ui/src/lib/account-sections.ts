@@ -1,5 +1,14 @@
 // tenantkit: generated, do not edit
-import { error, fail, isActionFailure, type Action, type Actions, type RequestEvent, type ServerLoadEvent } from '@sveltejs/kit';
+import {
+	error,
+	fail,
+	isActionFailure,
+	type Action,
+	type Actions,
+	type HttpError,
+	type RequestEvent,
+	type ServerLoadEvent
+} from '@sveltejs/kit';
 import type { Component } from 'svelte';
 import type { Clients } from '@hom3lab/tenant-kit-server';
 
@@ -15,6 +24,8 @@ export type AccountSection = {
 	/** Unique among the sections, letters, digits, _ and - only: keys the section's data, form and actions. */
 	id: string;
 	title: string;
+	/** From 1280 px a section stands in the right column; 'main' puts it in the left one, under the kit's. */
+	column?: 'main';
 	/** Drawn in the card with what load returned as data, and as form the answer of one of its own actions only. */
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each section declares its own data
 	component: Component<{ data: any; form?: any }>;
@@ -22,9 +33,13 @@ export type AccountSection = {
 	load?: (event: ServerLoadEvent, api: Clients) => unknown;
 	/**
 	 * The section's form actions (kit v1.4.2), each posted as ?/<id>.<name>: a form in the section posts there. What one
-	 * returns, or the data of its fail(), comes back as the section's form, with section: id added.
+	 * returns, or the data of its fail(), comes back as the section's form, with section: id added. httpError is the
+	 * server package's toHttpError (kit v1.7.0): the status and the fixed words for a call of api that failed.
 	 */
-	actions?: Record<string, (event: RequestEvent, api: Clients) => unknown>;
+	actions?: Record<
+		string,
+		(event: RequestEvent, api: Clients, httpError: (err: unknown) => HttpError) => unknown
+	>;
 	/** Whether the person sees the section (kit v1.4.2); unset, everyone does. Hidden, its actions answer 404. */
 	visible?: (user: AccountSectionUser) => boolean;
 };
@@ -47,7 +62,8 @@ export const namedActions = (sections: AccountSection[]) =>
 export function accountActions(
 	sections: AccountSection[],
 	password: Action | undefined,
-	api: (event: RequestEvent) => Clients
+	api: (event: RequestEvent) => Clients,
+	httpError: (err: unknown) => HttpError
 ): Actions {
 	const named: Actions = {};
 	for (const section of sections) {
@@ -57,7 +73,7 @@ export function accountActions(
 			}
 			named[`${section.id}.${name}`] = async (event) => {
 				if (shown([section], await event.locals.user).length === 0) error(404, 'Not Found');
-				const answer = await action(event, api(event));
+				const answer = await action(event, api(event), httpError);
 				if (isActionFailure(answer)) {
 					return fail(answer.status, { ...(answer.data as object | undefined), section: section.id });
 				}
@@ -74,10 +90,17 @@ export function sectionForm(form: unknown, id: string): unknown {
 	return (form as { section?: unknown } | null | undefined)?.section === id ? form : null;
 }
 
+type PasswordForm = {
+	saved?: boolean;
+	message?: string;
+	/** What is wrong with each field. */
+	errors?: { current?: string; next?: string; confirm?: string };
+};
+
 /** The page's form when it is the password card's answer: one with no section, or section password. */
-export function passwordForm(form: unknown): { saved?: boolean; message?: string } | null {
+export function passwordForm(form: unknown): PasswordForm | null {
 	const section = (form as { section?: unknown } | null | undefined)?.section;
 	return form && (section === undefined || section === 'password')
-		? (form as { saved?: boolean; message?: string })
+		? (form as PasswordForm)
 		: null;
 }

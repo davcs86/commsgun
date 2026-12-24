@@ -1,7 +1,7 @@
 // tenantkit: generated, do not edit
 import { error, fail, redirect } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
-import { passwordProblem } from '@hom3lab/tenant-kit-ui';
+import { passwordProblems, type PasswordProblem } from '@hom3lab/tenant-kit-ui';
 import { server } from '../../../../../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -33,21 +33,25 @@ const text = (form: FormData, name: string) => {
 };
 
 export const actions: Actions = {
-	// A reset goes back to the list, which a sheet closes onto; a refusal never sends the passwords back.
+	// A reset goes back to the list, which a sheet closes onto; a refusal names its fields, or none when the API refused
+	// the whole reset, and never sends the passwords back.
 	default: async (event) => {
 		withPasswords();
 		const form = await event.request.formData();
 		const password = text(form, 'password');
-		const problem = passwordProblem(password, text(form, 'confirm'));
-		if (problem) return fail(400, { action: 'resetPassword' as const, message: problem.message });
+		const refuse = (status: number, errors: PasswordProblem[], message?: string) =>
+			fail(status, { action: 'resetPassword' as const, errors, message });
+		const errors = passwordProblems(password, text(form, 'confirm'));
+		if (errors.length > 0) return refuse(400, errors);
 		try {
 			await server()
 				.api.forRequest(event)
 				.admin.resetPassword({ userId: event.params.id, password });
 		} catch (err) {
 			const e = toHttpError(err);
-			return fail(e.status, { action: 'resetPassword' as const, message: e.body.message });
+			return refuse(e.status, [], e.body.message);
 		}
-		redirect(303, '/admin/users');
+		// With JavaScript (SvelteKit's header) savedAs says it; without it the list does.
+		redirect(303, event.request.headers.has('x-sveltekit-action') ? '/admin/users' : '/admin/users?saved=reset');
 	}
 };

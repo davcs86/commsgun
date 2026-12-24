@@ -2,10 +2,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import {
-		Alert,
 		Button,
 		Field,
+		FormActions,
 		FormCancel,
+		FormErrorSummary,
 		FormFrame,
 		Input,
 		PageHeader,
@@ -18,10 +19,11 @@
 	let { data, form } = $props();
 
 	const answer = $derived(form?.action === 'relink' ? form : undefined);
+	const errors = $derived(answer?.errors ?? []);
 	const title = $derived(`Change single sign-on for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}">
+<FormFrame documentTitle="{title} · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -32,16 +34,17 @@
 		novalidate
 		use:enhance={savedAs(`Single sign-on changed for ${data.user.username}`)}
 	>
-		{#if answer?.message}
-			<Alert.Root variant="destructive">
-				<Alert.Description>{answer.message}</Alert.Description>
-			</Alert.Root>
-		{/if}
-		<p>
+		<FormErrorSummary {errors} />
+		<p class="wrap-anywhere">
 			{data.user.username} keeps their roles and next signs in as the person the provider names with this
 			subject.
 		</p>
-		<Field label="New subject" hint="The provider's subject for the person: their sso-sub">
+		<Field
+			label="New subject"
+			id="subject"
+			hint="The id your sign-in provider gives this person (its sso-sub claim)"
+			error={errors[0]?.message}
+		>
 			{#snippet children(control)}
 				<Input
 					{...control}
@@ -50,14 +53,13 @@
 					autocomplete="off"
 					autocapitalize="none"
 					spellcheck={false}
-					required
 					value={answer?.subject ?? ''}
 				/>
 			{/snippet}
 		</Field>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+		<FormActions>
 			<Button type="submit" size="lg">Change single sign-on</Button>
 			<FormCancel href="/admin/users" />
-		</div>
+		</FormActions>
 	</form>
 </FormFrame>

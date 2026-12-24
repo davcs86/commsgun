@@ -1,21 +1,22 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
-	import { drawerRoutes } from '@hom3lab/tenant-kit-ui';
+	import { drawerRoutes, navIcons, type NavEntry } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 	import Layout from '../../lib/slots/Layout.svelte';
 
 	let { data, children } = $props();
 
+	const own: NavEntry[] = nav;
 	const entries = $derived([
-		{ href: '/account', label: 'Account' },
+		...own.filter((e) => e.permission === undefined || data.permissions.includes(e.permission)),
+		{ href: '/account', label: 'Account', icon: navIcons.account },
 		...(data.canReadUsers
 			? [
-					{ href: '/admin/users', label: 'Users' },
-					{ href: '/admin/roles', label: 'Roles' }
+					{ href: '/admin/users', label: 'Users', icon: navIcons.users },
+					{ href: '/admin/roles', label: 'Roles', icon: navIcons.roles }
 				]
-			: []),
-		...nav
+			: [])
 	]);
 
 	// The kit's own form pages only: drawerRoutes refuses optional and rest parameters, matchers and mixed segments,

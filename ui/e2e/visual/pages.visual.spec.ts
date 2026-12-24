@@ -1,6 +1,6 @@
 // tenantkit: generated, do not edit
 import { expect, test, type Page } from '@playwright/test';
-import { person, signIn } from '../env';
+import { expectHome, origin, person, signIn } from '../env';
 
 // The username differs per run: shown as a fixed word, the baselines stay stable.
 async function fixedUsername(page: Page) {
@@ -32,9 +32,14 @@ test('login', async ({ page }) => {
 
 test('home and account', async ({ page }) => {
 	await signIn(page, person);
-	await expect(page).toHaveURL('/');
+	await expectHome(page);
 	await fixedUsername(page);
 	await expectScreenshot(page, 'home.png');
+	// Only this session: the rows of signed-in devices say how long ago the others were used.
+	await page.request.post('/account?/devices.signout_others', {
+		headers: { origin },
+		form: { confirmed: 'yes' }
+	});
 	await page.goto('/account');
 	await fixedUsername(page);
 	await expectScreenshot(page, 'account.png');

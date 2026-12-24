@@ -1,7 +1,7 @@
 // tenantkit: generated, do not edit
 import { error, fail, redirect } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
-import { passwordProblem } from '@hom3lab/tenant-kit-ui';
+import { passwordProblems, type FormError } from '@hom3lab/tenant-kit-ui';
 import { server } from '../../../../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,8 +20,8 @@ export const load: PageServerLoad = async (event) => {
 	}
 };
 
-/** The field a refusal is about; none when the API refused the whole user. */
-type Field = 'username' | 'password' | 'confirm';
+// toHttpError's words for a name in use: the one conflict that is about a field.
+const NAME_TAKEN = 'That name is already taken';
 
 const text = (form: FormData, name: string) => {
 	const v = form.get(name);
@@ -29,25 +29,29 @@ const text = (form: FormData, name: string) => {
 };
 
 export const actions: Actions = {
-	// A refusal names its field and keeps the username and the roles, never the passwords; a created user goes
-	// back to the list, which a sheet closes onto.
+	// A refusal names its fields (their ids on the page), or none when the API refused the whole user, and keeps the
+	// username and the roles, never the passwords; a created user goes back to the list, which a sheet closes onto.
 	create: async (event) => {
 		withPasswords();
 		const form = await event.request.formData();
 		const username = text(form, 'username');
 		const password = text(form, 'password');
 		const roles = form.getAll('roles').filter((r) => typeof r === 'string');
-		const refuse = (status: number, field: Field | undefined, message: string) =>
-			fail(status, { action: 'create' as const, username, roles, field, message });
-		if (!username) return refuse(400, 'username', 'Enter a username');
-		const problem = passwordProblem(password, text(form, 'confirm'));
-		if (problem) return refuse(400, problem.field, problem.message);
+		const refuse = (status: number, errors: FormError[], message?: string) =>
+			fail(status, { action: 'create' as const, username, roles, errors, message });
+		const errors: FormError[] = passwordProblems(password, text(form, 'confirm'));
+		if (!username) errors.unshift({ field: 'username', message: 'Enter a username' });
+		if (errors.length > 0) return refuse(400, errors);
 		try {
 			await server().api.forRequest(event).admin.createUser({ username, password, roles });
 		} catch (err) {
 			const e = toHttpError(err);
-			return refuse(e.status, undefined, e.body.message);
+			if (e.body.message === NAME_TAKEN) {
+				return refuse(e.status, [{ field: 'username', message: 'That username is already taken' }]);
+			}
+			return refuse(e.status, [], e.body.message);
 		}
-		redirect(303, '/admin/users');
+		// With JavaScript (SvelteKit's header) savedAs says it; without it the list does.
+		redirect(303, event.request.headers.has('x-sveltekit-action') ? '/admin/users' : '/admin/users?saved=added');
 	}
 };

@@ -25,7 +25,7 @@ it in a tenant generated without it: the kit's offline files import tenant files
 | Pages that work offline | `ui/src/routes/(offline)/<screen>/+page.svelte` | you |
 | The group's layout (client-rendered, the shell from the cached identity) and the sync page `/offline/sync` | `ui/src/routes/(offline)/+layout.svelte`, `+layout.ts`, `(offline)/offline/` | kit |
 | What the device keeps: collections, schema version and migration, the sync sheet's names, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
-| The app's name on the device (web manifest) | `ui/src/lib/offline/app.ts` | you |
+| The app's name on the device, and `startUrl`, the page the installed app starts on (web manifest) | `ui/src/lib/offline/app.ts` | you |
 | The store and outbox, opened once per page | `ui/src/lib/offline/client.ts` (`offline()`) | kit |
 | JSON endpoints an offline page reads | `ui/src/routes/api/<name>/+server.ts` | you |
 | Worker code of your own (push messages, say); it must not answer `fetch` | `ui/src/lib/slots/worker.ts` | you |
@@ -48,8 +48,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
   puts in the local store.
 - **A write is one `store.write`**: the local change and `tx.enqueue(...)` of the command that carries it, so both are
   kept or neither. An entry is refused at enqueue above 48 000 bytes encoded (`OfflineError` `too_large`): split the
-  data across entries. Storage the browser refuses (full, private mode) rejects with `storage_unavailable`; say so to
-  the person, nothing was kept.
+  data across entries. Storage that does not answer (full, blocked, closed by another tab)
+  rejects with `storage_unavailable`: nothing was kept, and the page says "Couldn't save."
 - **The RPC is replay-marked**, `(tenantkit.auth.v1.replay) = {}` beside its access rule. Code generation refuses
   it on a streaming method and on one whose access is `public` or `service`.
 - **The handler does everything inside `rpc.ReplayTx`** and nothing outside the callback: no write, no message, no
@@ -64,6 +64,11 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
   call. Keys are kept 90 days; the upload route refuses an entry created more than 89 days ago (`refused: expired`).
 - An upload is at most 50 entries and 56 000 bytes, so the UI's route in `platform-tenant.yml` keeps `body_limit:
   64KB` or more (the `platform-manifest` skill).
+- **A screen that runs something a reload would end** (a recording, a timer) calls `hold(sentence)` of
+  `lib/offline/client.ts` when it starts, and the release it returns when it stops. Until then the sync sheet says the
+  sentence in place of "Update ready", and no update reloads this tab. Name what runs: "An update is ready. Finish
+  your ride first." Without a sentence it is "An update is ready. You can apply it when you are done here." What is typed
+  in a form holds the update by itself, until the form is stored or the page empties its fields.
 - An entry the API refuses stays on the device, shown in the sync sheet until the person discards it; one that fails
   on the server 5 times in a row is stuck and blocks the entries behind it. Network failures, timeouts and
   `unavailable` never count: an outage of any length loses nothing. The words are fixed (`PATTERNS.md` P15,
@@ -211,7 +216,9 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    ```
 
    On success the page says "Saved on this phone. It will be sent when you're back online."; a rejected write
-   (`storage_unavailable`) says the device's storage is not available, and nothing was kept. The sample's page is the
+   says "Couldn't save." beside the form, at every try, and keeps what was typed. It names no cause: the shell's alert
+   does, with Reload. Only an entry that is too large (`too_large`) gets a sentence of its own, because the shell does
+   not speak for that one: "This is too long to send. Shorten it, then try again." The sample's page is the
    whole of it, with its form, its checks and `newId`. Add the page to `ui/src/lib/nav.ts`: the kit's "You are
    offline" page lists the sync page and then the group's entries there.
 

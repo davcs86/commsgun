@@ -1,6 +1,7 @@
 // tenantkit: generated, do not edit
 import { fail, isHttpError, redirect } from '@sveltejs/kit';
 import { auth, safeReturnTo, sessionCookie } from '@hom3lab/tenant-kit-server';
+import { SENTENCES } from '@hom3lab/tenant-kit-ui';
 import { appName } from '../../lib/app.js';
 import { server } from '../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -45,7 +46,10 @@ export const actions: Actions = {
 		// Without JavaScript the page renders this answer: the username is kept, the password never sent back.
 		if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
 			return fail(400, {
-				message: 'Enter your username and password',
+				errors: {
+					username: username ? undefined : 'Enter your username',
+					password: password ? undefined : 'Enter your password'
+				},
 				username: typeof username === 'string' ? username : ''
 			});
 		}
@@ -56,8 +60,10 @@ export const actions: Actions = {
 			if (!isHttpError(err)) throw err;
 			const message =
 				err.status === 401
-					? 'The username or password is not right'
-					: err.body.message;
+					? SENTENCES.wrongCredentials
+					: err.status === 503 || err.status === 504
+						? SENTENCES.serverError
+						: err.body.message;
 			return fail(err.status, { message, username });
 		}
 		// Only a successful sign-in replaces the browser's session; ending the old one is best effort.

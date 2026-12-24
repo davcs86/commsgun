@@ -7,6 +7,13 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 // The list contract has no cursor: the page shows at most this many users.
 const LIST_LIMIT = 100;
 
+// What a page of its own saved without JavaScript, by the word its redirect carries: never text from the address.
+const SAVED = new Map([
+	['added', 'User added'],
+	['reset', 'Password reset'],
+	['relinked', 'Single sign-on changed'],
+]);
+
 export const load: PageServerLoad = async (event) => {
 	const { admin } = server().api.forRequest(event);
 	const ssoIssuer = server().env.oidcIssuer;
@@ -25,6 +32,7 @@ export const load: PageServerLoad = async (event) => {
 				sso: source === ssoIssuer
 			})),
 			roles: roles.roles.map((r) => r.name),
+			saved: SAVED.get(event.url.searchParams.get('saved') ?? ''),
 			// Without local passwords every user signs in through the provider or the directory: no password and
 			// no assigned role.
 			localAccounts: server().offer.password

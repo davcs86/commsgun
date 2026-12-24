@@ -1,7 +1,8 @@
 <!-- tenantkit: generated, do not edit -->
 <script lang="ts">
-	import { applyAction, deserialize } from '$app/forms';
-	import { AccountScreen, Card } from '@hom3lab/tenant-kit-ui';
+	import { onDestroy } from 'svelte';
+	import { applyAction } from '$app/forms';
+	import { AccountScreen, Card, SENTENCES, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import {
 		namedActions,
 		passwordForm,
@@ -20,7 +21,8 @@
 	const passwordAction = namedActions(sections) ? '?/password' : undefined;
 	let busy = $state(false);
 	let saved = $state(false);
-	let error = $state<string>();
+	let error = $state<string | SaveFailure>();
+	let fieldErrors = $state.raw<{ current?: string; next?: string; confirm?: string }>();
 	let linking = $state(false);
 
 	/** A full navigation: the provider asks the person to sign in again. */
@@ -32,29 +34,35 @@
 		document.body.append(form);
 		form.submit();
 	}
+	let left = false;
+	onDestroy(() => (left = true));
 
 	async function changePassword(change: { current: string; next: string }) {
 		busy = true;
 		saved = false;
-		error = undefined;
-		try {
-			const body = new FormData();
-			body.set('current', change.current);
-			body.set('next', change.next);
+		error = fieldErrors = undefined;
+		const online = navigator.onLine;
+		const here = stillAt();
+		const result = await postAction<{ saved: boolean }, { message?: string; errors?: typeof fieldErrors }>(
+			`/account${passwordAction ?? ''}`,
 			// AccountScreen reports a change only once the new password was entered twice the same.
-			body.set('confirm', change.next);
-			const res = await fetch(`/account${passwordAction ?? ''}`, {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize<{ saved: boolean }, { message?: string }>(await res.text());
-			if (result.type === 'success') saved = true;
-			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
-			else if (result.type === 'error') error = 'Something went wrong, try again';
-			else await applyAction(result);
-		} catch {
-			error = 'The app cannot be reached, try again';
+			{ ...change, confirm: change.next }
+		);
+		try {
+			const failure = saveFailure(result, online);
+			const refused = result.type === 'failure' ? result.data?.errors : undefined;
+			if (failure?.outcome === 'no-answer')
+				error = { ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerPassword}` };
+			else if (failure) error = failure.offer ? failure : failure.sentence;
+			else if (result.type === 'failure' && !refused) error = result.data?.message ?? 'The change failed';
+			// Somebody who has left stays where they are, and a toast says what became of it.
+			if (!(await here()) || left) {
+				if (refused) toast.failure({ title: "Couldn't save.", sentence: SENTENCES.notAccepted });
+				else if (error) toast.failure(error);
+				else toast('Password changed');
+			} else if (result.type === 'success') saved = true;
+			else if (refused) fieldErrors = refused;
+			else if (!error) await applyAction(result);
 		} finally {
 			busy = false;
 		}
@@ -68,29 +76,32 @@
 	{busy}
 	saved={saved || passwordForm(form)?.saved === true}
 	error={error ?? passwordForm(form)?.message}
+	fieldErrors={fieldErrors ?? passwordForm(form)?.errors}
 	onChangePassword={changePassword}
 	action={passwordAction}
 	passwordChange={data.passwordChange}
 	ssoLinkAvailable={data.ssoLink}
 	ssoLinkBusy={linking}
-	ssoLinked={data.ssoLinked}
+	ssoAccountLinked={data.ssoAccountLinked}
 	ssoLinkError={data.ssoLinkError}
 	onLinkSso={linkSso}
 	ssoLinkAction="/auth/link"
-/>
-<!-- The app's own sections (lib/slots/account.ts) the person sees, after the kit's, each given what its load returned
-	and the answer of its own actions. -->
-{#if shown.length > 0}
-	<div class="mt-4 flex flex-col gap-4">
-		{#each shown as section (section.id)}
-			<Card.Root class="max-w-md">
-				<Card.Header>
-					<Card.Title>{section.title}</Card.Title>
-				</Card.Header>
-				<Card.Content>
-					<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />
-				</Card.Content>
-			</Card.Root>
-		{/each}
-	</div>
-{/if}
+>
+	<!-- The app's own sections (lib/slots/account.ts) the person sees, after the kit's, each given what its load returned
+	and the answer of its own actions: right, or left with column 'main'. -->
+	{#snippet main()}{@render cards('main')}{/snippet}
+	{#snippet aside()}{@render cards(undefined)}{/snippet}
+</AccountScreen>
+
+{#snippet cards(column: AccountSection['column'])}
+	{#each shown.filter((s) => s.column === column) as section (section.id)}
+		<Card.Root data-account-section={section.id}>
+			<Card.Header>
+				<Card.Title>{section.title}</Card.Title>
+			</Card.Header>
+			<Card.Content>
+				<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />
+			</Card.Content>
+		</Card.Root>
+	{/each}
+{/snippet}
