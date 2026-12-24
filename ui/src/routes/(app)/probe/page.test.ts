@@ -91,7 +91,12 @@ describe('the probe server', () => {
 	});
 
 	const key = '3f2b8c1e-5d4a-4e6f-9a1b-0c2d3e4f5a6b';
-	const form = { channel: 'email', to: 'me@example.com', key, provider_email: 'fake' };
+	const form = {
+		channel: 'email',
+		to: 'me@example.com',
+		'idempotency-key': key,
+		provider_email: 'fake'
+	};
 	const post = () => actions.default(fakeEvent('/probe', { form }) as never);
 	// As Node's fetch rejects: what happened to the connection is the cause's code.
 	const network = (code: string, message = 'fetch failed') => () => {
@@ -122,7 +127,7 @@ describe('the probe server', () => {
 	])('a send that may have arrived has no answer: %s', async (_name, answer) => {
 		at.api = fakeApi({ SendProbe: answer }).api;
 		expect(await post()).toMatchObject({
-			status: 503,
+			status: 504,
 			data: { key, result: { kind: 'no_answer' } }
 		});
 	});
@@ -134,7 +139,7 @@ describe('the probe server', () => {
 			const answer = post();
 			await vi.advanceTimersByTimeAsync(10_000);
 			expect(await answer).toMatchObject({
-				status: 503,
+				status: 504,
 				data: { key, result: { kind: 'no_answer' } }
 			});
 		} finally {

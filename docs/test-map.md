@@ -580,16 +580,16 @@ for f in files:
 
 | Legacy test | Kind | New home | Note |
 |---|---|---|---|
-| `unauthenticated GET / redirects to /login with next` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::an anonymous visitor is sent to /login`. The kit keeps no `next`: sign-in lands on `/`. |
+| `unauthenticated GET / redirects to /login with next` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::an anonymous visitor is sent to /login, with the page asked for as next`. |
 | `GET /healthz works without a cookie` | rewritten | `ui/e2e/health.spec.ts::/healthz and /healthz/api answer 200 while the API is up` | The request carries no cookie. |
 | `GET /logout is 405` | replaced | replaced (§4.2) | U4. Signing out is a POST form: `ui/e2e/nojs.spec.ts::signing out is a form: it returns to /login and removes the session cookie`. |
 | `login page fits a phone without horizontal scroll` | rewritten | `ui/e2e/targets.spec.ts::${view.title} at 390 px: targets 44 × 44 px, text 12 px, no horizontal scroll at 100 and 200 % text` | Kit-generated; its views include `/login`. |
 | `wrong password stays on /login and sets no cookie` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::a wrong password shows the error and keeps the username` (no session cookie). |
 | `another username with the right password gives the same message` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/service_test.go::TestWrongPasswordUnknownUserAndDisabledUserLookTheSame`. |
-| `right credentials land on next and set a hardened cookie` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::signing in lands on the home page, which names the user`. The session cookie is the kit's. |
+| `right credentials land on next and set a hardened cookie` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::signing in lands on the home page, as the person who signed in`, `ui/e2e/auth.spec.ts::signing in returns to the page asked for, and never leaves the app`. The session cookie is the kit's. |
 | `an API that refuses the bearer is an API error, not a credentials message` | replaced | replaced (§4.2) | U4. The UI's token is `INTERNAL_API_TOKEN`: `kit/go/identity/sessionsvc/service_test.go::TestSignInRefusedWithoutTheInternalToken`. |
 | `a mode that refuses password sessions says password sign-in is off` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/service_test.go::TestSignInRefusedInOIDCMode`. |
-| `an external next is ignored` | replaced | replaced (§4.2) | U4. The kit keeps no `next`. |
+| `an external next is ignored` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::signing in returns to the page asked for, and never leaves the app`. |
 | `logout clears the cookie and / redirects to /login` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::signing out returns to /login and removes the session cookie`. |
 | `logout clears the cookie even when the API does not answer` | replaced | replaced (§4.2) | U4. Sign-out is the kit's. |
 | `a cookie the API refuses redirects to /login and is deleted` | replaced | replaced (§4.2) | U4. `ui/e2e/auth.spec.ts::signing in again ends the session the browser held` (the old cookie goes to `/login`). |
@@ -682,7 +682,7 @@ for f in files:
 | `options that changed since the dialog opened are reloaded and nothing is sent` | renamed | `ui/e2e/probe.spec.ts::with app ops › options that changed since the form opened are reloaded, and nothing is sent` |  |
 | `without app ops the dialog explains and offers no form` | moved | `ui/src/routes/(app)/probe/page.test.ts::the probe page › without app ops explains and offers no Send` | A server render: the e2e run always has app ops. |
 | `an app without a default sender is reported` | rewritten | `ui/src/lib/probe.test.ts::refusedProbe › names the refused field: the destination, the sender, or another`; `ui/src/routes/(app)/probe/page.test.ts::the probe page › an app without a default sender is reported` | `sender_required` maps to the sender field, and the page reports it. |
-| `API down: the dialog says so, Retry recovers, and a failed send can be retried` | rewritten | `ui/src/routes/(app)/probe/page.test.ts::the probe server › loads the options as unavailable while the API is down, and again once it is back`; `ui/src/routes/(app)/probe/page.test.ts::the probe page › a send the API did not answer says so, and the form stays to send again`; `ui/src/routes/(app)/probe/page.test.ts::the probe server › a send the network failed keeps its key, so sending again is the same probe` | The e2e run uses the real API with the fake provider, which cannot take an endpoint down, pause a provider or reach a final state; so these are rendered from fakes (`src/lib/testing/`). An outage is a section the load answers as `unavailable`. A wording change: with the options down, the form shows the shared "The delivery API is not responding" alert with Retry, not the legacy dialog's "The API is unavailable."; a failed send still says "The API is unavailable. Try again." |
+| `API down: the dialog says so, Retry recovers, and a failed send can be retried` | rewritten | `ui/src/routes/(app)/probe/page.test.ts::the probe server › loads the options as unavailable while the API is down, and again once it is back`; `ui/src/routes/(app)/probe/page.test.ts::the probe page › a send the API did not answer says so, and the form stays to send again`; `ui/src/routes/(app)/probe/page.test.ts::the probe server › a send the network failed keeps its key, so sending again is the same probe` | The e2e run uses the real API with the fake provider, which cannot take an endpoint down, pause a provider or reach a final state; so these are rendered from fakes (`src/lib/testing/`). An outage is a section the load answers as `unavailable`. A wording change: with the options down, the form shows the shared "The delivery API is not responding" alert with Retry, not the legacy dialog's "The API is unavailable."; a failed send says "Couldn't send." and why. |
 | `with only probes down, the page renders and the dialog says the API is unavailable` | rewritten | `ui/src/routes/(app)/probe/page.test.ts::the probe page › with the choices down says that they are missing, with Try again, and offers no form` | The e2e run uses the real API with the fake provider, which cannot take an endpoint down, pause a provider or reach a final state; so these are rendered from fakes (`src/lib/testing/`). An outage is a section the load answers as `unavailable`. The same wording change as above: the shared alert that names what is missing. |
 | `POST /probe refuses another origin, a bad body and a signed-out caller` | rewritten | `ui/e2e/probe.spec.ts::POST /probe refuses another origin and a signed-out caller`; `ui/src/lib/probe.test.ts::parseProbeInput › returns null for %j` | A bad body is refused by `parseProbeInput` before any call. |
 
@@ -697,8 +697,8 @@ for f in files:
 | `a mode that refuses SSO sessions says SSO sign-in is off` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/oidc_test.go::TestCreateOIDCSessionRefusals`. |
 | `a tampered state, or no transaction cookie, has expired` | replaced | replaced (§4.2) | U4. `ui/e2e/sso.spec.ts::a stray navigation to the callback, with no sign-in under way, asks to sign in again`, `ui/e2e/sso.spec.ts::a callback is spent at its first use: replaying it signs nobody in`. |
 | `with the issuer down /login renders, SSO says unavailable and the password still works` | replaced | replaced (§4.2) | U4. The SSO routes send `?sso=unavailable` to `/login` (`src/routes/auth/*`). |
-| `a hostile next (${name}) lands on "/"` | replaced | replaced (§4.2) | U4. The kit keeps no `next`: sign-in lands on `/`. |
-| `a next of exactly OIDC_NEXT_MAX characters survives the round trip` | replaced | replaced (§4.2) | U4. The kit keeps no `next`. |
+| `a hostile next (${name}) lands on "/"` | replaced | replaced (§4.2) | U4. `ui/e2e/sso.spec.ts::single sign-on returns to the page asked for, and never leaves the app`. |
+| `a next of exactly OIDC_NEXT_MAX characters survives the round trip` | replaced | replaced (§4.2) | U4. The kit's flow holds `next`: `ui/e2e/sso.spec.ts::single sign-on returns to the page asked for, and never leaves the app`. |
 
 ### `ui/src/lib/components/OutcomeChart.test.ts` (6)
 
@@ -866,7 +866,7 @@ for f in files:
 | `LoginLimiter › allows 5 then blocks until 60s have passed; keys are independent` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/service_test.go::TestSixthFailureIsRateLimited`, `kit/go/identity/sessionsvc/service_test.go::TestRateLimitIsPerAddressAndPerUsername`. |
 | `LoginLimiter › does not count a blocked attempt toward the window` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/service_test.go::TestSixthFailureIsRateLimited`. |
 | `LoginLimiter memory › drops stale keys and never exceeds the key cap` | replaced | replaced (§4.2) | U4. `kit/go/identity/sessionsvc/service_test.go::TestLimiterForgetsTheOldestKeyPastItsBound`. |
-| `safeNext › safeNext(%s) is %s` | replaced | replaced (§4.2) | U4. The kit keeps no `next`. |
+| `safeNext › safeNext(%s) is %s` | replaced | replaced (§4.2) | U4. The kit's `safeReturnTo`: `ui/e2e/auth.spec.ts::signing in returns to the page asked for, and never leaves the app`. |
 | `SESSION_TOKEN › matches only 43 base64url characters, the API token shape` | replaced | replaced (§4.2) | U4. `kit/go/session/format_test.go::TestTokenFormatFixture`. |
 
 ### `ui/src/lib/time.test.ts` (5)
@@ -922,10 +922,9 @@ an operator could notice:
 - `ui/e2e/origin-theme.spec.ts::a request whose origin differs from ORIGIN is rejected with 400`: legacy compared the
   host a request came through and refused even a GET of `/login`; the kit compares the `Origin` header (or a non-GET's
   `Referer`).
-- `ui/e2e/login.spec.ts` and `ui/e2e/sso.spec.ts`: the kit keeps no `next`; every sign-in lands on `/`.
 - `ui/e2e/probe.spec.ts`: with the probe options down, the form shows the shared "The delivery API is not responding"
-  alert with Retry, where the legacy dialog said "The API is unavailable."; a failed send still says "The API is
-  unavailable. Try again."
+  alert with Retry, where the legacy dialog said "The API is unavailable."; a failed send says "Couldn't
+  send." and why.
 - `api/cmd/commsgun-api/admin_test.go::TestAdminCreate`: the legacy CLI's `create` made the first user only ("users
   already exist"); the kit's `create` makes any user, with `--role`.
 

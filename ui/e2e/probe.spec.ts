@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { floor, ops, opsMissing, rows, sideways, tag } from './commsgun';
 import { test as throughEdge } from './edge';
-import { member, origin, person, signIn } from './env';
+import { endSession, member, origin, person, signIn, signInUnder } from './env';
 import { viewport, WIDTHS } from './views';
 
 // The hello-world probe (legacy e2e/probe.spec.ts) against the API this checkout builds: sent as app ops, which the
@@ -18,7 +18,7 @@ const send = (page: Page) => sheet(page).getByRole('button', { name: 'Send', exa
 const destination = (page: Page) => sheet(page).getByRole('textbox');
 const status = (page: Page) => sheet(page).getByRole('status');
 const alert = (page: Page) => sheet(page).getByRole('alert');
-const key = (page: Page) => sheet(page).locator('input[name="key"]').inputValue();
+const key = (page: Page) => sheet(page).locator('input[name="idempotency-key"]').inputValue();
 const NO_ANSWER = 'No answer. This may not be sent. Send again.';
 
 async function openProbe(page: Page) {
@@ -130,7 +130,7 @@ test.describe('with app ops', () => {
 		const form = {
 			channel: 'email',
 			to: `${tag()}@example.test`,
-			key,
+			'idempotency-key': key,
 			provider_email: 'fake',
 			provider_sms: ''
 		};
@@ -277,6 +277,22 @@ test.describe('with app ops', () => {
 		await expect(rows(page)).toHaveCount(1);
 	});
 
+	throughEdge('a probe that is changed after no answer is another one', async ({ page, edge }) => {
+		const t = tag();
+		await openProbe(page);
+		await destination(page).fill(`${t}-1@example.test`);
+		const lost = edge.lose('POST /probe');
+		await send(page).click();
+		await expect(alert(page)).toHaveText(NO_ANSWER);
+		expect(lost.answered).toEqual([200]);
+		edge.mend();
+		await destination(page).fill(`${t}-2@example.test`);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await page.goto(`/messages?recipient=${t}`);
+		await expect(rows(page)).toHaveCount(2);
+	});
+
 	throughEdge('a probe without an answer is still there when its sheet is opened again', async ({
 		page,
 		edge
@@ -298,6 +314,87 @@ test.describe('with app ops', () => {
 		await expect(status(page)).toContainText('Probe queued.');
 		await page.goto(`/messages?recipient=${t}`);
 		await expect(rows(page)).toHaveCount(1);
+	});
+
+	test('after the session has ended a probe is told as not sent, and goes out once signed in again', async ({
+		page
+	}) => {
+		const t = tag();
+		await openProbe(page);
+		await destination(page).fill(`${t}@example.test`);
+		await endSession(page);
+		await send(page).click();
+		await expect(alert(page)).toContainText(
+			"Couldn't send. You've been signed out, so this wasn't sent. Sign in, then send again."
+		);
+		// A new tab, so what was typed stays here.
+		await expect(alert(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+			'target',
+			'_blank'
+		);
+		await expect(destination(page)).toHaveValue(`${t}@example.test`);
+
+		await signInUnder(page, member);
+		await send(page).click();
+		await expect(alert(page)).toContainText(
+			"Couldn't send. Someone else is signed in on this device."
+		);
+		await expect(alert(page).getByRole('button', { name: 'Reload' })).toBeVisible();
+
+		await signInUnder(page, person);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await page.goto(`/messages?recipient=${t}`);
+		await expect(rows(page)).toHaveCount(1);
+	});
+
+	throughEdge('what is typed while a probe is on its way stays, and is another probe', async ({
+		page,
+		edge
+	}) => {
+		const t = tag();
+		await openProbe(page);
+		await destination(page).fill(`${t}-1@example.test`);
+		const held = edge.hold('POST /probe');
+		await send(page).click();
+		await expect(send(page)).toHaveAttribute('aria-busy', 'true');
+		const first = await key(page);
+		await destination(page).fill(`${t}-2@example.test`);
+		held.release();
+		await expect(send(page)).not.toHaveAttribute('aria-busy');
+		await expect(destination(page)).toHaveValue(`${t}-2@example.test`);
+		expect(await key(page)).not.toBe(first);
+		await send(page).click();
+		await expect(status(page)).toContainText('Probe queued.');
+		await page.goto(`/messages?recipient=${t}`);
+		await expect(rows(page)).toHaveCount(2);
+	});
+
+	throughEdge('a probe whose sheet was closed before its answer is told in a toast', async ({
+		page,
+		edge
+	}) => {
+		const toast = page.locator('[data-sonner-toast]');
+		const leave = async () => {
+			await openProbe(page);
+			await destination(page).fill(`${tag()}@example.test`);
+			const held = edge.hold('POST /probe');
+			await send(page).click();
+			await expect.poll(() => held.asked).toBe(1);
+			await page.keyboard.press('Escape');
+			await expect(sheet(page)).toBeHidden();
+			return held;
+		};
+		(await leave()).release();
+		await expect(toast).toHaveText('Probe queued');
+		await expect(page).toHaveURL('/');
+
+		const refused = await leave();
+		refused.status = 503;
+		refused.release();
+		await expect(toast).toHaveText(
+			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment."
+		);
 	});
 
 	test('each opening of the sheet starts an empty form with a key of its own', async ({ page }) => {
@@ -458,7 +555,7 @@ test('POST /probe refuses another origin and a signed-out caller', async ({
 	const form = {
 		channel: 'email',
 		to: 'me@example.com',
-		key: crypto.randomUUID(),
+		'idempotency-key': crypto.randomUUID(),
 		provider_email: 'fake',
 		provider_sms: ''
 	};

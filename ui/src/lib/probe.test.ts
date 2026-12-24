@@ -49,7 +49,7 @@ describe('parseProbeInput', () => {
 		to: ' me@example.com ',
 		provider_email: 'resend',
 		provider_sms: '',
-		key: KEY
+		'idempotency-key': KEY
 	};
 
 	it("returns the input with the destination trimmed and the chosen channel's provider", () => {
@@ -67,10 +67,10 @@ describe('parseProbeInput', () => {
 		{ ...ok, to: undefined },
 		{ ...ok, provider_email: undefined },
 		{ ...ok, provider_email: 'Re send' },
-		{ ...ok, key: '' },
-		{ ...ok, key: 'a b' },
-		{ ...ok, key: 'k'.repeat(65) },
-		{ ...ok, key: undefined }
+		{ ...ok, 'idempotency-key': '' },
+		{ ...ok, 'idempotency-key': 'a b' },
+		{ ...ok, 'idempotency-key': 'k'.repeat(65) },
+		{ ...ok, 'idempotency-key': undefined }
 	])('returns null for %j', (fields) => {
 		expect(parseProbeInput(form(fields))).toBeNull();
 	});
@@ -131,46 +131,71 @@ describe('refusedProbe', () => {
 
 describe('failedProbe', () => {
 	it('tells no connection, no answer and an answer that is a failure apart', () => {
-		expect(failedProbe(undefined, false)).toEqual({ kind: 'offline' });
-		expect(failedProbe(undefined, true)).toEqual({ kind: 'no_answer' });
+		expect(failedProbe('offline')).toEqual({ kind: 'offline' });
+		expect(failedProbe('no-answer')).toEqual({ kind: 'no_answer' });
 		// A gateway that lost the answer, or gave up waiting, does not know whether the message left.
-		for (const status of [500, 502, 504])
-			expect(failedProbe(status, true)).toEqual({ kind: 'no_answer' });
-		expect(failedProbe(503, true)).toEqual({ kind: 'unavailable' });
-		expect(failedProbe(413, true)).toEqual({ kind: 'error' });
+		expect(failedProbe('no-answer', 502)).toEqual({ kind: 'no_answer' });
+		expect(failedProbe('server-error', 500)).toEqual({ kind: 'no_answer' });
+		expect(failedProbe('server-error', 503)).toEqual({ kind: 'unavailable' });
+		expect(failedProbe('server-error', 413)).toEqual({ kind: 'error' });
+	});
+
+	it('knows an ended session and somebody else in it: nothing was sent', () => {
+		expect(failedProbe('signed-out', 303)).toEqual({ kind: 'signed_out' });
+		expect(failedProbe('someone-else', 409)).toEqual({ kind: 'someone_else' });
 	});
 });
 
 describe('probeFailure', () => {
+	const NOT_SENT = "Couldn't send.";
 	const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
-	it.each<[ProbeResult, boolean, string]>([
+	it.each<[ProbeResult, string, string]>([
 		[
 			{ kind: 'rate_limited', window: 'minute', retryAfterSeconds: 42 },
-			true,
+			NOT_SENT,
 			'The ops per-minute limit is reached. Try again in 42 s.'
 		],
 		[
 			{ kind: 'rate_limited', window: 'day', retryAfterSeconds: 3600 },
-			true,
+			NOT_SENT,
 			'The ops daily limit is reached. Try again in 1 h.'
 		],
 		[
 			{ kind: 'stale' },
-			true,
+			NOT_SENT,
 			'The configuration changed. Options were reloaded; check them and send again.'
 		],
-		[{ kind: 'invalid', field: 'from' }, true, 'App ops has no default sender configured.'],
-		[{ kind: 'invalid', field: 'other' }, true, SERVER],
-		[{ kind: 'unavailable' }, true, SERVER],
-		[{ kind: 'error' }, true, SERVER],
+		[{ kind: 'invalid', field: 'from' }, NOT_SENT, 'App ops has no default sender configured.'],
+		[{ kind: 'invalid', field: 'other' }, NOT_SENT, SERVER],
+		[{ kind: 'unavailable' }, NOT_SENT, SERVER],
+		[{ kind: 'error' }, NOT_SENT, SERVER],
 		[
 			{ kind: 'offline' },
-			true,
+			NOT_SENT,
 			"No connection, so this wasn't sent. Try again when you're back online."
 		],
-		[{ kind: 'no_answer' }, false, 'No answer. This may not be sent. Send again.']
-	])('%j', (result, lead, text) => {
-		expect(probeFailure(result, 'ops')).toEqual({ lead, text });
+		[{ kind: 'no_answer' }, 'No answer.', 'This may not be sent. Send again.']
+	])('%j', (result, title, sentence) => {
+		expect(probeFailure(result, 'ops')).toEqual({
+			outcome: expect.any(String),
+			title,
+			sentence
+		});
+	});
+
+	it('offers the way back in to an ended session, and a reload once somebody else has signed in', () => {
+		expect(probeFailure({ kind: 'signed_out' }, 'ops')).toEqual({
+			outcome: 'signed-out',
+			title: NOT_SENT,
+			sentence: "You've been signed out, so this wasn't sent. Sign in, then send again.",
+			offer: 'sign-in'
+		});
+		expect(probeFailure({ kind: 'someone_else' }, 'ops')).toEqual({
+			outcome: 'someone-else',
+			title: NOT_SENT,
+			sentence: 'Someone else is signed in on this device.',
+			offer: 'reload'
+		});
 	});
 
 	it('is nothing for a probe that was sent, or one that its field refuses', () => {

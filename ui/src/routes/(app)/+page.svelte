@@ -1,9 +1,15 @@
 <script lang="ts">
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import { onMount } from 'svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Button, FormSheet, PageHeader } from '@hom3lab/tenant-kit-ui';
+	import {
+		Button,
+		DrawerHost,
+		PageHeader,
+		drawerRoutes,
+		type DrawerState
+	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import ApiError from '../../lib/components/ApiError.svelte';
 	import Breakdown from '../../lib/components/Breakdown.svelte';
@@ -14,12 +20,11 @@
 	import StatTiles from '../../lib/components/StatTiles.svelte';
 	import { CONNECTION_TIMEOUT_MS, REFRESH_INTERVAL_MS } from '../../lib/constants.js';
 	import { rangeText, toSearchParams } from '../../lib/filters.js';
+	import { PROBE_TITLE } from '../../lib/probe.js';
 	import { shortTime } from '../../lib/time.js';
 	import { errorLabel, type Stats } from '../../lib/types.js';
 	import { pageZone } from '../../lib/zone.svelte.js';
-	import ProbePage from './probe/+page.svelte';
-	import type { ActionData } from './probe/$types';
-	import { openProbe, probeData, PROBE_TITLE, type ProbeSheet } from './probe/sheet.js';
+	import { keepUnanswered } from './probe/in-sheet.js';
 
 	let { data } = $props();
 
@@ -27,8 +32,8 @@
 	const here = $derived(page.url.pathname + page.url.search);
 	const messagesHref = $derived(`/messages?${toSearchParams(data.filters)}`);
 	const forbidden = $derived(!data.stats.ok && data.stats.reason === 'forbidden');
-	const sheet = $derived(openProbe());
-	let answer = $state.raw<ActionData>(null);
+	const forms = drawerRoutes(import.meta.glob(['/src/routes/*/probe/+page.svelte']));
+	const sheet = $derived((page.state as { drawer?: DrawerState }).drawer);
 	let editing = $state(false);
 	let busy = $state(false);
 	let running: Promise<void> | undefined;
@@ -41,6 +46,8 @@
 		const at = shortTime(data.now, failed?.checked ?? data.now, zone.current);
 		return `${range}${data.stats.ok ? ` · updated ${at}` : ''}${failed ? '.' : ''}`;
 	});
+
+	keepUnanswered();
 
 	onMount(() => {
 		const timer = setInterval(() => {
@@ -90,20 +97,6 @@
 		const [from, to] = [new Date(stats.from), new Date(stats.to)];
 		return `/messages?${toSearchParams({ ...data.filters, range: 'custom', from, to, app })}`;
 	}
-
-	async function inSheet(e: MouseEvent) {
-		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-			return;
-		const a = e.currentTarget as HTMLAnchorElement;
-		e.preventDefault();
-		if (e.detail > 1) return; // The second click of a double one.
-		const data = await probeData(a.href);
-		if (!data) return goto(a.href);
-		// A new probe, unless the last one may have been sent: its key keeps that one from being sent twice.
-		if (answer?.result.kind !== 'no_answer') answer = null;
-		const probe: ProbeSheet = { data };
-		await goto(a.href, { state: { probe } as App.PageState, shallow: true });
-	}
 </script>
 
 <svelte:head><title>Overview · {appName}</title></svelte:head>
@@ -129,9 +122,7 @@
 						</Button>
 					{/if}
 					{#if data.canProbe}
-						<Button variant="outline" href="/probe" data-drawer={PROBE_TITLE} onclick={inSheet}>
-							Send probe
-						</Button>
+						<Button variant="outline" href="/probe" data-drawer={PROBE_TITLE}>Send probe</Button>
 					{/if}
 				{/snippet}
 			</PageHeader>
@@ -194,8 +185,4 @@
 	</p>
 </div>
 
-{#if sheet}
-	<FormSheet title={PROBE_TITLE} open onClose={() => history.back()}>
-		<ProbePage data={sheet.data as never} form={null} bind:answer />
-	</FormSheet>
-{/if}
+<DrawerHost routes={forms} />

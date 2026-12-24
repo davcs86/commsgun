@@ -20,7 +20,7 @@ const STATUS: Partial<Record<ProbeResult['kind'], number>> = {
 	rate_limited: 429,
 	stale: 409,
 	unavailable: 503,
-	no_answer: 503
+	no_answer: 504
 };
 
 export const actions: Actions = {
@@ -49,7 +49,7 @@ export const actions: Actions = {
 			const messageId = res.messageIds[0];
 			if (!messageId) {
 				const result: ProbeResult = { kind: 'no_answer' };
-				return fail(503, { values, key: input.key, result, options: undefined });
+				return fail(504, { values, key: input.key, result, options: undefined });
 			}
 			const result: ProbeResult = { kind: 'queued', messageId, held: res.held };
 			return { values, key: randomUUID(), result, options: undefined };
