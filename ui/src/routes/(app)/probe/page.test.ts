@@ -8,6 +8,25 @@ import type { ProbeResult } from '../../../lib/probe.js';
 // setScenario('down') and setProbeMode cases).
 const at = vi.hoisted(() => ({ api: undefined as unknown }));
 vi.mock('../../../lib/server/api.js', () => ({ server: () => ({ api: at.api }) }));
+// What the page hands Try again, which a server render cannot press.
+const pressed = vi.hoisted(() => ({
+	refreshAll: vi.fn(async () => {}),
+	onretry: undefined as ((event: MouseEvent) => Promise<void>) | undefined
+}));
+vi.mock('$app/navigation', async (actual) => ({
+	...(await actual<object>()),
+	refreshAll: pressed.refreshAll
+}));
+vi.mock('$app/state', async (actual) => ({ ...(await actual<object>()), page: { data: {} } }));
+vi.mock('../../../lib/components/ApiError.svelte', async (actual) => {
+	const { default: ApiError } = await actual<{ default: (...args: unknown[]) => void }>();
+	return {
+		default: (renderer: unknown, props: Pick<typeof pressed, 'onretry'>) => {
+			pressed.onretry = props.onretry;
+			ApiError(renderer, props);
+		}
+	};
+});
 
 const { load, actions } = await import('./+page.server.js');
 const { default: Page } = await import('./+page.svelte');
@@ -52,6 +71,13 @@ describe('the probe page', () => {
 		);
 		expect(elements(body, 'a')).toContainEqual(expect.objectContaining({ href: '/probe' }));
 		expect(body).not.toContain('action="/probe"');
+	});
+
+	it('Try again loads the page anew by its script, as the link to the same address shows nothing new', async () => {
+		page({ ok: false, reason: 'unavailable' });
+		expect(pressed.onretry).toBeTypeOf('function');
+		await pressed.onretry?.({ preventDefault() {} } as MouseEvent);
+		expect(pressed.refreshAll).toHaveBeenCalledOnce();
 	});
 
 	it('a send the API did not answer says so, and the form stays to send again', () => {

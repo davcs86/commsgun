@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import type { ProbeResult } from '../../../lib/probe.js';
 import type { Channel } from '../../../lib/types.js';
@@ -50,8 +51,12 @@ class LastProbe {
 	#attempts = 0;
 
 	/** Another object even when nothing came: the alert is then a new one, which is announced again. */
-	async tryAgain(): Promise<void> {
-		this.options = { ...((await reloadChoices(++this.#attempts))?.options ?? this.options) };
+	async tryAgain(inSheet: boolean): Promise<void> {
+		// The page's data have no choices once the person has gone to another page.
+		const got = inSheet
+			? await reloadChoices(++this.#attempts)
+			: await refreshAll().then(() => page.data as Partial<PageData>);
+		this.options = { ...(got?.options ?? this.options) };
 	}
 }
 

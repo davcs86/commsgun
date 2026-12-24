@@ -131,7 +131,7 @@
 
 	async function reload(e: MouseEvent) {
 		e.preventDefault();
-		await last.tryAgain();
+		await last.tryAgain(embed);
 		await tick();
 		(toInput ?? choices?.querySelector('a'))?.focus();
 	}
@@ -156,7 +156,7 @@
 						what="the choices"
 						cannot="send probes"
 						retryHref="/probe"
-						onretry={embed ? reload : undefined}
+						onretry={reload}
 					/>
 				{/key}
 			</div>

@@ -4,12 +4,13 @@ import type { ProbeResult } from '../../../lib/probe.js';
 // What the open tab remembers of a probe. Try again after choices that failed is here too: the run's API never fails
 // the choices alone, so an e2e test cannot reach it.
 vi.mock('$app/env', () => ({ browser: true }));
-const { page, preloadData } = vi.hoisted(() => ({
+const { page, preloadData, refreshAll } = vi.hoisted(() => ({
 	page: { data: {} as Record<string, unknown> },
-	preloadData: vi.fn()
+	preloadData: vi.fn(),
+	refreshAll: vi.fn()
 }));
 vi.mock('$app/state', () => ({ page }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadData }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadData, refreshAll }));
 
 const { Probe, lastProbe } = await import('./last-probe.svelte.js');
 
@@ -107,7 +108,37 @@ describe('the choices', () => {
 		const { last } = sent();
 		last.options = DOWN;
 		preloadData.mockResolvedValue({ type: 'loaded', status: 200, data: data() });
-		await last.tryAgain();
+		await last.tryAgain(true);
+		expect(last.options).toEqual(OK);
+	});
+
+	it('are what Try again has loaded on the page /probe too, whose component is not made anew', async () => {
+		const { last } = sent();
+		last.options = DOWN;
+		page.data = { options: DOWN };
+		refreshAll.mockImplementation(async () => void (page.data = { options: OK }));
+		await last.tryAgain(false);
+		expect(last.options).toEqual(OK);
+	});
+
+	it('on the page are a new object when they failed again, which is announced again', async () => {
+		const { last } = sent();
+		last.options = DOWN;
+		page.data = { options: DOWN };
+		refreshAll.mockResolvedValue(undefined);
+		await last.tryAgain(false);
+		expect(last.options).toEqual(DOWN);
+		expect(last.options).not.toBe(DOWN);
+	});
+
+	it('of a sheet stay when the page /probe that asked for them is gone by the answer', async () => {
+		const { last } = sent();
+		page.data = { options: DOWN };
+		refreshAll.mockImplementation(async () => {
+			page.data = { stats: {} };
+			open();
+		});
+		await last.tryAgain(false);
 		expect(last.options).toEqual(OK);
 	});
 
@@ -115,7 +146,7 @@ describe('the choices', () => {
 		const { last } = sent();
 		last.options = DOWN;
 		preloadData.mockResolvedValue({ type: 'error', status: 502 });
-		await last.tryAgain();
+		await last.tryAgain(true);
 		expect(last.options).toEqual(DOWN);
 		expect(last.options).not.toBe(DOWN);
 	});
