@@ -63,7 +63,7 @@ test('on a phone each message is a card with state, channel, time, recipient, ap
 	await page.goto(`/messages?recipient=${t}`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
 	await expect(page).toHaveTitle('Messages · commsgun');
-	await expect(page.getByTestId('shows')).toHaveText('Created in the last hour');
+	await expect(page.getByText('Created in the last hour', { exact: true })).toBeVisible();
 	await expect(page.getByRole('table')).toHaveCount(0);
 	const row = rows(page).first();
 	await expect(row.getByTestId('state-badge')).toHaveText('Failed');

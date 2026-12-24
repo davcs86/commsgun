@@ -6,6 +6,7 @@
 	import {
 		Button,
 		DrawerHost,
+		Page,
 		PageHeader,
 		drawerRoutes,
 		type DrawerState
@@ -101,51 +102,47 @@
 
 <svelte:head><title>Overview · {appName}</title></svelte:head>
 
-<div
-	class="grid max-w-180 grid-cols-1 gap-4.5 xl:mx-auto xl:w-230 xl:max-w-none xl:grid-cols-2 xl:gap-x-6"
->
-	<div class="flex min-w-0 flex-col gap-4.5 xl:col-span-2">
-		<div class="flex flex-col gap-1">
-			<PageHeader title="Overview" class="items-center gap-2 pb-0">
-				{#snippet actions()}
-					{#if !forbidden}
-						<Button
-							variant="outline"
-							size="icon"
-							href={here}
-							onclick={pressed}
-							aria-label="Refresh"
-							aria-busy={busy}
-							disabled={busy}
-						>
-							<RotateCwIcon aria-hidden="true" class={busy ? 'motion-safe:animate-spin' : ''} />
-						</Button>
-					{/if}
-					{#if data.canProbe}
-						<Button variant="outline" href="/probe" data-drawer={PROBE_TITLE}>Send probe</Button>
-					{/if}
-				{/snippet}
-			</PageHeader>
-			{#if !forbidden}
-				<p class="text-(length:--font-size-secondary) text-muted-foreground" data-testid="shows">
-					{shows}
-					<!-- Always rendered: a live region that appears together with its text is not announced. -->
-					<span role="status" class="font-(--control-weight) text-foreground">{failed?.text}</span>
-				</p>
-			{/if}
-		</div>
-		{#if forbidden}
-			<ApiError reason="forbidden" what="the overview" retryHref={here} />
-		{:else}
-			{#if data.overview.ok}<PauseAlert providers={data.overview.data.providers} />{/if}
-			<ListControls filters={data.filters} facets={data.facets} bind:editing />
-			{#if !data.stats.ok && !data.overview.ok}
-				<ApiError reason={data.stats.reason} what="the overview" retryHref={here} />
-			{/if}
+<Page.Root>
+	<div class="flex flex-col gap-1">
+		<PageHeader title="Overview" class="mb-0">
+			{#snippet actions()}
+				{#if !forbidden}
+					<Button
+						variant="outline"
+						size="icon"
+						href={here}
+						onclick={pressed}
+						aria-label="Refresh"
+						aria-busy={busy}
+						disabled={busy}
+					>
+						<RotateCwIcon aria-hidden="true" class={busy ? 'motion-safe:animate-spin' : ''} />
+					</Button>
+				{/if}
+				{#if data.canProbe}
+					<Button variant="outline" href="/probe" data-drawer={PROBE_TITLE}>Send probe</Button>
+				{/if}
+			{/snippet}
+		</PageHeader>
+		{#if !forbidden}
+			<p class="text-(length:--font-size-secondary) text-muted-foreground" data-testid="shows">
+				{shows}
+				<!-- Always rendered: a live region that appears together with its text is not announced. -->
+				<span role="status" class="font-(--control-weight) text-foreground">{failed?.text}</span>
+			</p>
 		{/if}
 	</div>
+	{#if forbidden}
+		<ApiError reason="forbidden" what="the overview" retryHref={here} />
+	{:else}
+		{#if data.overview.ok}<PauseAlert providers={data.overview.data.providers} />{/if}
+		<ListControls filters={data.filters} facets={data.facets} bind:editing />
+		{#if !data.stats.ok && !data.overview.ok}
+			<ApiError reason={data.stats.reason} what="the overview" retryHref={here} />
+		{/if}
+	{/if}
 	{#if data.stats.ok || data.overview.ok}
-		<div class="flex min-w-0 flex-col gap-4.5">
+		<Page.Main>
 			{#if data.stats.ok}
 				<StatTiles totals={data.stats.data.totals} />
 				<OutcomeChart stats={data.stats.data} now={data.now} />
@@ -153,8 +150,8 @@
 				<ApiError reason={data.stats.reason} what="the totals" retryHref={here} />
 			{/if}
 			<Button variant="outline" href={messagesHref} class="self-start">View messages</Button>
-		</div>
-		<div class="flex min-w-0 flex-col gap-4.5">
+		</Page.Main>
+		<Page.Aside>
 			{#if data.overview.ok}
 				<ProviderUsage providers={data.overview.data.providers} />
 			{:else}
@@ -176,13 +173,8 @@
 					href={data.filters.errorType ? undefined : (app) => appHref(stats, app)}
 				/>
 			{/if}
-		</div>
+		</Page.Aside>
 	{/if}
-	<p
-		class="text-(length:--font-size-meta) wrap-anywhere text-muted-foreground xl:col-span-2"
-	>
-		Signed in as {data.user.username}
-	</p>
-</div>
+</Page.Root>
 
 <DrawerHost routes={forms} />
