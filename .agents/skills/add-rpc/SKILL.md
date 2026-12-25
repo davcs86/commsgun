@@ -18,7 +18,8 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
   signed-in person, no permission) or `{service: true}` (the tenant's internal caller only). A method without one
   fails code generation.
 - Bound every request field with protovalidate rules (`buf.validate.field`); the chain refuses an invalid request
-  with `invalid_argument` before the method runs. Never re-check them in the method.
+  before the method runs, as `rpc.Refuse` would with the name `invalid_argument` and the field's path. The validator's
+  text is in the `BadRequest` detail, for developers. Never re-check them in the method.
 - Changes are additive: add methods, messages and fields; never renumber, rename or remove one. CI runs
   `buf breaking` against the base branch. A breaking change is a new `v2` package.
 - Never check permissions in the method and never write a second handler for the same operation: the chain decided.

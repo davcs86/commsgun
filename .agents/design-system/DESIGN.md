@@ -540,7 +540,8 @@ a connection" and, where the device's storage does not open, "This screen can’
    and keeps both, "5 Jan 2028, 09:37". A day at the head of a list is "Today", "Yesterday", "Tomorrow", or its date.
    The clock has 24 hours, and no seconds unless the seconds are the point. A time is in the zone of its reader, or in
    that of its subject; where that is not the reader's, one line on the page names it: "Times are in
-   America/Los_Angeles". Without JavaScript the reader's zone is not known: the times are in UTC and the line says so.
+   America/Los_Angeles". Two names whose clocks agree are one zone, "Asia/Kolkata" and "Asia/Calcutta" _(kit 1.10.0)_.
+   Without JavaScript the reader's zone is not known: the times are in UTC and the line says so.
    The functions are `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package; no screen
    formats a date by itself.
    A `Chart` uses them for its points, and keeps the clock however long ago, "22 Dec 2025, 09:37", or the points of a

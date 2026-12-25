@@ -178,6 +178,23 @@ describe('the overview page', () => {
 		expect(text).not.toContain('Couldn’t load');
 	});
 
+	it('an app and an error type of the address that no message has stay chosen in the filters', () => {
+		const choices = (query: string) => {
+			const stats = { ok: true, data: emptyStats() };
+			const data = { filters: filters(query), stats, overview: up, facets, canProbe: false };
+			return elements(page(`/?${query}`, data), 'option');
+		};
+		const chosen = (query: string) =>
+			choices(query)
+				.filter((o) => 'selected' in o)
+				.map((o) => o.value);
+		expect(chosen('range=1h&app=gone&error_type=old')).toEqual(['', 'gone', '', 'old']);
+		expect(chosen('range=1h&app=homelab&error_type=timeout')).toEqual(['', 'homelab', '', 'timeout']);
+		const all = choices('range=1h').length;
+		expect(choices('range=1h&app=homelab&error_type=timeout')).toHaveLength(all);
+		expect(choices('range=1h&app=gone&error_type=old')).toHaveLength(all + 2);
+	});
+
 	it('with one section down names it, and the other still renders', () => {
 		const base = { filters: filters('range=1h'), facets, canProbe: true };
 		const noStats = page('/?range=1h', { ...base, stats: down, overview: up });

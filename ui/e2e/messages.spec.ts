@@ -147,6 +147,7 @@ test('a long recipient and an error take two lines each, with the channel on the
 test('the state has a row of its own, that Filters does not count and Clear leaves alone', async ({
 	page
 }) => {
+	record({ recipient: `${tag()}@example.test`, state: 'failed', createdAt: Date.now() - 60_000 });
 	await page.goto('/messages?range=7d&app=app');
 	await expect(states(page).getByRole('link', { name: 'Any state' })).toHaveAttribute(
 		'aria-current',
@@ -160,12 +161,24 @@ test('the state has a row of its own, that Filters does not count and Clear leav
 	await sheet.getByLabel('Sender').fill('nobody');
 	await sheet.getByRole('button', { name: 'Apply' }).click();
 	await expect(page).toHaveURL('/messages?range=7d&state=failed&app=app&sender=nobody');
+	await expect(sheet).toBeHidden();
 	await page.getByRole('link', { name: 'Clear', exact: true }).click();
 	await expect(page).toHaveURL('/messages?range=7d&state=failed');
 	await expect(states(page).getByRole('link', { name: 'Failed' })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
+});
+
+test('Apply keeps an app and an error type of the address that no message has', async ({ page }) => {
+	const app = `gone-${tag()}`;
+	await page.goto(`/messages?range=7d&app=${app}&error_type=gone`);
+	const sheet = await openSheet(page, 'Filters');
+	await expect(sheet.getByLabel('Subscriber app')).toHaveValue(app);
+	await expect(sheet.getByLabel('Error type')).toHaveValue('gone');
+	await sheet.getByLabel('Sender').fill('nobody');
+	await sheet.getByRole('button', { name: 'Apply' }).click();
+	await expect(page).toHaveURL(`/messages?range=7d&app=${app}&error_type=gone&sender=nobody`);
 });
 
 // Two messages of one UTC day three hours apart: midnight in New York is between the first two, in Tokyo the others.

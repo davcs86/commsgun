@@ -20,7 +20,8 @@
 		children: Snippet;
 	} = $props();
 
-	// The answer of the last preload is dropped once the sheet is open. Nothing is loaded by it.
+	// The kit drops a sheet's kept answer as it opens since 1.10.0, but not while a load of the page is owed: this
+	// covers that.
 	$effect(() => {
 		if ((page.state as { drawer?: unknown }).drawer) void invalidate(() => false, true);
 	});

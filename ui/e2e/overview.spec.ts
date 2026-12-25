@@ -30,6 +30,7 @@ const chip = (page: Page, range: string) =>
 	page.getByRole('navigation', { name: 'Range' }).getByRole('link', { name: range, exact: true });
 const filters = (page: Page) => page.getByTestId('filters');
 const active = (page: Page) => page.getByRole('navigation', { name: 'Active filters' });
+/** Each request for the page's data. A reload is two: the kit asks whether they come, then SvelteKit loads them. */
 const dataRequests = (page: Page) => {
 	const seen: string[] = [];
 	page.on('request', (r) => {
@@ -267,7 +268,7 @@ test.describe('in Mexico City', () => {
 		await expect(sheet).toBeHidden();
 		const seen = dataRequests(page);
 		await page.clock.runFor(30_000);
-		await expect.poll(() => seen.length).toBe(1);
+		await expect.poll(() => seen.length).toBe(2);
 		await openSheet(page, 'Custom range');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-12T08:00');
 		await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-11-12T20:30');
@@ -434,14 +435,14 @@ test('auto-refresh reloads the data every 30 s only while the tab is visible', a
 	const seen = dataRequests(page);
 
 	await page.clock.runFor(30_000);
-	await expect.poll(() => seen.length).toBe(1);
+	await expect.poll(() => seen.length).toBe(2);
 
 	await page.evaluate(() => {
 		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
 	});
 	await page.clock.runFor(30_000);
 	await page.waitForTimeout(500);
-	expect(seen).toHaveLength(1);
+	expect(seen).toHaveLength(2);
 	await page.evaluate(() => {
 		Object.defineProperty(document, 'visibilityState', {
 			configurable: true,
@@ -449,7 +450,29 @@ test('auto-refresh reloads the data every 30 s only while the tab is visible', a
 		});
 	});
 	await page.clock.runFor(30_000);
-	await expect.poll(() => seen.length).toBe(2);
+	await expect.poll(() => seen.length).toBe(4);
+});
+
+test('a reload brings the new numbers, and leaves the focus and the scroll position', async ({
+	page
+}) => {
+	const recipient = `${tag()}@example.test`;
+	const fail = () => record({ recipient, state: 'failed', createdAt: Date.now() - 60_000 });
+	fail();
+	await page.clock.install();
+	await page.setViewportSize(viewport(390));
+	await page.goto(`/?range=7d&recipient=${recipient}`);
+	await page.waitForLoadState('networkidle');
+	const link = page.getByRole('link', { name: 'View messages' });
+	await link.focus();
+	await page.evaluate(() => scrollBy(0, 100));
+	const at = await page.evaluate(() => scrollY);
+	expect(at).toBeGreaterThan(0);
+	fail();
+	await page.clock.runFor(30_000);
+	await expect(tileValue(page, 'Failed')).toHaveText('2');
+	await expect(link).toBeFocused();
+	expect(await page.evaluate(() => scrollY)).toBe(at);
 });
 
 test('an open filter sheet keeps its choices and holds the refresh', async ({ page }) => {
@@ -485,7 +508,7 @@ throughEdge('Refresh reloads the data, and is busy until the answer is here', as
 	await expect.poll(() => check.asked).toBe(1);
 	expect(seen).toEqual([]);
 	check.release();
-	await expect.poll(() => seen.length).toBe(1);
+	await expect.poll(() => seen.length).toBe(2);
 	await expect(refresh).toHaveAttribute('aria-busy', 'false');
 	expect(check.asked).toBe(1);
 	await expect(page).toHaveURL('/');
@@ -509,6 +532,48 @@ throughEdge('a sheet that opens while a refresh waits for its answer stays open'
 	await expect(refresh).toHaveAttribute('aria-busy', 'false');
 	await expect(filters(page).getByLabel('Sender')).toHaveValue('alerts');
 	expect(seen).toEqual([]);
+});
+
+for (const [part, holds] of [
+	['asks for its data', () => true],
+	['loads its data', (url: URL) => url.searchParams.has('x-sveltekit-invalidated')]
+] as const) {
+	test(`Send probe opens its form at once while the overview ${part}`, async ({ page }) => {
+		const recipient = `${tag()}@example.test`;
+		await page.goto(`/?recipient=${recipient}`);
+		await page.waitForLoadState('networkidle');
+		let release = () => {};
+		const held = new Promise<void>((done) => (release = done));
+		let waiting = 0;
+		await page.route(
+			(url) => url.pathname === '/__data.json' && holds(url),
+			async (route) => {
+				waiting++;
+				await held;
+				// The page may have given the request up.
+				await route.continue().catch(() => {});
+			}
+		);
+		await page.getByRole('link', { name: 'Refresh' }).click();
+		await expect.poll(() => waiting).toBe(1);
+		await page.getByRole('main').getByRole('link', { name: 'Send probe' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Send probe' });
+		await expect(sheet).toBeVisible({ timeout: 2000 });
+		record({ recipient, state: 'failed', createdAt: Date.now() - 60_000 });
+		release();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		// The reload that the sheet held up is made up for.
+		await expect(tileValue(page, 'Failed')).toHaveText('1');
+	});
+}
+
+test('a reload after the session has ended leads to sign-in', async ({ page, context }) => {
+	await page.goto('/?range=7d');
+	await page.waitForLoadState('networkidle');
+	await context.clearCookies();
+	await page.getByRole('link', { name: 'Refresh' }).click();
+	await expect(page).toHaveURL(`/login?next=${encodeURIComponent('/?range=7d')}`);
 });
 
 test('without a connection the numbers stay, and the page says how old they are', async ({
