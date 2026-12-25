@@ -147,6 +147,7 @@ test('a long recipient and an error take two lines each, with the channel on the
 test('the state has a row of its own, that Filters does not count and Clear leaves alone', async ({
 	page
 }) => {
+	record({ recipient: `${tag()}@example.test`, state: 'failed', createdAt: Date.now() - 60_000 });
 	await page.goto('/messages?range=7d&app=app');
 	await expect(states(page).getByRole('link', { name: 'Any state' })).toHaveAttribute(
 		'aria-current',
