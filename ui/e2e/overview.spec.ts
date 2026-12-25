@@ -558,6 +558,31 @@ test('View messages carries the current filters', async ({ page }) => {
 	);
 });
 
+// A scroll that begins on a link touches it: an answer fetched then would still be shown hours later.
+test('a link that was only touched before opens with what is true now', async ({ page }) => {
+	const t = tag();
+	const fail = () =>
+		record({
+			recipient: `${t}@example.test`,
+			state: 'failed',
+			createdAt: Date.now() - 60_000,
+			errorType: 'timeout'
+		});
+	fail();
+	await page.goto(`/?recipient=${t}`);
+	await page.waitForLoadState('networkidle');
+	const link = page.getByRole('link', { name: 'View messages' });
+	const early = page
+		.waitForResponse((r) => r.url().includes('/messages/__data.json'), { timeout: 1000 })
+		.catch(() => null);
+	await link.dispatchEvent('touchstart');
+	await early;
+	fail();
+	await link.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+	await expect(rows(page)).toHaveCount(2);
+});
+
 test('a range with no messages: zero tiles, an empty-chart sentence and no NaN', async ({
 	page
 }) => {

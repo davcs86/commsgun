@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { invalidate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { AppShell, type DrawerRoutes, type NavEntry } from '@hom3lab/tenant-kit-ui';
 
 	// The shell around every signed-in page (routes/(app)), drawn by the kit's layout. It is handed the app's name, the
@@ -17,6 +19,11 @@
 		user: { username: string; roles: string[] };
 		children: Snippet;
 	} = $props();
+
+	// The answer of the last preload is dropped once the sheet is open. Nothing is loaded by it.
+	$effect(() => {
+		if ((page.state as { drawer?: unknown }).drawer) void invalidate(() => false, true);
+	});
 </script>
 
 <AppShell {appName} {entries} {drawer}>

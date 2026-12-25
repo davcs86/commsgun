@@ -654,6 +654,15 @@ test.describe('with app ops', () => {
 		expect(new Set(keys).size).toBe(keys.length);
 	});
 
+	test('a sheet opened again asks the server again', async ({ page }) => {
+		await openProbe(page);
+		const asked = page.waitForResponse((r) => new URL(r.url()).pathname === '/probe/__data.json', {
+			timeout: 5000
+		});
+		await reopenProbe(page);
+		await asked;
+	});
+
 	test('a double click on Send probe opens one sheet, which one Back closes', async ({ page }) => {
 		await page.goto('/?range=7d');
 		await page.waitForLoadState('networkidle');
