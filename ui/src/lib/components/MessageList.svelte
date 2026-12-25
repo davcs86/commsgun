@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Table } from '@hom3lab/tenant-kit-ui';
-	import { byDay, clock } from '../time.js';
+	import { Table, clock } from '@hom3lab/tenant-kit-ui';
+	import { byDay } from '../time.js';
 	import { channelLabel, errorLabel, stateLabel, type Message } from '../types.js';
 	import { pageZone } from '../zone.svelte.js';
 	import DayRow from './DayRow.svelte';
@@ -30,7 +30,7 @@
 	const error = (m: Message) =>
 		m.errorType && m.errorType !== m.state ? errorLabel(m.errorType) : '';
 	const appAndError = (m: Message) => [m.app, error(m)].filter(Boolean).join(' · ');
-	const clockOnly = (d: Date, _now: Date, timeZone?: string) => clock(d, timeZone);
+	const clockOnly = (d: Date, _now: Date, zone: string) => clock(d, zone);
 </script>
 
 <!-- A long address breaks before its domain. Not hidden, the break is a space in the link's name. -->

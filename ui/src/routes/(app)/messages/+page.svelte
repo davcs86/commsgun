@@ -12,6 +12,7 @@
 		rangeText,
 		toSearchParams
 	} from '../../../lib/filters.js';
+	import { inSentence } from '../../../lib/time.js';
 	import { pageZone } from '../../../lib/zone.svelte.js';
 
 	let { data } = $props();
@@ -29,7 +30,7 @@
 	const forbidden = $derived(!data.messages.ok && data.messages.reason === 'forbidden');
 	const created = $derived(
 		data.filters.range === 'custom'
-			? `from ${rangeText(data.filters, data.now, zone.current)}`
+			? `from ${inSentence(rangeText(data.filters, data.now, zone.current))}`
 			: `in the last ${QUICK_RANGE_TEXT[data.filters.range]}`
 	);
 	const filtered = $derived(activeFilters(data.filters).length > 0);

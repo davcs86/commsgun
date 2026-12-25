@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert } from '@hom3lab/tenant-kit-ui';
-	import { when } from '../time.js';
+	import { atTime } from '../time.js';
 	import { channelLabel, errorLabel, type Attempt, type Message } from '../types.js';
 	import { pageZone } from '../zone.svelte.js';
 
@@ -9,7 +9,7 @@
 		$props();
 
 	const zone = pageZone();
-	const at = (iso: string | null) => (iso ? ` ${when(new Date(iso), now, zone.current)}` : '');
+	const at = (iso: string | null) => (iso ? ` ${atTime(new Date(iso), now, zone.current)}` : '');
 	const last = $derived(attempts.reduce<Attempt | null>((a, b) => (a && a.n > b.n ? a : b), null));
 
 	type Told = { lead: string; text?: string; provider?: string; final: boolean };

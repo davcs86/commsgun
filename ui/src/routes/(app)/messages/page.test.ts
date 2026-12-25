@@ -163,7 +163,7 @@ describe('the message list', () => {
 		expect(textOf(listed('/messages'))).toContain('Created in the last hour');
 		expect(
 			textOf(listed('/messages?from=2026-11-12T22:00:00Z&to=2026-11-13T01:30:00Z'))
-		).toContain('Created from 12 Nov, 22:00 to 13 Nov, 01:30');
+		).toContain('Created from yesterday 22:00 to today 01:30');
 	});
 
 	it('links each message with this list, its page included', () => {
@@ -219,7 +219,7 @@ describe('the message detail', () => {
 		);
 		const timeline = textOf(from(body, 'data-testid="timeline"'));
 		expect(timeline).toMatch(
-			/^Enqueued 13 Nov, 10:00:00 Sent 10:00:05 Delivered 10:01:00 Expires 14 Nov, 10:00:00 Times are in UTC /
+			/^Enqueued 10:00:00 Sent 10:00:05 Delivered 10:01:00 Expires 14 Nov, 10:00:00 Times are in UTC /
 		);
 	});
 
@@ -232,10 +232,10 @@ describe('the message detail', () => {
 			);
 		const nextAttemptAt = '2026-11-13T12:05:00.000Z';
 		expect(steps({ nextAttemptAt })).toBe(
-			'Enqueued 13 Nov, 10:00:00 Next attempt 12:05:00 Expires 14 Nov, 10:00:00'
+			'Enqueued 10:00:00 Next attempt 12:05:00 Expires 14 Nov, 10:00:00'
 		);
 		// A held message waits for a provider, and a time that has passed is no plan.
-		const without = 'Enqueued 13 Nov, 10:00:00 Expires 14 Nov, 10:00:00';
+		const without = 'Enqueued 10:00:00 Expires 14 Nov, 10:00:00';
 		expect(steps({ nextAttemptAt, holdReason: 'no_provider' })).toBe(without);
 		expect(steps({ nextAttemptAt: '2026-11-13T11:59:00.000Z' })).toBe(without);
 	});
@@ -274,7 +274,7 @@ describe('the message detail', () => {
 		]);
 		const text = textOf(from(body, 'reversed'));
 		expect(text).toMatch(
-			/^Attempt 3 · Accepted 13 Nov, 10:02:00 · 1 s accepted · HTTP 200 Attempt 2 · Provider unavailable 10:01:00 · 10 s retryable · provider_unavailable · HTTP 503 · server_error try later Attempt 1 · Provider unavailable 12 Nov, 10:00:01 · 180 ms /
+			/^Attempt 3 · Accepted 10:02:00 · 1 s accepted · HTTP 200 Attempt 2 · Provider unavailable 10:01:00 · 10 s retryable · provider_unavailable · HTTP 503 · server_error try later Attempt 1 · Provider unavailable Yesterday 10:00:01 · 180 ms /
 		);
 	});
 
@@ -365,6 +365,19 @@ describe('the alert above a message', () => {
 		);
 		expect(alert({ ...expired, attempts: 0 })?.text).toBe(
 			'Not sent in time. It expired at 10:07.'
+		);
+	});
+
+	it('of an earlier day says yesterday, or the date', () => {
+		const accepted = [attempt(1, ACCEPTED)];
+		const text = (m: Partial<Message>) => alert({ ...taken, ...m }, accepted)?.text;
+		const yesterday = '2026-11-12T10:07:00.000Z';
+		expect(text({ state: 'bounced', finalAt: yesterday })).toMatch(/^Bounced yesterday 10:07\. /);
+		expect(text({ state: 'complained', finalAt: yesterday })).toBe(
+			'The recipient marked this message as spam yesterday 10:07.'
+		);
+		expect(text({ state: 'complained', finalAt: '2026-11-11T10:07:00.000Z' })).toBe(
+			'The recipient marked this message as spam 11 Nov, 10:07.'
 		);
 	});
 

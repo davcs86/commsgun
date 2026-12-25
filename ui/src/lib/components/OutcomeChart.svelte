@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Card, Collapsible, Table } from '@hom3lab/tenant-kit-ui';
+	import { Card, Collapsible, Table, clock } from '@hom3lab/tenant-kit-ui';
 	import { DAY_SECONDS } from '../constants.js';
 	import { OUTCOMES, buckets, emptyText, type Bucket, type Outcome } from '../outcomes.js';
-	import { barText, bucketLabel, byDay, clock, dayTime, zoneName } from '../time.js';
+	import { barText, bucketLabel, byDay, dayTime, zoneName } from '../time.js';
 	import { STATE_LABELS, type Stats } from '../types.js';
 	import { pageZone } from '../zone.svelte.js';
 	import DayRow from './DayRow.svelte';

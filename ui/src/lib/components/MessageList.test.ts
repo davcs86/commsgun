@@ -35,10 +35,10 @@ describe('MessageList', () => {
 			message({ id: 'd', createdAt: '2025-11-12T23:59:00.000Z' })
 		]);
 		expect(elements(cards(body), 'h2')).toHaveLength(3);
-		expect(textOf(cards(body))).toMatch(/^Today .* 12 Nov Failed .* 12 Nov 2025 Failed /);
+		expect(textOf(cards(body))).toMatch(/^Today .* Yesterday Failed .* 12 Nov 2025 Failed /);
 		const groups = table(body).split('<tbody').slice(1).map(textOf);
 		expect(groups).toHaveLength(3);
-		expect(groups[1]).toContain('12 Nov');
+		expect(groups[1]).toContain('Yesterday');
 		expect(groups[1]).toContain('23:59');
 		// One heading per layout, three columns wide below 1280 px and six from there.
 		const heads = elements(table(body), 'th').filter((h) => h.scope === 'rowgroup');

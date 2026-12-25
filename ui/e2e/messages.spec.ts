@@ -317,8 +317,9 @@ test('a row opens the message with its attempts, timeline and details', async ({
 	await expect(field('Body size')).toHaveText(/^\d+ B$/);
 
 	await expect(page.getByTestId('timeline').getByRole('listitem')).toHaveText([
-		/Enqueued\s*\d+ \w{3}, \d{2}:\d{2}:\d{2}/,
-		/Sent\s*(\d+ \w{3}, )?\d{2}:\d{2}:\d{2}/,
+		// Just now; "Yesterday" and "Today" stand in it only where midnight has passed since.
+		/Enqueued\s*(Yesterday )?\d{2}:\d{2}:\d{2}/,
+		/Sent\s*(Today )?\d{2}:\d{2}:\d{2}/,
 		/Expires\s*\d+ \w{3}, \d{2}:\d{2}:\d{2}/
 	]);
 	const attempts = page.getByTestId('attempt');

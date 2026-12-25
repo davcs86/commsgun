@@ -5,7 +5,7 @@ import {
 	RANGE_SECONDS,
 	TEXT_FILTER_MAX_BYTES
 } from './constants.js';
-import { clock, dayTime, sameDay } from './time.js';
+import { inSentence, stamps } from './time.js';
 import { CHANNELS, STATES, type Channel, type State } from './types.js';
 
 export const RANGES = ['1h', '3h', '6h', '12h', '24h', '3d', '7d', '14d', '30d'] as const;
@@ -134,13 +134,11 @@ export const QUICK_RANGE_TEXT: Record<RangeKey, string> = {
 	'30d': '30 days'
 };
 
-/** The range in words: "Last hour", or both ends of a custom one, in timeZone (undefined: the runtime's). */
-export function rangeText(f: Filters, now: Date, timeZone?: string): string {
+/** The range in words: "Last hour", or both ends of a custom one, in zone. */
+export function rangeText(f: Filters, now: Date, zone: string): string {
 	if (f.range !== 'custom') return `Last ${QUICK_RANGE_TEXT[f.range]}`;
-	const to = sameDay(f.from, f.to, timeZone)
-		? clock(f.to, timeZone)
-		: dayTime(f.to, now, timeZone);
-	return `${dayTime(f.from, now, timeZone)} to ${to}`;
+	const [from, to] = stamps([f.from, f.to], now, zone, false);
+	return `${from} to ${inSentence(to)}`;
 }
 
 const LIST_PARAMS = [

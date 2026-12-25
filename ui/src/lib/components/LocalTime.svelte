@@ -5,7 +5,7 @@
 	let {
 		iso,
 		format = shortTime
-	}: { iso: string; format?: (d: Date, now: Date, timeZone?: string) => string } = $props();
+	}: { iso: string; format?: (d: Date, now: Date, zone: string) => string } = $props();
 
 	const zone = pageZone();
 	const date = $derived(new Date(iso));
