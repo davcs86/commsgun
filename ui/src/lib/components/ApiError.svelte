@@ -43,7 +43,7 @@
 {:else}
 	<Alert.Root variant="destructive">
 		<Alert.Description>
-			<strong>Couldn't load {what}.</strong>
+			<strong>Couldn’t load {what}.</strong>
 			{#if !refusedPage}Try again in a moment.{/if}
 			<div>
 				{#if refusedPage && newestHref}

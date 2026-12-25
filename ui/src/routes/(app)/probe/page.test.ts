@@ -67,7 +67,7 @@ describe('the probe page', () => {
 	it('with the choices down says that they are missing, with Try again, and offers no form', () => {
 		const body = page({ ok: false, reason: 'unavailable' });
 		expect(textOf(body)).toContain(
-			"Couldn't load the choices. Try again in a moment. Try again"
+			'Couldn’t load the choices. Try again in a moment. Try again'
 		);
 		expect(elements(body, 'a')).toContainEqual(expect.objectContaining({ href: '/probe' }));
 		expect(body).not.toContain('action="/probe"');
@@ -83,21 +83,21 @@ describe('the probe page', () => {
 	it('a send the API did not answer says so, and the form stays to send again', () => {
 		const text = answered({ kind: 'unavailable' });
 		expect(text).toContain(
-			"Couldn't send. Something went wrong on our side and this wasn't sent. Try again in a moment. Sends a fixed"
+			'Couldn’t send. Something went wrong on our side and this wasn’t sent. Try again in a moment. Sends a fixed'
 		);
 		expect(text).toMatch(/ Send Cancel$/);
 	});
 
 	it('an app without a default sender is reported', () => {
 		expect(answered({ kind: 'invalid', field: 'from' })).toContain(
-			"Couldn't send. App ops has no default sender configured."
+			'Couldn’t send. App ops has no default sender configured.'
 		);
 	});
 
 	it('a probe that was sent has Close where Cancel was; without JavaScript Send stays, for another one', () => {
 		const text = answered({ kind: 'queued', messageId: 'm-1', held: false });
 		expect(text).toMatch(/ Probe queued\. View message Send Close$/);
-		expect(text).not.toContain("Couldn't send");
+		expect(text).not.toContain('Couldn’t send');
 	});
 
 	it('a probe without an answer is in the form of the next try, and of no other page', () => {
@@ -226,7 +226,7 @@ describe('the probe server', () => {
 		const refused = async (more = {}) => ((await post(more)) as { data: unknown }).data;
 		expect(await refused()).toMatchObject({ lost: false });
 		expect(textOf(page(OPS, await refused({ lost: form.to })))).toContain(
-			"Couldn't send again. Something went wrong on our side. Try again in a moment. It may have been sent the first time."
+			'Couldn’t send again. Something went wrong on our side. Try again in a moment. It may have been sent the first time.'
 		);
 	});
 

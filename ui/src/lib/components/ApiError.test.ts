@@ -12,7 +12,7 @@ describe('ApiError', () => {
 		'%s is an alert that names what is missing, with Try again to the same page',
 		(reason) => {
 			const body = html(reason, { retryHref: '/messages?range=7d&cursor=c1' });
-			expect(textOf(body)).toBe("Couldn't load the messages. Try again in a moment. Try again");
+			expect(textOf(body)).toBe('Couldn’t load the messages. Try again in a moment. Try again');
 			expect(elements(body, 'div')[0]).toMatchObject({ role: 'alert' });
 			expect(elements(body, 'a')).toEqual([
 				expect.objectContaining({ href: '/messages?range=7d&amp;cursor=c1' })
@@ -22,7 +22,7 @@ describe('ApiError', () => {
 
 	it('a page the API refuses leads to the newest one: the same request would fail again', () => {
 		const body = html('invalid', { newestHref: '/messages?range=7d' });
-		expect(textOf(body)).toBe("Couldn't load the messages. Newest");
+		expect(textOf(body)).toBe('Couldn’t load the messages. Newest');
 		expect(elements(body, 'a')).toEqual([expect.objectContaining({ href: '/messages?range=7d' })]);
 		// Without another page to go to it is a failure like any other.
 		expect(textOf(html('invalid'))).toContain('Try again');

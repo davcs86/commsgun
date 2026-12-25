@@ -224,7 +224,7 @@ test.describe('with app ops', () => {
 			.evaluate((el: HTMLInputElement) => (el.value = 'other'));
 		await send(page).click();
 		await expect(alert(page)).toHaveText(
-			"Couldn't send. The configuration changed. Options were reloaded; check them and send again."
+			'Couldn’t send. The configuration changed. Options were reloaded; check them and send again.'
 		);
 		await expect(status(page)).toHaveText('');
 		await expect(sheet(page).locator('input[name="provider_email"]')).toHaveValue('fake');
@@ -240,7 +240,7 @@ test.describe('with app ops', () => {
 			.evaluate((el: HTMLInputElement) => (el.value = 'other'));
 		await send(page).click();
 		await expect(alert(page)).toHaveText(
-			"Couldn't send. The configuration changed. Options were reloaded; check them and send again."
+			'Couldn’t send. The configuration changed. Options were reloaded; check them and send again.'
 		);
 		await expect(status(page)).toHaveText('');
 		await send(page).click();
@@ -258,7 +258,7 @@ test.describe('with app ops', () => {
 		await context.setOffline(true);
 		await send(page).click();
 		await expect(alert(page)).toHaveText(
-			"Couldn't send. No connection, so this wasn't sent. Try again when you're back online."
+			'Couldn’t send. No connection, so this wasn’t sent. Try again when you’re back online.'
 		);
 		await expect(send(page)).toBeFocused();
 		await context.setOffline(false);
@@ -396,7 +396,7 @@ test.describe('with app ops', () => {
 		await context.setOffline(true);
 		await send(page).click();
 		const again =
-			"Couldn't send again. No connection. Try again when you're back online. It may have been sent the first time.";
+			'Couldn’t send again. No connection. Try again when you’re back online. It may have been sent the first time.';
 		await expect(alert(page)).toHaveText(again);
 		await context.setOffline(false);
 		await reopenProbe(page);
@@ -548,7 +548,7 @@ test.describe('with app ops', () => {
 		await endSession(page);
 		await send(page).click();
 		await expect(alert(page)).toContainText(
-			"Couldn't send. You've been signed out, so this wasn't sent. Sign in, then send again."
+			'Couldn’t send. You’ve been signed out, so this wasn’t sent. Sign in, then send again.'
 		);
 		// A new tab, so what was typed stays here.
 		await expect(alert(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
@@ -560,7 +560,7 @@ test.describe('with app ops', () => {
 		await signInUnder(page, member);
 		await send(page).click();
 		await expect(alert(page)).toContainText(
-			"Couldn't send. Someone else is signed in on this device."
+			'Couldn’t send. Someone else is signed in on this device.'
 		);
 		await expect(alert(page).getByRole('button', { name: 'Reload' })).toBeVisible();
 
@@ -616,7 +616,7 @@ test.describe('with app ops', () => {
 
 		(await leave('other')).release();
 		await expect(toast(page)).toHaveText(
-			"Couldn't send. The configuration changed. Options were reloaded; check them and send again."
+			'Couldn’t send. The configuration changed. Options were reloaded; check them and send again.'
 		);
 
 		const lost = await leave();
@@ -769,7 +769,7 @@ test.describe('with app ops', () => {
 			await destination(page).fill(`+1555${Math.floor(1e6 + Math.random() * 8e6)}`);
 			await send(page).click();
 			await expect(alert(page)).toContainText(
-				/Couldn't send\.\s+The ops per-minute limit is reached\.\s+Try again in \d+ s\./,
+				/Couldn’t send\.\s+The ops per-minute limit is reached\.\s+Try again in \d+ s\./,
 				{ timeout: 2000 }
 			);
 		}).toPass({ timeout: 30_000 });

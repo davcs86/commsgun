@@ -99,7 +99,7 @@ describe('the message list with its API down', () => {
 		const body = listPage('/messages?range=7d&app=homelab', { messages: down, facets: down });
 		const text = textOf(body);
 		expect(text).toContain('Messages Created in the last 7 days');
-		expect(text).toContain("Couldn't load the messages. Try again in a moment. Try again");
+		expect(text).toContain('Couldn’t load the messages. Try again in a moment. Try again');
 		expect(elements(body, 'a')).toContainEqual(
 			expect.objectContaining({ href: '/messages?range=7d&amp;app=homelab' })
 		);
@@ -196,7 +196,7 @@ describe('the message detail', () => {
 		expect(data.detail).toEqual(down);
 
 		const body = detailPage('/messages/msg-0001', data);
-		expect(textOf(body)).toContain("Message Couldn't load the message. Try again in a moment.");
+		expect(textOf(body)).toContain('Message Couldn’t load the message. Try again in a moment.');
 		expect(elements(body, 'a')).toContainEqual(
 			expect.objectContaining({ href: '/messages/msg-0001' })
 		);

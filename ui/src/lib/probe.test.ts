@@ -168,8 +168,8 @@ describe('failedProbe', () => {
 });
 
 describe('probeFailure', () => {
-	const NOT_SENT = "Couldn't send.";
-	const SERVER = "Something went wrong on our side and this wasn't sent. Try again in a moment.";
+	const NOT_SENT = 'Couldn’t send.';
+	const SERVER = 'Something went wrong on our side and this wasn’t sent. Try again in a moment.';
 	it.each<[ProbeResult, string, string]>([
 		[
 			{ kind: 'rate_limited', window: 'minute', retryAfterSeconds: 42 },
@@ -193,7 +193,7 @@ describe('probeFailure', () => {
 		[
 			{ kind: 'offline' },
 			NOT_SENT,
-			"No connection, so this wasn't sent. Try again when you're back online."
+			'No connection, so this wasn’t sent. Try again when you’re back online.'
 		],
 		[{ kind: 'no_answer' }, 'No answer.', 'This may not be sent. Send again.']
 	])('%j', (result, title, sentence) => {
@@ -216,14 +216,14 @@ describe('probeFailure', () => {
 		[{ kind: 'invalid', field: 'from' }, 'App ops has no default sender configured.'],
 		[{ kind: 'unavailable' }, 'Something went wrong on our side. Try again in a moment.'],
 		[{ kind: 'error' }, 'Something went wrong on our side. Try again in a moment.'],
-		[{ kind: 'offline' }, "No connection. Try again when you're back online."],
-		[{ kind: 'signed_out' }, "You've been signed out. Sign in, then send again."],
+		[{ kind: 'offline' }, 'No connection. Try again when you’re back online.'],
+		[{ kind: 'signed_out' }, 'You’ve been signed out. Sign in, then send again.'],
 		[{ kind: 'someone_else' }, 'Someone else is signed in on this device.']
 	])('after a try without an answer never says that it was not sent: %j', (result, reason) => {
 		const first = probeFailure(result, 'ops', false);
 		expect(probeFailure(result, 'ops', true)).toEqual({
 			...first,
-			title: "Couldn't send again.",
+			title: 'Couldn’t send again.',
 			sentence: `${reason} It may have been sent the first time.`
 		});
 	});
@@ -237,7 +237,7 @@ describe('probeFailure', () => {
 		expect(probeFailure({ kind: 'signed_out' }, 'ops', false)).toEqual({
 			outcome: 'signed-out',
 			title: NOT_SENT,
-			sentence: "You've been signed out, so this wasn't sent. Sign in, then send again.",
+			sentence: 'You’ve been signed out, so this wasn’t sent. Sign in, then send again.',
 			offer: 'sign-in'
 		});
 		expect(probeFailure({ kind: 'someone_else' }, 'ops', false)).toEqual({

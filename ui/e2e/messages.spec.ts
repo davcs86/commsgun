@@ -263,7 +263,7 @@ test('Older loads the next page with its cursor and is gone on the last page', a
 test('a page the API refuses leads to the newest one, not to a 500', async ({ page }) => {
 	const response = await page.goto('/messages?range=7d&cursor=garbage');
 	expect(response?.status()).toBe(200);
-	await expect(page.getByRole('alert')).toContainText("Couldn't load the messages.");
+	await expect(page.getByRole('alert')).toContainText('Couldn’t load the messages.');
 	await page.getByRole('link', { name: 'Newest' }).first().click();
 	await expect(page).toHaveURL('/messages?range=7d');
 	await expect(page.getByRole('alert')).toHaveCount(0);
