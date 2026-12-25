@@ -160,6 +160,7 @@ test('the state has a row of its own, that Filters does not count and Clear leav
 	await sheet.getByLabel('Sender').fill('nobody');
 	await sheet.getByRole('button', { name: 'Apply' }).click();
 	await expect(page).toHaveURL('/messages?range=7d&state=failed&app=app&sender=nobody');
+	await expect(sheet).toBeHidden();
 	await page.getByRole('link', { name: 'Clear', exact: true }).click();
 	await expect(page).toHaveURL('/messages?range=7d&state=failed');
 	await expect(states(page).getByRole('link', { name: 'Failed' })).toHaveAttribute(
