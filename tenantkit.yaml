@@ -1,4 +1,4 @@
-kit: v1.9.0
+kit: v1.10.0
 name: commsgun
 repository: github.com/davcs86/commsgun
 image: {registry: ghcr.io/davcs86, repositories: {api: ghcr.io/davcs86/commsgun-api, ui: ghcr.io/davcs86/commsgun-ui}}
@@ -16,4 +16,3 @@ store_options: {secure_delete: true}
 audit: {usernames: hashed}
 directory: {ldap: true}
 ui: {token_screen: false}
-codegen_digest: sha256:46f728d740106dfbf9a3e20e3a3c909c785ef66edc47f6c834629c301daa20f7

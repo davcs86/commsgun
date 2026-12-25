@@ -167,7 +167,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    store (key path, indexes) and raise `version`; `migrate(db, from)` runs in the upgrade. `names` gives the sync
    sheet's words for the method; a method without one shows its procedure. `refusals` gives its sentence for each
    refusal of the method, by the name `rpc.Refuse` has: "This couldn’t be saved to your account: {sentence}.", so that
-   the person can decide whether to discard their work; one without a sentence shows its name. `applied` runs, for each
+   the person can decide whether to discard their work; one without a sentence shows its name. A request that breaks a
+   rule of the contract has the name `invalid_argument`. `applied` runs, for each
    entry of that procedure the server applied, in the transaction that deletes the entry (`lib/offline/client.ts` registers each
    before the outbox starts): reconcile or prune the local row there, now that the server has it. A handler that
    throws keeps the entry and counts as a server error.

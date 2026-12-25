@@ -52,7 +52,7 @@ The kit's parts:
   _(kit 1.9.0)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
-  title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
+  title from the attribute, the page's data from `preloadData`, asked anew each time it opens _(kit 1.10.0)_ (`DrawerState`, `DrawerLoader`). A `[param]` segment
   matches one path segment and a `(group)` none; a `[param=matcher]` segment matches one the matcher takes, passed as
   `drawerRoutes(pages, { matchers: { name: match } })` from `src/params/<name>.ts` (`DrawerRoutesOptions`,
   `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.

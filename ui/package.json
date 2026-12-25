@@ -16,8 +16,8 @@
 	"devDependencies": {
 		"@axe-core/playwright": "4.14.0",
 		"@bufbuild/protobuf": "2.17.0",
-		"@hom3lab/tenant-kit-server": "1.9.0",
-		"@hom3lab/tenant-kit-ui": "1.9.0",
+		"@hom3lab/tenant-kit-server": "1.10.0",
+		"@hom3lab/tenant-kit-ui": "1.10.0",
 		"@lucide/svelte": "1.75.0",
 		"@playwright/test": "1.65.1",
 		"@sveltejs/adapter-node": "6.0.4",
