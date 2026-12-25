@@ -9,6 +9,7 @@
 		Page,
 		PageHeader,
 		drawerRoutes,
+		loadAgain,
 		type DrawerState
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
@@ -71,20 +72,23 @@
 	// A reload that fails replaces the page with the error page, so the connection and the session are tried first.
 	async function reload() {
 		const loaded = data.now;
-		const text = await unreachable();
-		if (text) trouble = { loaded, checked: new Date(), text };
-		// A reload closes a sheet, and by now one may be open, here or on the page the person went to.
-		else if (!left && !editing && !sheet) await invalidateAll();
+		const account = await tryAccount();
+		if (typeof account === 'string') trouble = { loaded, checked: new Date(), text: account };
+		// By now the person may be editing, or gone. loadAgain() does nothing once the session has ended: the plain
+		// reload leads to sign-in.
+		else if (!left && !editing && !sheet)
+			await (account.redirected ? invalidateAll() : loadAgain());
 	}
 
-	async function unreachable(): Promise<string | null> {
+	/** The answer of a page that needs the session, or why there is none. */
+	async function tryAccount(): Promise<Response | string> {
 		try {
 			const res = await fetch('/account', {
 				method: 'HEAD',
 				cache: 'no-store',
 				signal: AbortSignal.timeout(CONNECTION_TIMEOUT_MS)
 			});
-			return res.status >= 500 ? 'The server is not responding.' : null;
+			return res.status >= 500 ? 'The server is not responding.' : res;
 		} catch {
 			return 'No connection.';
 		}
