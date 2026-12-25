@@ -1,7 +1,10 @@
 # Roles and the permissions each holds: commsgun's read and probe permissions, and the kit's
-# tenantkit_users:read and tenantkit_users:manage, which open user administration.
+# tenantkit_users:read and tenantkit_users:manage, which open user administration. The description says in one line
+# what the role allows, to the person who gives it.
 roles:
-  admin: [message:read, probe:send, tenantkit_users:read, tenantkit_users:manage]
+  admin:
+    description: Manages people, reads messages and sends probes
+    permissions: [message:read, probe:send, tenantkit_users:read, tenantkit_users:manage]
 # The class each SERVICE_KEYS entry names: app enqueues on 9200; smtp submits on 9203.
 service_classes:
   app: [message:enqueue]

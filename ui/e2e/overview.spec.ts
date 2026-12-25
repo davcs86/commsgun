@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	dayName,
 	enqueue,
@@ -558,6 +558,31 @@ test('View messages carries the current filters', async ({ page }) => {
 	);
 });
 
+// A scroll that begins on a link touches it: an answer fetched then would still be shown hours later.
+test('a link that was only touched before opens with what is true now', async ({ page }) => {
+	const t = tag();
+	const fail = () =>
+		record({
+			recipient: `${t}@example.test`,
+			state: 'failed',
+			createdAt: Date.now() - 60_000,
+			errorType: 'timeout'
+		});
+	fail();
+	await page.goto(`/?recipient=${t}`);
+	await page.waitForLoadState('networkidle');
+	const link = page.getByRole('link', { name: 'View messages' });
+	const early = page
+		.waitForResponse((r) => r.url().includes('/messages/__data.json'), { timeout: 1000 })
+		.catch(() => null);
+	await link.dispatchEvent('touchstart');
+	await early;
+	fail();
+	await link.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+	await expect(rows(page)).toHaveCount(2);
+});
+
 test('a range with no messages: zero tiles, an empty-chart sentence and no NaN', async ({
 	page
 }) => {
@@ -685,4 +710,26 @@ test('at 390 px the overview and its sheets keep the floor: 44 px targets, 12 px
 	}
 	await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 	expect(await sideways(page)).toBe(0);
+});
+
+test('at 360 px and 200 % text the days under the chart stay in its card', async ({ page }) => {
+	const t = tag();
+	record({ recipient: `${t}@example.test`, state: 'failed', createdAt: Date.now() - 60_000 });
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto(`/?range=24h&recipient=${t}`);
+	await page.evaluate(() => document.fonts.ready);
+	const chart = page.getByTestId('outcome-chart');
+	const days = chart.locator('[aria-hidden="true"] span', { hasText: /\d{2}:\d{2}$/ });
+	const [first, middle, last] = [days.nth(0), days.nth(1), days.nth(2)];
+	await expect(first).toHaveText(/^Yesterday /);
+	await expect(middle).toBeVisible();
+	await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+	const right = async (of: Locator) => {
+		const box = (await of.boundingBox())!;
+		return box.x + box.width;
+	};
+	expect(await right(last)).toBeLessThanOrEqual(await right(chart));
+	expect(await sideways(page)).toBe(0);
+	await expect(first).toBeVisible();
+	await expect(middle).toBeHidden();
 });

@@ -1,20 +1,31 @@
 // tenantkit: generated, do not edit
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { changer, endSession, member, ownAddress, signIn } from './env';
 
 test.describe(() => {
 	test.use({ extraHTTPHeaders: ownAddress('account: old password stops working') });
 
-	test('changing the password on /account replaces the old one', async ({ page }) => {
+	test('changing the password on /account replaces the old one', async ({ page, browser }) => {
 		const next = `${changer.password}-next`;
+		const other = await browser.newContext();
+		await signIn(await other.newPage(), changer);
 		await signIn(page, changer);
 		await page.goto('/account');
+		// An app may leave the list out.
+		const listed = readFileSync('src/lib/slots/account.ts', 'utf8').includes('devicesSection');
+		const devices = page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem');
+		if (listed) await expect(devices).toHaveCount(2);
 		await page.getByLabel('Current password').fill(changer.password);
 		await page.getByLabel('New password', { exact: true }).fill(next);
 		await page.getByLabel('Repeat the new password').fill(next);
 		await page.getByRole('button', { name: 'Change password' }).click();
 		await expect(page.getByText('Password changed')).toBeVisible();
 		await expect(page.getByLabel('Current password')).toHaveValue('');
+		// The change signed the other device out.
+		if (listed) await expect(devices).toHaveCount(1);
+		await expect(page.getByText('Password changed')).toBeVisible();
+		await other.close();
 
 		await endSession(page);
 		await page.goto('/login');

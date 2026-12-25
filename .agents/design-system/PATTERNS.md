@@ -14,7 +14,7 @@ of `DESIGN.md` §0.1.
 | Cannot open _(UX audit, 2026-12-23)_ | no answer, or a server error: the page stays and a toast says why, with Try again; a redirect, a 403 and a 404 are followed                                                                                              | the browser's or the app's error page                                                                   |
 | Fill                                 | fields validate on submit (never while typing); first refused field gets focus                                                                                                                                           | same, server-rendered messages                                                                          |
 | Refused                              | field messages + a form summary "Check the fields with a message."; one about no field stands where a failure does _(UX audit, 2026-12-23)_                                                                              | same, on the re-rendered page                                                                           |
-| Failed (offline/server)              | sheet or page stays, values kept, Alert "Couldn't save. {reason}" above the form until the next submit, in view at the top of what scrolls _(UX audit, 2026-12-23)_; same button retries, and stays where it was pressed | page re-renders with the Alert and the values                                                           |
+| Failed (offline/server)              | sheet or page stays, values kept, Alert "Couldn’t save. {reason}" above the form until the next submit, in view at the top of what scrolls _(UX audit, 2026-12-23)_; same button retries, and stays where it was pressed | page re-renders with the Alert and the values                                                           |
 | Saved                                | sheet closes, list refreshes in place, toast that names the result in the action's own words ("Item added", "Item deleted"; Undo where reversible)                                                                       | 303 redirect to the list, which says the same: `?saved=added`, a word from a fixed list, never the text |
 | Cancel                               | closes, no toast, focus returns to the trigger                                                                                                                                                                           | link back to the list                                                                                   |
 
@@ -32,7 +32,7 @@ The kit's parts:
   `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
-  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
+  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data (a list as one value for each entry), then
   refreshes and toasts `message` ("Undone"); an Undo without an answer has no Try again, which could undo twice _(UX audit, 2026-12-23)_. Without JavaScript the action redirects to a page that shows `UndoAlert`
   (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
@@ -48,6 +48,8 @@ The kit's parts:
   sheet kept open for the next one as well _(UX audit, 2026-12-23)_. An action of the page itself
   posts with `postAction(action, data)`, whose result `saveFailure` words, and calls `loadAgain()` after a stored change
   and after no answer, and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
+  A button whose second tap would store another entry awaits it, and is busy until the page shows the first
+  _(kit 1.9.0)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
@@ -106,7 +108,9 @@ Pages outside the shell (sign in, set password, 404, 503, 504) have their own co
 
 ## P7. Authentication
 
-Sign in (`LoginScreen`): one username field, one password field, one message for any wrong credential, username kept,
+Sign in (`LoginScreen`): one username field (`usernameLabel` names it where people sign in by something else, an
+email, and the kit's sentences then say that: "Enter your email", "Incorrect email or password"), one password field, then the app's own `options` where it has any
+("Remember me"; `ssoOptions` are those of the single sign-on form, over its button), one message for any wrong credential, username kept,
 password cleared, and kept when it was not the problem _(UX audit, 2026-12-23)_; rate limit message fixed; no show-password toggle, no forgot-password link. Set password (invite,
 reset, or an administrator's Reset password page): new + confirm (`SetPasswordForm`), at least `MIN_PASSWORD_LENGTH`
 characters (16 in the kit; the source's 12 is below the kit's identity floor), mismatch on the confirm field
@@ -131,10 +135,13 @@ Roles split what a person may do (in the source: a manager role, a contributor r
 separate surface). Controls that a role cannot use are not shown (not disabled), with a one-sentence explanation where
 the absence would confuse ("Ask a manager to add one."). The server enforces everything; the UI hides. In the kit:
 Users and Roles appear for a person whose roles grant `tenantkit_users:read`, and every change is checked by the API.
+A role says what it allows _(owner decision, 2026-12-24)_: an optional `description` of one line in
+`api/acl/roles.yaml`, shown under the role's name in the Roles sheet, in Add user and on the Roles page. A role without
+one shows its name alone.
 
 ## P11. Reference data and charts
 
-A chart always has its data table in a `Collapsible`, a one-line source with retrieval date, a neutral "not scored"
+A chart always has its data table in a `Collapsible`, a one-line source with retrieval date (`Chart`'s `source`), a neutral "not scored"
 reason for out-of-range values, and no judgement wording (DESIGN 9.5). Reference data never says a person is behind,
 late, normal or at risk.
 
@@ -184,7 +191,7 @@ of Account stays.
 
 For a tenant with `ui.offline`. A screen under the `(offline)` route group saves to the device first and sends later
 (`DESIGN.md` §8.2, second table; principle 4's exception for JavaScript). `SyncStatus` in the header (`COMPONENTS.md`
-§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `note`, `updateReady`, `updateHeld`, `onUpdate`), a sheet
+§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `refusals`, `unsent`, `note`, `updateReady`, `updateHeld`, `onUpdate`), a sheet
 titled "Sync", over the page the person is on _(UX audit, 2026-12-23)_; its own page, `/offline/sync`, shows the same.
 It opens with the focus on its title. Back closes it, as it closes a form sheet, and leaves the page under it as it was;
 another page closes it too _(UX audit, 2026-12-23)_.
@@ -192,15 +199,16 @@ another page closes it too _(UX audit, 2026-12-23)_.
 | Part                  | Content                                                                                                                                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Note                  | what the status said when it opened the sheet (`note`), the first line: a deferred sign-in's sentence _(UX audit, 2026-12-23)_                                                                                                                                                                                                                     |
+| The app's own         | what the app keeps on this device with no entry to send it, as the app says it (`unsent`: its `sentence`, and a link to its screen) _(kit 1.9.0)_                                                                                                                                                                                                  |
 | Waiting entry         | the display name from `names` (the method's own name in words, "Archive ride", when it has none _(UX audit, 2026-12-23)_) and its age; no actions                                                                                                                                                                                                  |
 | Group                 | entries that share a group, a state and a refusal are one row, and one in every count (the status, the question before signing out) _(UX audit, 2026-12-23)_; its actions act on all of them                                                                                                                                                       |
-| Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                                                                                                                                                                                                                                                        |
+| Refused entry         | the refused sentence of `DESIGN.md` §8.2, with the app's own sentence for the refusal from `refusals` _(owner decision, 2026-12-24)_, then "Discard" and "Copy details"                                                                                                                                                                            |
 | Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it                                                                                                                                                                                                                                     |
 | Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                                                                                                                                                                                                                                                            |
 | An update that waits  | while the screen runs something that a reload would end (`updateHeld`), the sentence of that screen in place of the button; without one of its own, "An update is ready. You can apply it when you are done here."; the same while a form of the page under the sheet holds something typed and not stored (`holdsTyped`) _(UX audit, 2026-12-23)_ |
 | Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted; while something waits, "Open the app with a connection to send them." under it _(UX audit, 2026-12-23)_                                                                                                                                            |
-| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn't read what is saved on this phone." with "Try again"                                                                                                                                                                                                                    |
-| Nothing to show       | "Nothing is waiting to be sent." (only after a successful read)                                                                                                                                                                                                                                                                                    |
+| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn’t read what is saved on this phone." with "Try again"                                                                                                                                                                                                                    |
+| Nothing to show       | "Nothing is waiting to be sent." (only after a successful read, and with nothing of the app's own)                                                                                                                                                                                                                                                 |
 
 - **Discard** asks first, in an `AlertDialog` (P2): the title names the change ("Discard Start ride?"), then "It is removed from
   this phone and will not be sent.", or for a group of N "N parts of it are removed …" _(UX audit, 2026-12-23)_, then
@@ -208,23 +216,28 @@ another page closes it too _(UX audit, 2026-12-23)_.
   It removes exactly the entries the row showed. Afterwards focus moves to the sheet's title. Nothing is dropped
   without the person.
 - **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
-  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button; a failed Discard or Try again says "Couldn't discard" or "Couldn't try again" the same way.
+  name and field. Never the request body. "Copied" or "Couldn’t copy" appears beside the button; a failed Discard or Try again says "Couldn’t discard" or "Couldn’t try again" the same way.
 - **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
 - **Update ready** is busy from the tap until the page reloads, which is at most 3 seconds: the page does not wait for a
   browser that holds the new version back, and offers "Update ready" again if it still waits. Until then the sheet stays
   open, so nothing is typed that the reload would lose; where the page is still there after it, closing the sheet calls
   the update off. Only a tap reloads _(UX audit, 2026-12-23)_.
-- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else, in the same centred
-  card _(UX audit, 2026-12-23)_; the sync page is one of them.
+- **Signing out** with something unsent asks first: "Sign out with unsent changes?", "N changes have not been sent to
+  your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
+  nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
+  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_.
+- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" in the same centred card
+  _(UX audit, 2026-12-23)_, and under it links to the app's screens outside the group that the person may open, and to
+  Account _(kit 1.9.0)_. The sync page is one of the group.
 - **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens
   work without a connection.", the screens as rows of 48 px with their icon and a chevron, and "Try again"; "Sign in needs
   a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This
-  screen can't open here" when the device's storage does not open, the reason in the words below and "Reload"
+  screen can’t open here" when the device's storage does not open, the reason in the words below and "Reload"
   _(UX audit, 2026-12-23)_.
   A list of the screens that work offline holds exactly those that the person signed in on this device may open. Where
   nobody has signed in, "You are offline" lists none and is "Sign in needs a connection" _(UX audit, 2026-12-23)_.
 - **The device's storage stopped** _(UX audit, 2026-12-23)_: the shell says why, with Reload: "This app was updated in
   another tab. Reload to keep saving on this device."; "You signed out in another tab. Reload to sign in."; "This phone
   has no room left for this app. Free some space, then reload."; and where the browser gives no other cause, "This
-  device's storage is not available to this app." The page says "Couldn't save." beside its form at every try, and no
+  device’s storage is not available to this app." The page says "Couldn’t save." beside its form at every try, and no
   cause, since the shell's alert may be out of view. The next save that works takes the shell's alert away.

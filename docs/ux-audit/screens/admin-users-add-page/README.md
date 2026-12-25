@@ -21,7 +21,7 @@
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | fixed |
 | minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | fixed |
 | minor | [CG-62](../../README.md#cg-62) Several outcomes are not told, or not like the rest | fixed |
-| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
+| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 

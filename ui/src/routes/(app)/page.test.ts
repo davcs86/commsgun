@@ -130,8 +130,8 @@ describe('the overview page', () => {
 			canProbe: true
 		});
 		const text = textOf(body);
-		expect(text).toContain("Couldn't load the overview. Try again in a moment. Try again");
-		expect(count(text, "Couldn't load")).toBe(1);
+		expect(text).toContain('Couldn’t load the overview. Try again in a moment. Try again');
+		expect(count(text, 'Couldn’t load')).toBe(1);
 		expect(tries(body)).toEqual([expect.objectContaining({ href: '/?range=1h' })]);
 		expect(text).not.toContain('updated');
 		expect(body).not.toContain('data-testid="stat-tiles"');
@@ -170,26 +170,26 @@ describe('the overview page', () => {
 		expect(field('app')).toEqual([expect.objectContaining({ value: 'homelab' })]);
 		expect(field('error_type')).toEqual([expect.objectContaining({ value: 'timeout' })]);
 		expect(inputs).toContainEqual({ type: 'hidden', name: 'range', value: '1h' });
-		expect(text).toContain("The list of apps couldn't be loaded. Type the name.");
+		expect(text).toContain('The list of apps couldn’t be loaded. Type the name.');
 		expect(text).toContain(
-			"The list of error types couldn't be loaded. Type the code, such as timeout."
+			'The list of error types couldn’t be loaded. Type the code, such as timeout.'
 		);
 		// The page itself has loaded: no section is missing.
-		expect(text).not.toContain("Couldn't load");
+		expect(text).not.toContain('Couldn’t load');
 	});
 
 	it('with one section down names it, and the other still renders', () => {
 		const base = { filters: filters('range=1h'), facets, canProbe: true };
 		const noStats = page('/?range=1h', { ...base, stats: down, overview: up });
-		expect(textOf(noStats)).toContain("Couldn't load the totals. Try again in a moment.");
-		expect(count(textOf(noStats), "Couldn't load")).toBe(1);
+		expect(textOf(noStats)).toContain('Couldn’t load the totals. Try again in a moment.');
+		expect(count(textOf(noStats), 'Couldn’t load')).toBe(1);
 		expect(textOf(noStats)).toContain('Provider usage Email resend 47 / 100 today');
 		expect(noStats).not.toContain('data-testid="stat-tiles"');
 
 		const stats = { ok: true, data: emptyStats() };
 		const noUsage = page('/?range=1h', { ...base, stats, overview: down });
-		expect(textOf(noUsage)).toContain("Couldn't load the provider usage. Try again in a moment.");
-		expect(count(textOf(noUsage), "Couldn't load")).toBe(1);
+		expect(textOf(noUsage)).toContain('Couldn’t load the provider usage. Try again in a moment.');
+		expect(count(textOf(noUsage), 'Couldn’t load')).toBe(1);
 		expect(noUsage).toContain('data-testid="stat-tiles"');
 	});
 

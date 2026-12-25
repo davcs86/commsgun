@@ -2,6 +2,12 @@
 import { expect, test } from '@playwright/test';
 import { endSession, expectHome, expectSignedInAs, nobody, ownAddress, origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
+test('Sign in shows the name people read, in its title and above the form', async ({ page }) => {
+	await page.goto('/login');
+	await expect(page).toHaveTitle('Sign in · commsgun');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('commsgun');
+});
+
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveURL('/login');
@@ -46,6 +52,7 @@ test.describe(() => {
 /** Next values that leave the app or enter the sign-in flow: each signs in to the home page instead. */
 const ELSEWHERE = [
 	'//elsewhere.example/x',
+	'/..//elsewhere.example/x',
 	'/\\elsewhere.example/x',
 	'https://elsewhere.example/x',
 	'javascript:alert(1)',

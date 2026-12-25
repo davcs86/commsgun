@@ -205,7 +205,7 @@ describe('rangeText', () => {
 		['3d', 'Last 3 days'],
 		['30d', 'Last 30 days']
 	])('names the quick range %s "%s"', (range, text) => {
-		expect(rangeText(parse(`range=${range}`), now)).toBe(text);
+		expect(rangeText(parse(`range=${range}`), now, 'UTC')).toBe(text);
 	});
 
 	it('names both ends of a custom range in the zone given', () => {
@@ -219,6 +219,19 @@ describe('rangeText', () => {
 		const f = parse('from=2026-01-05T00:00:00Z&to=2026-01-05T06:00:00Z');
 		expect(rangeText(f, now, 'UTC')).toBe('5 Jan, 00:00 to 06:00');
 		expect(rangeText(f, now, 'America/New_York')).toBe('4 Jan, 19:00 to 5 Jan, 01:00');
+	});
+
+	it('names the nearest days in words, and today only after another day', () => {
+		const text = (from: string, to: string) =>
+			rangeText(parse(`from=${from}&to=${to}`), new Date('2026-01-07T12:00:00Z'), 'UTC');
+		expect(text('2026-01-07T09:00:00Z', '2026-01-07T10:00:00Z')).toBe('09:00 to 10:00');
+		expect(text('2026-01-06T09:00:00Z', '2026-01-06T10:00:00Z')).toBe('Yesterday 09:00 to 10:00');
+		expect(text('2026-01-06T09:00:00Z', '2026-01-07T10:00:00Z')).toBe(
+			'Yesterday 09:00 to today 10:00'
+		);
+		expect(text('2026-01-04T09:00:00Z', '2026-01-06T10:00:00Z')).toBe(
+			'4 Jan, 09:00 to yesterday 10:00'
+		);
 	});
 });
 

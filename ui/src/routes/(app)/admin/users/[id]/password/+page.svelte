@@ -6,7 +6,7 @@
 		SetPasswordForm,
 		savedAs
 	} from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../../../lib/app.js';
+	import { productName } from '../../../../../../lib/app.js';
 
 	// Reset password: in a sheet over Users with JavaScript, this page without it.
 	let { data, form } = $props();
@@ -15,7 +15,7 @@
 	const title = $derived(`Reset password for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}" {answer}>
+<FormFrame documentTitle="{title} · {productName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}

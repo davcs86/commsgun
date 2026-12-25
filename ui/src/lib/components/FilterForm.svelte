@@ -186,7 +186,7 @@
 		</Field>
 		<Field
 			label="Subscriber app"
-			hint={facets.ok ? undefined : "The list of apps couldn't be loaded. Type the name."}
+			hint={facets.ok ? undefined : 'The list of apps couldn’t be loaded. Type the name.'}
 		>
 			{#snippet children(control)}
 				{#if facets.ok}
@@ -211,7 +211,7 @@
 			label="Error type"
 			hint={facets.ok
 				? undefined
-				: "The list of error types couldn't be loaded. Type the code, such as timeout."}
+				: 'The list of error types couldn’t be loaded. Type the code, such as timeout.'}
 		>
 			{#snippet children(control)}
 				{#if facets.ok}

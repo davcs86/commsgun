@@ -263,7 +263,7 @@ test('Older loads the next page with its cursor and is gone on the last page', a
 test('a page the API refuses leads to the newest one, not to a 500', async ({ page }) => {
 	const response = await page.goto('/messages?range=7d&cursor=garbage');
 	expect(response?.status()).toBe(200);
-	await expect(page.getByRole('alert')).toContainText("Couldn't load the messages.");
+	await expect(page.getByRole('alert')).toContainText('Couldn’t load the messages.');
 	await page.getByRole('link', { name: 'Newest' }).first().click();
 	await expect(page).toHaveURL('/messages?range=7d');
 	await expect(page.getByRole('alert')).toHaveCount(0);
@@ -317,8 +317,9 @@ test('a row opens the message with its attempts, timeline and details', async ({
 	await expect(field('Body size')).toHaveText(/^\d+ B$/);
 
 	await expect(page.getByTestId('timeline').getByRole('listitem')).toHaveText([
-		/Enqueued\s*\d+ \w{3}, \d{2}:\d{2}:\d{2}/,
-		/Sent\s*(\d+ \w{3}, )?\d{2}:\d{2}:\d{2}/,
+		// Just now; "Yesterday" and "Today" stand in it only where midnight has passed since.
+		/Enqueued\s*(Yesterday )?\d{2}:\d{2}:\d{2}/,
+		/Sent\s*(Today )?\d{2}:\d{2}:\d{2}/,
 		/Expires\s*\d+ \w{3}, \d{2}:\d{2}:\d{2}/
 	]);
 	const attempts = page.getByTestId('attempt');

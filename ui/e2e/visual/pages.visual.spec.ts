@@ -14,14 +14,18 @@ async function fixedUsername(page: Page) {
 	}, person.username);
 }
 
-/** A stable capture: the product font loaded, no hover under the pointer, no motion and no caret. */
+/**
+ * A stable capture: the product font loaded, no hover under the pointer, no motion and no caret. The Users list, where
+ * an app's home may lead, is masked: it names every account of the run, in an order that differs too.
+ */
 async function expectScreenshot(page: Page, name: string) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.mouse.move(0, 0);
 	await expect(page).toHaveScreenshot(name, {
 		fullPage: true,
 		animations: 'disabled',
-		caret: 'hide'
+		caret: 'hide',
+		mask: [page.getByRole('list', { name: 'Users', exact: true })]
 	});
 }
 

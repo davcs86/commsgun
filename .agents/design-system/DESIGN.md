@@ -58,14 +58,14 @@ apply.
 4. **Server is the source of truth, JavaScript is an enhancement.** Every interaction has a stated no-JS fallback
    that works by navigation or a form POST. The enhanced behaviour (sheet, toast, live theme) must not change what
    the server accepts or refuses. _(owner decision: a screen under the `(offline)` route group is client-rendered and
-   needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and nothing else. Every
-   screen outside the group keeps this rule, and so do the kit's own forms. What the API accepts is unchanged by where
-   a command was queued.)_
+   needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and links to the screens
+   that work (kit 1.9.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API
+   accepts is unchanged by where a command was queued.)_
 5. **One definition, many views.** Data, dates, copy, navigation lists and tokens each have one definition that every
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two
    hand-written copies of the same thing are a defect.
 6. **Failure is a designed state.** Every write has an offline, server-error and conflict outcome with fixed wording
-   (section 8). Every page has an empty state, a not-found state and a "can't reach the server" state.
+   (section 8). Every page has an empty state, a not-found state and a "can’t reach the server" state.
 7. **No hidden truth.** A fact is never available only through colour, hover, long-press or a tooltip.
 
 ## 2. Platform and layout
@@ -75,7 +75,8 @@ apply.
   nav; between 768 and 1279 content is one column, left-aligned in the content area: **720 px at most** for list and
   detail pages, **448 px** for full-page forms (the pages behind sheets, settings pages, the subject chooser). The side
   nav is 225 px wide (200 content + 12 px padding each side + 1 px border); the main area takes the rest. At ≥ 1280
-  the content becomes a fixed two-column block (§2.1); there are no fluid multi-column dashboards.
+  the content becomes a fixed two-column block (§2.1). The one fluid layout is the workspace (§2.2), for a page that
+  is read as several panels side by side; every list, detail, form and settings page keeps these widths.
 - **Frame.** `main` is the scroll container (`role="main"`); the tab bar or side nav is `role="navigation"` named
   "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both. The exception is
   `bare`: no side nav, tab bar or header row, only while one timed activity runs and is used at a glance (a ride, a
@@ -100,9 +101,10 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Three layouts, not two.** Phone (< 768, designed at 390), side-nav (768 to 1279, designed at 980, one column) and
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
-  centred in the main area. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
-  column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
-  the page never scrolls sideways at 200 % text _(owner decision, 2026-12-23)_.
+  centred in the main area, and the header row above it has its edges _(kit 1.9.0)_. It does not grow above 1280; extra
+  width is empty margin. Columns are 448 px; row gap 18, column gap 24. `main` padding is unchanged. Enlarged text
+  widens the side nav; the two columns then narrow alike, so the page never scrolls sideways at 200 % text
+  _(owner decision, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
@@ -150,13 +152,38 @@ single sign-on and the app's own sections right.
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
 hidden. Do not pad them.
 
+### 2.2 Fluid workspace
+
+_(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards used strictly.)_
+
+- **What it is for.** A page a person works in rather than reads down: several panels watched side by side (a
+  dashboard, a chart beside what acts on it, a wide table with its filters). A list, a detail page, a form and a
+  settings page are not workspaces; they keep §2 and §2.1. A form is never fluid: an Add or an Edit on a workspace
+  still opens in a sheet (§4.1).
+- **Fluid block.** The content fills the main area at every width (`Page.Root` with `width="fluid"`); `main`'s padding
+  is unchanged, and nothing is centred or capped. The title line, an alert and a banner take the whole width, and so
+  does the header row above the page.
+- **Columns.** The panels stand in `Page.Grid`: equal columns of 448 px or more, as many as the main area holds, so
+  one column on a phone and at 980 px, two at 1280 px, three from about 1700 px. Row gap 18, column gap 24. A panel
+  that needs the row (a chart, a table) takes it whole; a panel never spans some columns and not others.
+- **Every panel is a card.** Each block of the grid is one `Card.Root` (the `section` tier) with a `Card.Title`
+  that names it; nothing stands loose in the grid, and no card stands in a card. What a panel repeats (rows, items) is
+  rows in it, not cards of its own.
+- **Source order = reading order = tab order.** The grid fills row by row in DOM order and is never reordered; what a
+  person acts on first is first in the source.
+- **Text scales.** Enlarged text widens the side nav and the columns give way, down to one, so the page never scrolls
+  sideways at 200 % text. A table in a panel scrolls inside its own region (`Table.Root`).
+
 ## 3. Navigation
 
 ### 3.1 Primary
 
 - **Phone:** bottom tab bar: up to three entries marked `primary`, then More. 22 px icons, 12 px labels (floor).
   Current item: `aria-current="page"`, primary colour, its icon in a pill with the look of a chosen row; More has the
-  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_.
+  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_. A tenant marks
+  its own entries, and may mark one of the kit's, such as Users for its administrators. More never stands alone: where
+  none of a person's entries is `primary`, the tab is Users, or the first entry for a person who may not read users
+  _(kit 1.9.0)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
@@ -165,6 +192,15 @@ hidden. Do not pad them.
   who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
   Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
+- **Groups.** _(owner decision, 2026-12-24: "Add groups to the kit shell".)_ An app with more entries than a side nav
+  reads at a glance names groups (`NavEntry`'s `group`). Entries that follow one another with the same group stand under
+  its name, a 12.5/600 `--muted-foreground` line, named once; an entry with no group stands alone, without one, and
+  after a group as far from it as a name would, 14 px, in the side nav and in More _(kit 1.9.0)_. With a group on any
+  entry the side nav keeps the entries' own order: the primary entries are not lifted above the hairline, which then
+  stands only over Change theme and Sign out. The phone is unchanged but for the names: its tabs are still the first
+  three `primary` entries, and More lists the rest under the names of their groups. A group is a name over entries,
+  never a control: it does not fold, and it is not a link. `navGroups` gives the runs both views draw, so they cannot
+  drift. An app with no group is drawn as before.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
 - **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and
@@ -222,6 +258,9 @@ pages that are its own from then on: `src/routes/+error.svelte` draws `ErrorScre
 the session check itself fails, before a page is chosen: the same card, in the device's own colours, with words that hold
 for every status. _(UX audit, 2026-12-23)_
 
+The name on these pages, in every title ("Users · Happy baby") and in the side nav is the one people know the app by: the
+tenant's `ui.product_name`, or its `name` without one _(owner decision, 2026-12-24)_.
+
 ## 4. Forms and sheets
 
 ### 4.1 Sheet first, page as the no-JS route _(owner decision)_
@@ -261,7 +300,7 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
 - A form-level summary alert ("Check the fields with a message.") appears above the fields when any field is refused
   (`FormErrorSummary`).
 - A **failed save** (offline/server) keeps the form, in a sheet or as a page, with every value, and shows an alert
-  "Couldn't save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
+  "Couldn’t save. {reason}" 14 px above it and as wide (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
   the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
   end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
   alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
@@ -271,7 +310,7 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   the session had ended, and Reload when somebody else has signed in (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the
-  rule ("The date can't be in the future.").
+  rule ("The date can’t be in the future.").
 - Passwords: at least `MIN_PASSWORD_LENGTH` characters (16, the kit's identity floor; the source product's 12 is below
   it) and at most 1024 bytes, more than anybody types _(UX audit, 2026-12-23)_; mismatch is refused on the confirm field
   (`passwordProblem`).
@@ -357,7 +396,7 @@ one exception to "text label").
 | Kind              | Anatomy                                                                                                                                                                                                                                                                                                      | Use                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **Toast**         | inverse surface (`--foreground` background, `--background` text), radius 12, 14 px, shadow menu, `z` above sheets, auto-dismiss 6 s (9 s for a failure that offers Try again, announced as `role="alert"`; others `role="status"`); actions are 44 px: Undo, Try again, View, or the next step a flow offers | result of a write when no sheet is open (`Toaster`, `toast`); of the failures only the three of PATTERNS P3 _(UX audit, 2026-12-23)_ |
-| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn't save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened                                                             |
+| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn’t save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened                                                             |
 | **Status**        | `role="status"`, same box, muted                                                                                                                                                                                                                                                                             | a neutral outcome ("Marked as done: ...")                                                                                            |
 | **Field message** | under the field, 12.5/600, words                                                                                                                                                                                                                                                                             | a refused field                                                                                                                      |
 
@@ -368,21 +407,21 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 | Outcome                                                                                     | Sentence                                                                                                          |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Offline                                                                                     | "No connection, so this wasn't saved. Try again when you're back online."                                         |
-| Server error                                                                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."                                  |
-| Already running (another device started it)                                                 | "Someone else already started this on another phone. It's shown now."                                             |
-| Already ended                                                                               | "Someone else already ended this on another phone. It's updated now."                                             |
-| Deleted by someone else                                                                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list."                             |
+| Offline                                                                                     | "No connection, so this wasn’t saved. Try again when you’re back online."                                         |
+| Server error                                                                                | "Something went wrong on our side and this wasn’t saved. Try again in a moment."                                  |
+| Already running (another device started it)                                                 | "Someone else already started this on another phone. It’s shown now."                                             |
+| Already ended                                                                               | "Someone else already ended this on another phone. It’s updated now."                                             |
+| Deleted by someone else                                                                     | "Someone deleted this entry, so it can’t be saved. It’s been removed from your list."                             |
 | Rate limited                                                                                | "Too many attempts, try again in a minute"                                                                        |
-| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you're back online."                                                               |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you’re back online."                                                               |
 | Server error, and nothing was being saved _(UX audit, 2026-12-23)_                          | "Something went wrong on our side. Try again in a moment."                                                        |
-| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can't tell whether it worked. Check before you try again."                                         |
+| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can’t tell whether it worked. Check before you try again."                                         |
 | The same for a new access token, whose text was in the lost answer _(UX audit, 2026-12-23)_ | after it: "If the token is in the list, revoke it and create another."                                            |
 | The same for Change password, which leaves nothing to check _(UX audit, 2026-12-23)_        | after it: "If your current password is refused next time, the new one is already set."                            |
-| Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
+| Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn’t save." and "What you entered was not accepted. Open the form and try again."                            |
 | A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
-| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
-| Signed out before a device was signed out _(UX audit, 2026-12-23)_                          | "You've been signed out. Sign in, then try again.", with Sign in as above                                         |
+| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You’ve been signed out, so this wasn’t saved. Sign in, then save again.", with Sign in, which opens in a new tab |
+| Signed out before a device was signed out _(UX audit, 2026-12-23)_                          | "You’ve been signed out. Sign in, then try again.", with Sign in as above                                         |
 | Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
 | Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
@@ -402,7 +441,8 @@ Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list 
 has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
 page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
 page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
-_(UX audit, 2026-12-23)_.
+_(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
+the page shows the first one, 5 s at most _(kit 1.9.0)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
 sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
@@ -420,18 +460,20 @@ above.
 
 | Outcome                          | Sentence                                                                                  |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| Saved on the device              | "Saved on this phone. It will be sent when you're back online."                           |
+| Saved on the device              | "Saved on this phone. It will be sent when you’re back online."                           |
 | Sent                             | no message: the sync status changes (section 8.7)                                         |
-| Refused later                    | "This couldn't be saved to your account: <refusal>. It's kept here until you discard it." |
-| Stuck (the server keeps failing) | "Something went wrong on our side and this hasn't been sent. Try again, or discard it."   |
+| Refused later                    | "This couldn’t be saved to your account: <refusal>. It’s kept here until you discard it." |
+| Stuck (the server keeps failing) | "Something went wrong on our side and this hasn’t been sent. Try again, or discard it."   |
 
-`<refusal>` is the name the API gave, and the field when it named one. A refused or stuck change is kept until the
+`<refusal>` is the sentence the app gives for that refusal, as it gives display names for methods; one without a
+sentence is the name the API gave, and the field when it named one. The name always stays in Copy details _(owner
+decision, 2026-12-24)_. A refused or stuck change is kept until the
 person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503, or 504 when no answer came: session kept, "Try
+role, never revealing existence), **can’t reach the server** (503, or 504 when no answer came: session kept, "Try
 again"). Pages outside the shell have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page;
 503 and 504 say only that the server can't be reached, since nobody could check the session; without a connection the
 page says so whatever the status is, and lists the screens that work offline. _(UX audit, 2026-12-23)_
@@ -466,15 +508,16 @@ why (`lockedOut`).
 ### 8.7 Sync status
 
 In a tenant with offline screens a status in the shell header says where the person's changes are, in one word and a
-count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync"
-or "N not accepted" (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
+count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync",
+"N not accepted" or, for what the app itself keeps on the device with nothing waiting to send it, "N not sent"
+_(kit 1.9.0)_ (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
 Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices, each in the
 card of the pages outside the shell (`ErrorScreen`) with a sentence and one action, are "You are offline", "Sign in needs
-a connection" and, where the device's storage does not open, "This screen can't open here" _(UX audit, 2026-12-23)_.
+a connection" and, where the device's storage does not open, "This screen can’t open here" _(UX audit, 2026-12-23)_.
 
 ## 9. Copy and voice
 
-1. Sentence case everywhere, plain verbs, no filler, no exclamation marks, no apologising ("Couldn't save." not
+1. Sentence case everywhere, plain verbs, no filler, no exclamation marks, no apologising ("Couldn’t save." not
    "Sorry!").
 2. Actions say what happens ("Save changes", "Add item now"). **An action keeps one name through the whole flow** (a
    button "Publish" produces a toast "Published").
@@ -486,10 +529,23 @@ a connection" and, where the device's storage does not open, "This screen can't 
    warning. No colour, status icon, check, count or progress on such an item. Reached and not reached differ only by
    the "Reached on {d Month yyyy}" line. Required reference sentences and attributions stay visible. A test asserts
    the denylist. A tenant with such content keeps its own list and test.
-6. Typographic apostrophes (’) in prose; straight only in code.
+6. Typographic apostrophes (’) in every sentence a person reads, the fixed sentences of section 8 included _(owner
+   decision, 2026-12-24)_; straight only in code.
 7. Numbers: durations as "4 months 13 days", any corrected figure on the next line, stated with its basis; times in
-   the subject's time zone, stated once on the page ("Times are in America/Los_Angeles").
+   the subject's time zone (rule 9).
 8. Names of people and subjects are user data: they wrap anywhere, never truncate except the switcher button.
+9. **Dates and times have one form in every app** _(owner decision, 2026-12-24)_: "09:37" today, "Yesterday 09:37",
+   "22 Dec, 09:37" this year. A time of an earlier year keeps its clock while its day is at most 30 days back,
+   "31 Dec 2026, 09:37", and is "22 Nov 2026" before that _(owner, 2026-12-25)_; a time of a later year is still to come
+   and keeps both, "5 Jan 2028, 09:37". A day at the head of a list is "Today", "Yesterday", "Tomorrow", or its date.
+   The clock has 24 hours, and no seconds unless the seconds are the point. A time is in the zone of its reader, or in
+   that of its subject; where that is not the reader's, one line on the page names it: "Times are in
+   America/Los_Angeles". Without JavaScript the reader's zone is not known: the times are in UTC and the line says so.
+   The functions are `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package; no screen
+   formats a date by itself.
+   A `Chart` uses them for its points, and keeps the clock however long ago, "22 Dec 2025, 09:37", or the points of a
+   day would read the same _(kit 1.9.0)_.
+   How long ago something was ("3 hours ago") is an age, not a date.
 
 ## 10. Accessibility contract
 

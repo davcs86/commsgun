@@ -19,7 +19,7 @@
 		savedAs,
 		type FormError
 	} from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../../lib/app.js';
+	import { productName } from '../../../../../lib/app.js';
 
 	// Add user: in a sheet over Users with JavaScript, this page without it. With JavaScript a blank username and a
 	// blank, short or mismatched password are refused here, in the server's sentences, before anything is sent.
@@ -45,7 +45,7 @@
 	});
 </script>
 
-<FormFrame documentTitle="Add user · {appName}" {answer}>
+<FormFrame documentTitle="Add user · {productName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader title="Add user" back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -102,9 +102,14 @@
 			</Page.Main>
 			<Page.Aside>
 				<Fieldset legend="Roles">
-					{#each data.roles as role (role)}
-						<Checkbox name="roles" value={role} checked={answer?.roles?.includes(role) ?? false}>
-							{role}
+					{#each data.roles as { name, description } (name)}
+						<Checkbox
+							name="roles"
+							value={name}
+							{description}
+							checked={answer?.roles?.includes(name) ?? false}
+						>
+							{name}
 						</Checkbox>
 					{/each}
 				</Fieldset>

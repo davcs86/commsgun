@@ -1,54 +1,33 @@
+import { clock, dayHeading, dayLabel, when } from '@hom3lab/tenant-kit-ui';
 import { DAY_SECONDS } from './constants.js';
 
-// Everywhere here timeZone undefined means the runtime's zone (the browser's).
-const part = (d: Date, type: string, options: Intl.DateTimeFormatOptions) =>
-	new Intl.DateTimeFormat('en-US', options).formatToParts(d).find((p) => p.type === type)?.value ??
-	'';
+export const sameDay = (a: Date, b: Date, zone: string) => dayHeading(a, b, zone) === 'Today';
 
-export function clock(d: Date, timeZone?: string, seconds = false): string {
-	return new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		hour: '2-digit',
-		minute: '2-digit',
-		second: seconds ? '2-digit' : undefined,
-		hourCycle: 'h23'
-	}).format(d);
+/** A time with its day, today's too, and with its clock however long ago: "Today 09:37", "22 Dec, 09:37". */
+export function dayTime(d: Date, now: Date, zone: string, seconds = false): string {
+	const time = clock(d, zone, seconds);
+	const day = dayHeading(d, now, zone);
+	return day === 'Today' || day === 'Yesterday'
+		? `${day} ${time}`
+		: `${dayLabel(d, now, zone)}, ${time}`;
 }
 
-/** The day as "22 Dec", with its year only when that is not the current one. */
-export function dayLabel(d: Date, now: Date, timeZone?: string): string {
-	const year = part(d, 'year', { timeZone, year: 'numeric' });
-	const day = `${part(d, 'day', { timeZone, day: 'numeric' })} ${part(d, 'month', { timeZone, month: 'short' })}`;
-	return year === part(now, 'year', { timeZone, year: 'numeric' }) ? day : `${day} ${year}`;
-}
+/** Times in a row, each with its day where that is not the day of the one before it; before the first is today. */
+export const stamps = (dates: Date[], now: Date, zone: string, seconds = true): string[] =>
+	dates.map((d, i) =>
+		sameDay(d, dates[i - 1] ?? now, zone) ? clock(d, zone, seconds) : dayTime(d, now, zone, seconds)
+	);
 
-export function sameDay(a: Date, b: Date, timeZone?: string): boolean {
-	const day = new Intl.DateTimeFormat('en-US', { timeZone, dateStyle: 'short' });
-	return day.format(a) === day.format(b);
-}
+/** A time that does not begin its sentence. */
+export const inSentence = (time: string) =>
+	time.replace(/^(Today|Yesterday)\b/, (day) => day.toLowerCase());
 
-export const dayTime = (d: Date, now: Date, timeZone?: string) =>
-	`${dayLabel(d, now, timeZone)}, ${clock(d, timeZone)}`;
+/** The kit's form of a time, inside a sentence: "updated 09:37", "updated yesterday 09:37". */
+export const shortTime = (d: Date, now: Date, zone: string) => inSentence(when(d, now, zone));
 
-/** The clock time, with the day before it only when it is not today. */
-export const shortTime = (d: Date, now: Date, timeZone?: string) =>
-	sameDay(d, now, timeZone) ? clock(d, timeZone) : dayTime(d, now, timeZone);
-
-/** The same inside a sentence: "at 10:24", or "24 Dec, 01:00". */
-export const when = (d: Date, now: Date, timeZone?: string) =>
-	`${sameDay(d, now, timeZone) ? 'at ' : ''}${shortTime(d, now, timeZone)}`;
-
-/** Instants in their order with seconds, the day before the first one and wherever it changes. */
-export const stamps = (dates: Date[], now: Date, timeZone?: string): string[] =>
-	dates.map((d, i) => {
-		const time = clock(d, timeZone, true);
-		return i > 0 && sameDay(dates[i - 1], d, timeZone)
-			? time
-			: `${dayLabel(d, now, timeZone)}, ${time}`;
-	});
-
-export const dayHeading = (d: Date, now: Date, timeZone?: string) =>
-	sameDay(d, now, timeZone) ? 'Today' : dayLabel(d, now, timeZone);
+/** The same after a verb: "Failed at 10:24", "Failed yesterday 10:24", "Failed 24 Dec, 01:00". */
+export const atTime = (d: Date, now: Date, zone: string) =>
+	`${sameDay(d, now, zone) ? 'at ' : ''}${shortTime(d, now, zone)}`;
 
 /** A bar's time on the chart's axis. The API's day buckets are UTC days, whatever the zone. */
 export function bucketLabel(
@@ -56,10 +35,10 @@ export function bucketLabel(
 	bucketSeconds: number,
 	rangeSeconds: number,
 	now: Date,
-	timeZone?: string
+	zone: string
 ): string {
 	if (bucketSeconds >= DAY_SECONDS) return dayLabel(d, now, 'UTC');
-	return rangeSeconds > DAY_SECONDS ? dayTime(d, now, timeZone) : clock(d, timeZone);
+	return rangeSeconds > DAY_SECONDS ? dayTime(d, now, zone) : clock(d, zone);
 }
 
 /** What one bar stands for: "minute", "15 minutes", "day". */
@@ -79,11 +58,11 @@ export function byDay<T>(
 	items: readonly T[],
 	time: (item: T) => Date,
 	now: Date,
-	timeZone?: string
+	zone: string
 ): { day: string; items: T[] }[] {
 	const out: { day: string; items: T[] }[] = [];
 	for (const item of items) {
-		const day = dayHeading(time(item), now, timeZone);
+		const day = dayHeading(time(item), now, zone);
 		const last = out.at(-1);
 		if (last?.day === day) last.items.push(item);
 		else out.push({ day, items: [item] });
@@ -92,8 +71,8 @@ export function byDay<T>(
 }
 
 /** The zone's name without its offset, which can change within one list. */
-export function zoneName(timeZone?: string): string {
-	const options = { timeZone, timeZoneName: 'longGeneric' } as const;
-	if (new Intl.DateTimeFormat('en-US', options).resolvedOptions().timeZone === 'UTC') return 'UTC';
-	return part(new Date(), 'timeZoneName', options);
+export function zoneName(timeZone: string): string {
+	const format = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' });
+	if (format.resolvedOptions().timeZone === 'UTC') return 'UTC';
+	return format.formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value ?? '';
 }

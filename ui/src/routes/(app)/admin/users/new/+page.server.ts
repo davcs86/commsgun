@@ -14,7 +14,7 @@ export const load: PageServerLoad = async (event) => {
 	withPasswords();
 	try {
 		const res = await server().api.forRequest(event).admin.listRoles({});
-		return { roles: res.roles.map((r) => r.name) };
+		return { roles: res.roles.map(({ name, description }) => ({ name, description })) };
 	} catch (err) {
 		throw toHttpError(err);
 	}

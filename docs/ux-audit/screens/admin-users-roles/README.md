@@ -14,7 +14,7 @@
 |---|---|---|
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
 | minor | [CG-58](../../README.md#cg-58) Two styles of label for one kind of group | fixed |
-| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
+| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 

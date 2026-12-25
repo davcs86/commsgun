@@ -189,7 +189,7 @@ test('a refusal about no field is the one alert, in view on a phone on its side,
 		})
 	);
 	await save.click();
-	await expect(sheet.getByRole('alert')).toHaveText(`Couldn't save. ${message}`);
+	await expect(sheet.getByRole('alert')).toHaveText(`Couldn’t save. ${message}`);
 	await expect(sheet.getByRole('alert')).toBeInViewport({ ratio: 1 });
 	await expect(save).toBeFocused();
 
@@ -241,7 +241,7 @@ test('a page about another user is saved for the administrator who opened it, an
 	await endSession(page);
 	const save = page.getByRole('button', { name: 'Reset password' });
 	await save.click();
-	await expect(page.getByRole('alert')).toContainText("You've been signed out, so this wasn't saved.");
+	await expect(page.getByRole('alert')).toContainText('You’ve been signed out, so this wasn’t saved.');
 	await signInUnder(page, person);
 	await save.click();
 	await expect(page).toHaveURL('/admin/users');

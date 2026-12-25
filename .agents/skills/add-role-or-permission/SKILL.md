@@ -12,11 +12,17 @@ permissions a personal access token or MCP token can carry, narrowing its holder
 
 ```yaml
 roles:
-  admin: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
+  admin:
+    description: Manages people, and reads and changes items
+    permissions: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
   member: [item:read]
 scopes:
   items.read: [item:read]
 ```
+
+A role is the list of its permissions, or a mapping of `permissions` and a `description`: one line, in a person's words
+and without a full stop, on what the role allows. Whoever gives the role reads it under the role's name in the Roles
+sheet, in Add user and on the Roles page; a role without one shows its name alone.
 
 ## Rules
 
@@ -185,7 +191,7 @@ func UserCreated(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error 
    `go tool tenantkit gen` for its constants.
 
 2. **Edit `api/acl/roles.yaml`:** add the permission to the roles that need it, add or remove roles, or add a scope
-   for tokens. A token scope should be coarse (`items.read`, not one per method).
+   for tokens. A role's `description` still has to be true afterwards. A token scope should be coarse (`items.read`, not one per method).
 
 3. **The edge manifest.** If `platform-tenant.yml` has a top-level `roles:` list (tenants with `sso` or `ldap`), keep it
    equal to the roles in `roles.yaml` but the grant-only ones: the platform creates one directory group `<name>-<role>`

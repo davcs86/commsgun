@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert } from '@hom3lab/tenant-kit-ui';
-	import { when } from '../time.js';
+	import { atTime } from '../time.js';
 	import { channelLabel, type ProviderStatus } from '../types.js';
 	import LocalTime from './LocalTime.svelte';
 
@@ -26,7 +26,7 @@
 			{#if !reason.next}
 				Check the key.
 			{:else if p.pausedUntil}
-				{reason.next} <LocalTime iso={p.pausedUntil} format={when} />.
+				{reason.next} <LocalTime iso={p.pausedUntil} format={atTime} />.
 			{/if}
 		</Alert.Description>
 	</Alert.Root>

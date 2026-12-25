@@ -3,7 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import { applyAction } from '$app/forms';
 	import { SENTENCES, UsersScreen, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../lib/app.js';
+	import { productName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke' | 'unlink';
 
@@ -82,7 +82,7 @@
 	}
 </script>
 
-<svelte:head><title>Users · {appName}</title></svelte:head>
+<svelte:head><title>Users · {productName}</title></svelte:head>
 
 <!-- Add user and Reset password open their pages in a sheet (addUserHref, resetPasswordHref), so the
 screen's own sheets and callbacks for them are unused. Change single sign-on opens its page in a

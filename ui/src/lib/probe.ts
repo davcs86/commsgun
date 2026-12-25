@@ -108,7 +108,7 @@ export function failedProbe(res: ActionResult, online: boolean): ProbeResult {
 }
 
 /** The lead of a probe that was not sent: the kit's own says that something was not saved. */
-const NOT_SENT = "Couldn't send.";
+const NOT_SENT = 'Couldn’t send.';
 
 /**
  * What is told of a probe that was not sent; null when it was. `lost`: a try before this one had no answer, so nothing
@@ -117,14 +117,14 @@ const NOT_SENT = "Couldn't send.";
 export function probeFailure(r: ProbeResult, app: string, lost: boolean): SaveFailure | null {
 	const notSent = (outcome: SaveFailure['outcome'], sentence: string): SaveFailure => ({
 		outcome,
-		title: lost ? "Couldn't send again." : NOT_SENT,
+		title: lost ? 'Couldn’t send again.' : NOT_SENT,
 		sentence: lost ? `${sentence} It may have been sent the first time.` : sentence
 	});
-	const soNotSent = lost ? '' : ", so this wasn't sent";
+	const soNotSent = lost ? '' : ', so this wasn’t sent';
 	const serverError = () =>
 		notSent(
 			'server-error',
-			`Something went wrong on our side${lost ? '' : " and this wasn't sent"}. Try again in a moment.`
+			`Something went wrong on our side${lost ? '' : ' and this wasn’t sent'}. Try again in a moment.`
 		);
 	switch (r.kind) {
 		case 'queued':
@@ -148,7 +148,7 @@ export function probeFailure(r: ProbeResult, app: string, lost: boolean): SaveFa
 				'The configuration changed. Options were reloaded; check them and send again.'
 			);
 		case 'offline':
-			return notSent('offline', `No connection${soNotSent}. Try again when you're back online.`);
+			return notSent('offline', `No connection${soNotSent}. Try again when you’re back online.`);
 		case 'no_answer':
 			return {
 				outcome: 'no-answer',
@@ -157,7 +157,7 @@ export function probeFailure(r: ProbeResult, app: string, lost: boolean): SaveFa
 			};
 		case 'signed_out':
 			return {
-				...notSent('signed-out', `You've been signed out${soNotSent}. Sign in, then send again.`),
+				...notSent('signed-out', `You’ve been signed out${soNotSent}. Sign in, then send again.`),
 				offer: 'sign-in'
 			};
 		case 'someone_else':
