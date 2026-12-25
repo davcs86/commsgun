@@ -16,3 +16,4 @@ store_options: {secure_delete: true}
 audit: {usernames: hashed}
 directory: {ldap: true}
 ui: {token_screen: false}
+codegen_digest: sha256:46f728d740106dfbf9a3e20e3a3c909c785ef66edc47f6c834629c301daa20f7

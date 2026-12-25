@@ -18,11 +18,11 @@ importers:
         specifier: 2.17.0
         version: 2.17.0
       '@hom3lab/tenant-kit-server':
-        specifier: 1.7.0
-        version: 1.7.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))
+        specifier: 1.9.0
+        version: 1.9.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))
       '@hom3lab/tenant-kit-ui':
-        specifier: 1.7.0
-        version: 1.7.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
+        specifier: 1.9.0
+        version: 1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
       '@lucide/svelte':
         specifier: 1.75.0
         version: 1.75.0(svelte@5.58.0)
@@ -109,14 +109,14 @@ packages:
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
 
-  '@hom3lab/tenant-kit-server@1.7.0':
-    resolution: {integrity: sha512-ahOPQFeiZl1bnDNYk2I1R+E1Dc5SDtFsWqnXBq4NWztzJAAOOJ+4fzvU26qWl/BpZQojDEENyqa55U0Sh+XrCw==}
+  '@hom3lab/tenant-kit-server@1.9.0':
+    resolution: {integrity: sha512-12XJil9oZSjs04BBgcrzk//ToMpT6TfyDOEiVvjluO6gbvW3ZnJnUoRCPdGclRZ667JRjo0VextHAynxJlSlzw==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
 
-  '@hom3lab/tenant-kit-ui@1.7.0':
-    resolution: {integrity: sha512-VuiWClshJZGQASXm51R2/PISGgbR1zSB3otsnkliXbz633yQco2I7nV7gxTX3/K8HAISukVhm490kGjDlXbuCA==}
+  '@hom3lab/tenant-kit-ui@1.9.0':
+    resolution: {integrity: sha512-HtObgDb+CjSt9jnEyZRiTkrpfCApGvudV/9Kgu5vCv2esyFUBc475wQ0TjgZR1Z2GWkgwn7fc5R/3SO3iTilhQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
@@ -512,6 +512,9 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
+  fancy-canvas@2.1.0:
+    resolution: {integrity: sha512-nifxXJ95JNLFR2NgRV4/MxVP45G9909wJTEKz5fg/TZS20JJZA6hfgRVh/bC9bwl2zBtBNcYPjiBE4njQHVBwQ==}
+
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -608,6 +611,9 @@ packages:
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
+
+  lightweight-charts@5.2.1:
+    resolution: {integrity: sha512-IVwoK1RLFiLPubaKIjNbtjWLnpPMqiABSrTay6whmNa8L1+19292VtHJ+BWyPUuLCwF0tcQlhEWd1CLB2a1nsQ==}
 
   locate-character@3.0.0:
     resolution: {integrity: sha512-SW13ws7BjaeJ6p7Q6CO2nchbYEc3X3J6WrmTTDto7yMPqVSZTUyY5Tjbid+Ab8gLnATtygYtiDIJGQRRn2ZOiA==}
@@ -913,14 +919,14 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.0': {}
 
-  '@hom3lab/tenant-kit-server@1.7.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))':
+  '@hom3lab/tenant-kit-server@1.9.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
       '@connectrpc/connect-web': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@sveltejs/kit': 3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0))
 
-  '@hom3lab/tenant-kit-ui@1.7.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)':
+  '@hom3lab/tenant-kit-ui@1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@fontsource-variable/geist': 5.3.0
@@ -929,6 +935,7 @@ snapshots:
       '@sveltejs/kit': 3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0))
       bits-ui: 2.21.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
       cn: 0.5.2
+      lightweight-charts: 5.2.1
       svelte: 5.58.0
       svelte-sonner: 1.2.3(svelte@5.58.0)
       tailwind-variants: 4.0.2
@@ -1230,6 +1237,8 @@ snapshots:
 
   expect-type@1.4.0: {}
 
+  fancy-canvas@2.1.0: {}
+
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -1295,6 +1304,10 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  lightweight-charts@5.2.1:
+    dependencies:
+      fancy-canvas: 2.1.0
 
   locate-character@3.0.0: {}
 
