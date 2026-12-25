@@ -43,7 +43,8 @@ there when it is a path of this app; v1.4.2), and the `(app)` layout gives each 
 Three files under `ui/src/lib/slots/` are yours, written once with a default that changes nothing (by
 `tenantkit upgrade` too, when absent); the kit's own files call them:
 
-- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries`
+- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName` (the tenant's
+  `name`; the name people read is `productName` of `lib/app.ts`, v1.9.0), `entries`
   (`lib/nav.ts`, then the kit's), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
@@ -137,15 +138,20 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    ```
 
    Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
-   `RowList.*`, `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `RowList.*`, `Table.*`, `Chart`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
    `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
    the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
    page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
    1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
-   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). Only a
+   workspace, a page read as several panels side by side, is `width="fluid"`: its panels are cards in `Page.Grid`,
+   and one that needs the row takes `col-span-full` (`DESIGN.md` §2.2). Values over time are a `Chart`
+   (`COMPONENTS.md` §12), in a card of its own. A list of
    things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
-   `EmptyState`, one sentence and the action that fills it (P4, P6).
+   `EmptyState`, one sentence and the action that fills it (P4, P6). A date or a time is written by the package
+   (`DESIGN.md` §9, rule 9): with `reader` from `readerZone()`, `when(item.at, Date.now(), reader.current ?? 'UTC')`
+   with the instant itself in `<time datetime>`, and `dayHeading` over the entries of a day.
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it
@@ -174,7 +180,7 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    ```
 
    A refusal returns `fail(400, …)` with every value and a message per field, in words that state the rule; a
-   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Redirect with
+   failure of the API becomes an error, which keeps the sheet open with "Couldn’t save." and every value. Redirect with
    a path, never with the app's own address in full: that is how a proxy's redirect looks, which is not a save. Its page,
    `items/new/+page.svelte`, renders the same form as a page and, inside a sheet, without its header (`FormFrame`):
 
@@ -256,8 +262,10 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can
    tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
    closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
-   Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
-   awaited, so the button is free with the answer; it waits for an open sheet and for a connection. It asks for the
+   Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It
+   waits for an open sheet and for a connection. Do not await it, so the button is free with the answer, but where a
+   second tap would store another entry, such as a dose given with one tap: there `loadAgain()`, awaited in the
+   submit function inside `once`, keeps the button busy until the page shows the first, 5 s at most. It asks for the
    page's data before it loads them, so a `load` may run twice: it must not use up what it reads, such as a message that
    a cookie holds for one time. Such an action shows its "No answer" itself and not through `form`, which the load
    clears. A sheet or a form page with a list of its own calls `loadAgain(load)`, with a `load` that keeps what is typed;
@@ -321,8 +329,16 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    (`DESIGN.md` §3.1). The list is typed as the package's `NavEntry[]`: `primary: true` makes an entry one of the
    phone's tabs (up to three); `icon` is a Lucide icon, the default export of `@lucide/svelte/icons/<name>` (add
    `@lucide/svelte` to `ui/package.json` at the version the kit's package uses), and an entry without one gets a dot;
-   `note` is its line in More. `permission: 'item:read'` leaves an entry out for a person who does not hold it; the
-   API still refuses the page's calls.
+   `note` is its line in More; `group: 'Reports'` puts neighbouring entries under one name in the side navigation
+   and in More, for an app with many entries. `permission: 'item:read'` leaves an entry out for a person who does not
+   hold it; the API still refuses the page's calls. One of the kit's entries becomes a tab in
+   `ui/src/lib/slots/Layout.svelte` (v1.9.0), where the shell gets `entries={shown}`:
+
+   ```ts
+   const shown = $derived(entries.map((e) => (e.href === '/admin/users' ? { ...e, primary: true } : e)));
+   ```
+
+   The first three `primary` entries are the tabs, so it is one for a person with at most two of yours.
 
 6. **Test it** against the verification matrix (`VERIFICATION.md`): axe in light and dark at 390, 980 and 1280 px,
    the sheet with JavaScript and the page without. `ui/e2e/items.spec.ts`:

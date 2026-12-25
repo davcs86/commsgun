@@ -24,7 +24,7 @@ themes:
 
 1. axe-core (`wcag2a`, `wcag2aa`, `wcag21aa`, `best-practice`): 0 violations.
 2. Every interactive element ≥ 44 × 44 px (the bounding boxes of `a, button, input, select, textarea, summary,
-[role=button]`; a checkbox or radio by the row that holds it), text ≥ 12 px.
+[role=button]`; a checkbox or radio by the row that holds it), text ≥ 12 px (chart ticks ≥ 11 px as drawn, `COMPONENTS.md` §12).
 3. No horizontal scroll at 390 px and at 200 % text (`document.scrollingElement.scrollWidth <= innerWidth`).
 4. Accessible names kept: each rename is deliberate, its end-to-end test changes in the same change, and it is listed
    (the kit's README, "Accessible names changed on purpose").

@@ -12,7 +12,7 @@
 		PageHeader,
 		savedAs
 	} from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../../../lib/app.js';
+	import { productName } from '../../../../../../lib/app.js';
 
 	// Change single sign-on: in a sheet over Users with JavaScript, this page without it. It replaces the user's
 	// identity at the provider with the new subject in one change; their roles stay.
@@ -23,7 +23,7 @@
 	const title = $derived(`Change single sign-on for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}" {answer}>
+<FormFrame documentTitle="{title} · {productName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}

@@ -19,7 +19,7 @@ Rules that apply to every component:
    so the page works without JS.
 
 A compound component is a namespace of parts (`Alert`, `AlertDialog`, `Card`, `Collapsible`, `Dialog`, `RadioGroup`,
-`RowList`, `Sheet`, `Table`, `Tabs`, `ToggleGroup`: `Card.Root`, `Card.Title`, …); the others are single components.
+`Menu`, `RowList`, `Sheet`, `Table`, `Tabs`, `ToggleGroup`: `Card.Root`, `Card.Title`, …); the others are single components.
 
 ---
 
@@ -51,7 +51,8 @@ _(kit owner decision, 2026-12-09: keep every v1.1 name and default (Button `defa
 the design system; only the kit's API is wider.)_ The source's Button defaults to `outline`; the kit's to `default`,
 so a v1.1 page keeps its primary button. The source's "Do not add a `sm` size. A smaller button breaks the 44 px floor"
 holds in its intent: `sm` is narrower (12 px side padding), never lower. An icon button (`size="icon"`, `outline`) has a
-stable `aria-label` and a `title`.
+stable `aria-label` and a `title`. A label wider than its place (200 % text on a phone) wraps in its button, centred, and
+the button grows; a label that fits keeps its one line _(kit 1.9.0)_.
 
 States: hover = the fill at 90 % (primary) or `--accent` fill (outline); active = same as hover; focus = global ring;
 disabled = `opacity: .5` (on a link, `aria-disabled`), still readable (never below 3:1 for the label); busy = label
@@ -98,9 +99,10 @@ page.
 
 - **`Checkbox`**: a native `input[type=checkbox]`: 20 × 20 box, radius 4, 1 px `--input` border, `--background` fill;
   checked = `--primary` fill and border with a 14 px check. Given content, it renders the whole ≥ 44 px row as its
-  label, the label being part of the hit area; without, the bare box for a row the caller draws. `indeterminate`
-  binds. Disabled, the row dims whole, box and label, as a radio row does; so does a `Label` right after a bare box or
-  a `Switch` _(UX audit, 2026-12-23)_.
+  label, the label being part of the hit area; without, the bare box for a row the caller draws. An optional one-line
+  `description` stands under the label, 13.5 / 1.4 muted as in a radio row, and describes the box without being part of
+  its name _(owner decision, 2026-12-24)_. `indeterminate` binds. Disabled, the row dims whole, box and label, as a
+  radio row does; so does a `Label` right after a bare box or a `Switch` _(UX audit, 2026-12-23)_.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
   `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
   padding `8 12`, gap 12, 1 px `--border` on `--card`; radio 20 px (border as the checkbox, checked = `--primary`
@@ -137,9 +139,14 @@ Single-choice segmented controls use `Tabs` (section 7), not ToggleGroup.
 ## 6. Badge
 
 `Badge`: 12 / 600, `padding: 3px 8px`, radius 99, 1 px `--border`, `--muted-foreground` text on `--card`; height 24, and a name
-wider than its row (a role, a permission) wraps inside it _(UX audit, 2026-12-23)_. It
-never carries a status colour: state is in the words ("Done", "Due", "Disabled"). Its v1.1 variants (`BadgeVariant`:
-`default`, `secondary`, `outline`, `destructive`; `badgeVariants`) are kept and all draw this. A category's identity
+wider than its row (a role, a permission) wraps inside it _(UX audit, 2026-12-23)_. Its
+state is in its words ("Done", "Due", "Disabled"), always. Its v1.1 variants (`BadgeVariant`:
+`default`, `secondary`, `outline`, `destructive`; `badgeVariants`) are kept and all draw this.
+_(Owner decision, 2026-12-24: "Add tones to the kit Badge".)_ An app whose states have colours of their own gives a
+badge a tone: a class of the app's that sets `--badge-tone` to one of its hue tokens (`.sell { --badge-tone:
+var(--sell); }`, then `<Badge class="sell">Sell</Badge>`), as `Progress` takes its bar's colour (section 16). The text
+and the 1 px border take the tone, the fill stays `--card`, and the tone passes 4.5:1 on `--card` in both themes; never
+a raw colour, and never a tone in place of the word. The kit's own badges have no tone. A category's identity
 uses the category chip (section 11), not the badge.
 
 ## 7. Tabs (segmented control)
@@ -154,11 +161,11 @@ selector is a different control: two or three 44 px segments, radius 10, 1 px `-
 
 ## 8. Alert, status, Toast
 
-| Kind                  | Markup                                                    | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alert (error)         | `Alert.Root` with `variant="destructive"`: `role="alert"` | 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px text / 1.5, bold lead (`Alert.Title`, "Couldn't save."), `Alert.Description`, padding `10 12`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Status / notice       | `Alert.Root` (`default`): `role="status"`                 | 1 px `--border`, `--background` fill, radius 12, 13.5 px, padding `10 12`; for neutral outcomes and notices; pass `role="alert"` when it must be read at once                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Toast (svelte-sonner) | `role="status"`; `role="alert"` for a failure             | inverse surface (`--foreground` fill, `--background` text), radius 12, 14 px, menu shadow; at least 48 px high, and no full stop after a phrase _(UX audit, 2026-12-23)_; inset 12 px left and right, `bottom: 84px` in both layouts (clears the phone tab bar); centred on the window on a phone, with `bare` and while a sheet or a dialog is open, else from 768 px on the main column _(UX audit, 2026-12-23)_; **6 s**, or **9 s** for a failure (`toast.failure`), which offers "Try again" (`{ retry }`) or, for a `SaveFailure` that brings it, "Sign in" or "Reload"; actions via the `toast` Button variant (44 px) |
+| Kind                  | Markup                                                    | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alert (error)         | `Alert.Root` with `variant="destructive"`: `role="alert"` | 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px text / 1.5, bold lead (`Alert.Title`, "Couldn’t save."), `Alert.Description`, padding `10 12`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Status / notice       | `Alert.Root` (`default`): `role="status"`                 | 1 px `--border`, `--background` fill, radius 12, 13.5 px, padding `10 12`; for neutral outcomes and notices; pass `role="alert"` when it must be read at once                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Toast (svelte-sonner) | `role="status"`; `role="alert"` for a failure             | inverse surface (`--foreground` fill, `--background` text), radius 12, 14 px, menu shadow; at least 48 px high, and no full stop after a phrase _(UX audit, 2026-12-23)_; inset 12 px left and right, `bottom: 84px` in both layouts (clears the phone tab bar), and 15 px over a tab bar that larger text makes higher _(kit 1.9.0)_; centred on the window on a phone, with `bare` and while a sheet or a dialog is open, else from 768 px on the main column _(UX audit, 2026-12-23)_; **6 s**, or **9 s** for a failure (`toast.failure`), which offers "Try again" (`{ retry }`) or, for a `SaveFailure` that brings it, "Sign in" or "Reload"; actions via the `toast` Button variant (44 px), beside the text while its longest word fits there, else under the whole text _(kit 1.9.0)_ |
 
 `Alert.alertVariants` and `Alert.AlertVariant` give the two looks to another element. `Toaster` is mounted once (the
 shell mounts it); `toast` is svelte-sonner's, with `failure` added, and clears the toast before it _(UX audit, 2026-12-23)_. A toast's button leaves with it, and the focus goes back to where it was before _(UX audit, 2026-12-23)_. An alert's own step (Sign in, Reload) is an `outline` Button 12 px under its text _(UX audit, 2026-12-23)_. A toast takes pointer events even while a sheet or
@@ -208,13 +215,20 @@ first field; a name no field has falls back to the dialog's own focus.
 | More sheet             | list rows 56 px: icon 20, label, one-line note; entries from the single nav model; the current one has the side nav's look; the second tap of a double tap on More taps no row _(UX audit, 2026-12-23)_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 `AppShell` draws all of these but the switcher. With `entries` (`NavEntry[]`: `href`, `label`, `icon`, `primary`,
-`note`, `match`, `permission`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side
-list, the current entry marked. An entry is current at or under its `href`, or at or under one of its `match` patterns
+`note`, `match`, `permission`, `group`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More
+list and side list, the current entry marked; without a `primary` entry the tab is Users, or else the first entry
+_(kit 1.9.0)_. An entry is current at or under its `href`, or at or under one of its `match` patterns
 (v1.4.2): paths whose lone `*` segment stands for exactly one path segment, the rest literal, for an entry whose page
 lives elsewhere, such as a Charts tab (`href: '/charts'`) for `/subjects/<id>/charts` with
 `match: ['/subjects/*/charts']`. A
 pattern starts with `/`, has no empty segment and no `**`; `navModel` refuses any other. Where several entries match,
 the one covering the longest part of the path is current, the earlier entry on a tie.
+An entry's `group` (v1.8, DESIGN §3.1) names the group it stands under: `navGroups(items)` cuts a list of the model
+into the runs the shell draws (`NavGroup`: `label`, `actions`, `items`), neighbours of one group together, the shell's
+two actions last. In the side nav a group is a `role="group"` named by its line (12.5/600, `--muted-foreground`,
+padding `10 10 4`), and the side list is then in the entries' own order, the hairline over the two actions only; in
+the More sheet each run is a list, named by the same line (padding `10 12 4`). Without a `group` on any entry both are
+as before.
 An entry without an `icon` shows a dot of 6 px in the icon's box; `navIcons` holds the icons of the kit's own entries
 and of Home (`home`, `account`, `tokens`, `users`, `roles`), and a tenant's own come from `@lucide/svelte`. The shell
 does not read `permission`: the generated layouts leave out an entry whose permission the person does not hold before
@@ -234,6 +248,11 @@ from 1280 px. `Page.Main` stands in its left column, what the person came to do,
 right one, what supports it. Everything else in it spans both: the `PageHeader`, an alert, controls. Its blocks stand
 18 px apart and take no width and no margin of their own.
 
+With `width="fluid"` (v1.8) `Page.Root` is a workspace (DESIGN §2.2): the whole main area at every width, its blocks
+still 18 px apart. `Page.Grid` inside it holds the panels: columns of 448 px or more, as many as fit, 24 px between
+them and 18 px between rows, filled in source order. Each block in it is one `Card.Root`; one that needs the row takes
+`col-span-full`. `Page.Main` and `Page.Aside` are not for a workspace.
+
 `FormFrame` has the same block. From 1280 px a form in it keeps to the left column. One with optional fields puts
 `Page.Columns` inside the form, under its alert and its summary: `Page.Main` with the primary fields, `Page.Aside` with
 the optional ones, then `FormActions`, which stands last in the source and under the left column. In a sheet and below
@@ -249,12 +268,49 @@ circle, `--accent` fill, `--primary-ink` 600 text, decorative.
 
 ## 12. Charts
 
-Not kit components. SVG with `role="img"` and a text summary + a "Chart data" `Collapsible` holding a real table (the
-accessible equivalent). Marks use a category's colour; reference bands use `--border` and `--muted-foreground`; ticks
-11 px; no tooltips required to read a value. Empty and single-point charts show a sentence instead of an empty plot.
-The [measurement] chart (owner decision 2026-12-02) adds [age]-axis zoom with three icon-button controls and a shared
-tooltip whose values are all also in the Chart data table. The generic rule: zoom is three 48 px icon buttons, and a
-tooltip shows nothing the table lacks.
+Every chart, whoever draws it: a name and a text summary; a "Chart data" `Collapsible` holding a real table (the
+accessible equivalent, and what there is without JavaScript); marks in a category's colour or a hue token of the
+app's; reference bands and lines in `--border` and `--muted-foreground`; ticks 11 px; no tooltip required to read a
+value, and a tooltip shows nothing the table lacks. Empty and single-point charts show a sentence instead of an empty
+plot. Zoom is three 48 px icon buttons. The [measurement] chart (owner decision 2026-12-02) adds [age]-axis zoom with
+those three controls and a shared tooltip whose values are all also in the Chart data table.
+
+`Chart` _(owner decision, 2026-12-24: "Bring lightweight-charts 5 to Kit")_ is the kit's chart of values over time,
+drawn on a canvas by TradingView's Lightweight Charts 5, which loads in the browser only. A chart that is not over
+time (shares of a whole, a comparison of categories) is still the tenant's own SVG with `role="img"`, by the rules
+above.
+
+| Part        | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Data        | `panes` (`ChartPane[]`: `name`, `series`): the series of a pane share a value scale, and every pane shares the time scale and the crosshair. A `ChartSeries` is `candles` (`ChartCandle`: `time`, `open`, `high`, `low`, `close`) or `line`, `area` or `bars` (`ChartPoint`: `time`, `value`); `time` is seconds since the epoch, UTC. A point with no `value` is a gap: the line breaks, and no zero is made up. Times are drawn ascending, the last point of a time kept                                                                                                                                                                                                                                                                             |
+| Colour      | a series names tokens, never colours: `color`, or `up` and `down` for candles (`--primary` and `--muted-foreground` unless told). The chart reads their values where it stands and reads them again when the theme changes. A rising candle is hollow and a falling one filled, so the shape says it and not the colour alone. Grid, scale borders and pane separators `--border`; ticks 11 px `--muted-foreground` in the body font                                                                                                                                                                                                                                                                                                                   |
+| Sizes       | the first pane 260 px, each further pane 120 px, both larger with the reader's text _(kit 1.9.0)_; as wide as what holds it; every pane's value scale 64 px at least, so the plots line up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Name        | the plot is `role="img"`, named by `label` and described by `summary`, a sentence that stands under it for everyone; `source` under that says where the data comes from and when it was read (PATTERNS P11)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Legend      | with more than one series: a list named "Series", each name once beside a 10 px mark in its token (decorative)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Zoom        | three `ghost` icon buttons of 48 px, named and titled "Zoom in", "Zoom out" (a quarter of what shows, the newest bar kept in place) and "Show all"; dragging and pinching the plot work too, no view goes past the first or the last point _(kit 1.9.0)_, and nothing glides under `prefers-reduced-motion`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Readout     | one 12.5 px line over the plot with each series' name and value at the crosshair, a dash for a gap; it keeps its height when empty, so nothing moves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Lines       | `lines` (`ChartLine[]`: `label`, `value`, `pane`, `color`): dashed reference lines with their label on the scale, `--muted-foreground` unless told, each also listed ("Reference lines") with the Chart data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Times       | in the kit's form (DESIGN §9), at the crosshair and in the table alike; `timeFormat` replaces it in both. They are in the reader's zone, or in the `zone` the chart is given, and a line under the source names it where it is not the reader's. Where every time is a midnight UTC the points are days ("22 Dec"), the same in every zone. A time of an earlier year keeps its clock ("22 Dec 2025, 09:37"), or all points of a day would read the same. A mark of the axis has room for 8 characters: "09:37", "22 Dec", "Jan", "2027". The library starts a day, a month and a year at midnight UTC only: where it is another day in the zone then, the mark says that day ("31 Dec"), and the zone's own midnight is a plain "00:00" _(kit 1.9.0)_ |
+| Labels      | the library draws the axes, the crosshair's labels and the names of the reference lines on its canvas, so they are pictures of text: nobody can select them and no screen reader finds them, and the summary and the table say what they say. They are 11 px and grow with the reader's text size, 22 px at 200 % text. The first and the last mark of the time axis are whole; zoomed in, the library may cut one at the side of the plot _(kit 1.9.0)_                                                                                                                                                                                                                                                                                               |
+| Chart data  | a `Collapsible` row, closed, over a `Table.Root` named "Chart data: {label}": a row per time, a column per series, four for candles ("{name} open", "high", "low", "close"); values through `format` (two decimals at most by default) or the series' own, right-aligned, tabular; a dash for a gap                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Empty       | with fewer than two points with a value: the sentence "There is not enough data to draw a chart yet." (`empty`) in place of the plot and its controls; the table stays while it has a row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Without JS  | the plot, the legend, the zoom buttons and the readout are not shown; the summary, the source and the Chart data table are                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Attribution | under the source, "Charts by", a 44 px link "TradingView Lightweight Charts™" to tradingview.com, and "Copyright (c) 2025 TradingView, Inc." in the same paragraph. This credit is the text of the library's NOTICE file and a condition of its licence: an app must not hide it _(kit 1.9.0)_. The library's own mark is not drawn, as it is a small link inside the image                                                                                                                                                                                                                                                                                                                                                                            |
+
+In a workspace (DESIGN §2.2) a chart stands in a card that takes the row.
+
+A chart of the tenant's own is an SVG, and its labels are HTML text beside the drawing; only the drawing scales
+_(kit 1.9.0)_. Text inside the SVG would shrink with it, below the floor on a phone where the chart is as wide as its
+card, and 200 % text would not enlarge it. `Chart` sizes its canvas text itself, so this is not for it:
+
+- `role="img"`, its `aria-label` and `aria-describedby` with the summary's id stand on the box around both.
+- The box is a grid: a column for the value axis, `minmax(0, 1fr)` for the plot, a row for the time axis. The value
+  labels are a column spread from half a line above the plot to half a line below it, so each stands at its line.
+- The SVG in it has a `viewBox`, `preserveAspectRatio="none"`, `overflow: visible` and only lines, bands and marks, with
+  `vector-effect="non-scaling-stroke"`. A mark with a shape of its own (a point, a square) is HTML at a percentage of
+  the plot, or the drawing keeps its ratio.
+- A label on the picture, such as a map's scale, is HTML over it, placed in percent, and hidden by a container query
+  where the picture has no room for it.
 
 ## 13. Print (PDF export)
 
@@ -265,14 +321,15 @@ Not kit components. A4, 12 mm margins, a print font (the source uses Noto Sans),
 
 `Dialog.Root`, `Dialog.Trigger`, `Dialog.Close`, `Dialog.Content` (with a 48 px Close button; `closeLabel`, "Close" by
 default), `Dialog.Header`, `Dialog.Title`, `Dialog.Description`, `Dialog.Footer`: a centred dialog for what is not a
-form page. Prefer a `Sheet` for forms.
+form page. Prefer a `Sheet` for forms. The button that opens or closes a dialog, an alert dialog or a sheet never sends
+the form it stands in; one that the app draws itself keeps the `type` the app gives it _(kit 1.9.0)_.
 
 `AlertDialog.Root`, `AlertDialog.Trigger`, `AlertDialog.Content`, `AlertDialog.Header`, `AlertDialog.Title`,
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
-`variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
-title, the consequence sentence first, the action keeping the trigger's word. It opens with the focus on
-`AlertDialog.Cancel`, or on its title in a window too short to show Cancel with it, and the second tap of a double tap
-on what opened it answers nothing _(UX audit, 2026-12-23)_.
+`variant` and `size`; Cancel is `outline`, and never sends the form it stands in): the confirm of an irreversible action
+(`PATTERNS.md` P2), named by its title, the consequence sentence first, the action keeping the trigger's word. It opens
+with the focus on `AlertDialog.Cancel`, or on its title in a window too short to show Cancel with it, and the second tap
+of a double tap on what opened it answers nothing _(UX audit, 2026-12-23)_.
 
 Both are one box _(UX audit, 2026-12-23)_: `--card` over `--overlay`, 384 px at most and 16 px from the window's edges,
 padding 16, radius `--radius-card-section`, text 15 px, scrolling inside when it is taller than the window; titles and
@@ -318,20 +375,22 @@ linked to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutc
 
 ## 18. Theme, palette and helpers
 
-| Export                                           | What it is                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `THEMES`, `Theme`                                | `light`, `dark`, `auto`, and their type                                                          |
-| `THEME_COOKIE`                                   | `tenantkit_theme`                                                                                |
-| `readTheme(cookieHeader)`, `parseTheme(value)`   | the theme a cookie header or a value names; anything else is `auto`                              |
-| `setTheme(theme)`, `getTheme()`                  | in the browser: store the choice (cookie and `localStorage`) and apply it; read it back          |
-| `themeCookie(theme, secure)`                     | the cookie string `setTheme` writes                                                              |
-| `resolvedTheme()`                                | in the browser: `light` or `dark`, what the page shows                                           |
-| `THEME_RESOLVE_SCRIPT`                           | the inline script that sets `data-resolved` before first paint (DESIGN §7)                       |
-| `ThemeSheet`                                     | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8) |
-| `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS` | the tokens a tenant may override, and those it may not (`PALETTE.md`)                            |
-| `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`        | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                |
-| `SENTENCES`                                      | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens |
-| `cn`                                             | class-name merging for Tailwind                                                                  |
+| Export                                                | What it is                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `THEMES`, `Theme`                                     | `light`, `dark`, `auto`, and their type                                                                                 |
+| `THEME_COOKIE`                                        | `tenantkit_theme`                                                                                                       |
+| `readTheme(cookieHeader)`, `parseTheme(value)`        | the theme a cookie header or a value names; anything else is `auto`                                                     |
+| `setTheme(theme)`, `getTheme()`                       | in the browser: store the choice (cookie and `localStorage`) and apply it; read it back                                 |
+| `themeCookie(theme, secure)`                          | the cookie string `setTheme` writes                                                                                     |
+| `resolvedTheme()`                                     | in the browser: `light` or `dark`, what the page shows                                                                  |
+| `THEME_RESOLVE_SCRIPT`                                | the inline script that sets `data-resolved` before first paint (DESIGN §7)                                              |
+| `ThemeSheet`                                          | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8)                        |
+| `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS`      | the tokens a tenant may override, and those it may not (`PALETTE.md`)                                                   |
+| `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`             | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                                       |
+| `SENTENCES`                                           | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens                        |
+| `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` | a date or a time in the one form of every app (DESIGN §9, rule 9), from the instant (`DateLike`), now and the time zone |
+| `readerZone()`                                        | the time zone of the browser, `current`, once the component is mounted; undefined before that and on the server         |
+| `cn`                                                  | class-name merging for Tailwind                                                                                         |
 
 ## 19. SyncStatus
 
@@ -342,16 +401,40 @@ a sign-in _(UX audit, 2026-12-23)_. `status` is the offline library's `status` s
 that opens `SyncSheet` (`PATTERNS.md` P15). With `onopen` (the layout's `sync.open`) a plain click opens the sheet over
 the page, which keeps its place; the link stays for a new tab _(UX audit, 2026-12-23)_.
 
-| Word                  | When                                                       | Icon      |
-| --------------------- | ---------------------------------------------------------- | --------- |
-| "Sign in to sync"     | the outbox waits for a sign-in; the link goes to `/login`  | log in    |
-| "N not accepted"      | refused plus stuck, N of them                              | alert     |
-| "Offline · N waiting" | the device is offline and N wait                           | no signal |
-| "N waiting"           | N wait                                                     | clock     |
-| "Synced"              | none of the above (offline with nothing waiting is Synced) | check     |
+| Word                  | When                                                                        | Icon      |
+| --------------------- | --------------------------------------------------------------------------- | --------- |
+| "Sign in to sync"     | the outbox waits for a sign-in; the link goes to `/login`                   | log in    |
+| "N not accepted"      | refused plus stuck, N of them                                               | alert     |
+| "Offline · N waiting" | the device is offline and N wait                                            | no signal |
+| "N waiting"           | N wait                                                                      | clock     |
+| "N not sent"          | the app keeps N things on this device alone (`status.unsent`) _(kit 1.9.0)_ | alert     |
+| "Synced"              | none of the above (offline with nothing waiting is Synced)                  | check     |
 
 The rows are tried in this order. N is a number of rows of the sync sheet, so a thing sent in several parts is one
 _(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
 middle of something, the tenant passes it. With `onopen` the status is then a button "Sign in to sync" of the same size, which
 opens the sheet with that sentence as its first line; no link leads to a sign-in until the tenant passes it no more
 _(UX audit, 2026-12-23)_. Without `onopen` the status shows "Sign in to sync" with that sentence under it and no link.
+
+## 20. Menu
+
+_(Owner decision, 2026-12-24: "Add a Menu to the kit".)_ `Menu` is a short list of actions that opens from a button,
+for a row of a table whose actions do not fit beside it, and for a set of choices over a list. A thing with one or two
+actions shows them as buttons; a list of things to act on that has room keeps the opening row of section 5.
+
+| Part                | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Menu.Root`         | holds one trigger and one content; `open` binds                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `Menu.Trigger`      | with `label` alone, a `ghost` icon button of 48 px with three dots, named and titled by the label, which names the thing too ("Actions for {thing}"); with content of its own, a button with that text (`variant`, `size`). `aria-haspopup="menu"`, `aria-expanded`                                                                                                                                                                                                                                                 |
+| `Menu.Content`      | `role="menu"`, with the name of its trigger unless the app gives it an `aria-label`, on the `--popover` surface: 1 px border, radius 12, padding 4, `--shadow-menu`, 192 px wide at least and never wider than the window less 32 px, at the end of its trigger, 4 px from it; it scrolls inside itself where the window is low. In the source it stands in the page's `main`, so its rows are in a landmark, or in the `body` where it opens from a sheet or a dialog, which would cut it off. It does not animate |
+| `Menu.Item`         | a row of 44 px, 14 px text, radius 10, padding `0 12`; the row under the pointer or the keys has the `--accent` fill. Choosing it calls `onSelect` and closes the menu. `destructive` gives it `--destructive` text; its words still say what it does                                                                                                                                                                                                                                                               |
+| `Menu.CheckboxItem` | a choice that is on or off (`checked` binds): a check of 16 px before its words when on, `aria-checked`. Ticking it keeps the menu open, so several are set in one visit                                                                                                                                                                                                                                                                                                                                            |
+| `Menu.Separator`    | a hairline between groups of rows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+Keys: Enter, Space or Arrow Down on the trigger opens it with the first row current; the arrows, Home and End move;
+Enter or Space chooses; Escape closes. Closing gives focus back to the trigger; an action that removes its own row
+puts focus on the page's main region. A destructive action still asks in an `AlertDialog` (DESIGN 4.5): the menu
+closes first, and the question stands alone over the page. An action that opens a form calls
+`openDrawer(href, title, { from })` in its `onSelect`: the page opens in a sheet as its `data-drawer` link would, and
+`from`, the menu's trigger, gets the focus back when the sheet closes, since the row of the menu is gone by then. Without JavaScript a menu does not open, so on a page
+that works without it every action is also reachable from the thing's own page.

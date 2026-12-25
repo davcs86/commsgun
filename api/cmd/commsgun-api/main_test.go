@@ -527,14 +527,25 @@ func TestRolesTablesEqualRolesYAML(t *testing.T) {
 		t.Fatal(err)
 	}
 	var file struct {
-		Roles map[string][]string `yaml:"roles"`
+		Roles map[string]yaml.Node `yaml:"roles"`
 	}
 	if err := yaml.Unmarshal(b, &file); err != nil {
 		t.Fatal(err)
 	}
 	var want []string
-	for role, perms := range file.Roles {
-		for _, p := range perms {
+	for role, node := range file.Roles {
+		// A role is its permissions, or a mapping that holds them beside its description.
+		var entry struct {
+			Permissions []string `yaml:"permissions"`
+		}
+		into := any(&entry.Permissions)
+		if node.Kind == yaml.MappingNode {
+			into = &entry
+		}
+		if err := node.Decode(into); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range entry.Permissions {
 			want = append(want, role+" "+p)
 		}
 	}

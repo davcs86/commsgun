@@ -2,14 +2,14 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { applyAction } from '$app/forms';
-	import { AccountScreen, Card, SENTENCES, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+	import { AccountScreen, Card, SENTENCES, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import {
 		namedActions,
 		passwordForm,
 		sectionForm,
 		type AccountSection
 	} from '../../../lib/account-sections.js';
-	import { appName } from '../../../lib/app.js';
+	import { productName } from '../../../lib/app.js';
 	import { sections as tenantSections } from '../../../lib/slots/account.js';
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
@@ -56,8 +56,11 @@
 			else if (failure) error = failure.offer ? failure : failure.sentence;
 			else if (result.type === 'failure' && !refused) error = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
-			if (!(await here()) || left) {
-				if (refused) toast.failure({ title: "Couldn't save.", sentence: SENTENCES.notAccepted });
+			const away = !(await here()) || left;
+			// The change signed the other devices out; without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
+			if (away) {
+				if (refused) toast.failure({ title: 'Couldn’t save.', sentence: SENTENCES.notAccepted });
 				else if (error) toast.failure(error);
 				else toast('Password changed');
 			} else if (result.type === 'success') saved = true;
@@ -69,7 +72,7 @@
 	}
 </script>
 
-<svelte:head><title>Account · {appName}</title></svelte:head>
+<svelte:head><title>Account · {productName}</title></svelte:head>
 
 <AccountScreen
 	user={data.user}

@@ -31,7 +31,7 @@ export const load: PageServerLoad = async (event) => {
 				// Signs in through the provider: Unlink and Change single sign-on are offered.
 				sso: source === ssoIssuer
 			})),
-			roles: roles.roles.map((r) => r.name),
+			roles: roles.roles.map(({ name, description }) => ({ name, description })),
 			saved: SAVED.get(event.url.searchParams.get('saved') ?? ''),
 			// Without local passwords every user signs in through the provider or the directory: no password and
 			// no assigned role.

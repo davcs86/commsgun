@@ -24,7 +24,7 @@ it in a tenant generated without it: the kit's offline files import tenant files
 |---|---|---|
 | Pages that work offline | `ui/src/routes/(offline)/<screen>/+page.svelte` | you |
 | The group's layout (client-rendered, the shell from the cached identity) and the sync page `/offline/sync` | `ui/src/routes/(offline)/+layout.svelte`, `+layout.ts`, `(offline)/offline/` | kit |
-| What the device keeps: collections, schema version and migration, the sync sheet's names, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
+| What the device keeps: collections, schema version and migration, the sync sheet's names and refusals, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
 | The app's name on the device, and `startUrl`, the page the installed app starts on (web manifest) | `ui/src/lib/offline/app.ts` | you |
 | The store and outbox, opened once per page | `ui/src/lib/offline/client.ts` (`offline()`) | kit |
 | JSON endpoints an offline page reads | `ui/src/routes/api/<name>/+server.ts` | you |
@@ -49,7 +49,7 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 - **A write is one `store.write`**: the local change and `tx.enqueue(...)` of the command that carries it, so both are
   kept or neither. An entry is refused at enqueue above 48 000 bytes encoded (`OfflineError` `too_large`): split the
   data across entries. Storage that does not answer (full, blocked, closed by another tab)
-  rejects with `storage_unavailable`: nothing was kept, and the page says "Couldn't save."
+  rejects with `storage_unavailable`: nothing was kept, and the page says "Couldn’t save."
 - **The RPC is replay-marked**, `(tenantkit.auth.v1.replay) = {}` beside its access rule. Code generation refuses
   it on a streaming method and on one whose access is `public` or `service`.
 - **The handler does everything inside `rpc.ReplayTx`** and nothing outside the callback: no write, no message, no
@@ -72,7 +72,7 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 - An entry the API refuses stays on the device, shown in the sync sheet until the person discards it; one that fails
   on the server 5 times in a row is stuck and blocks the entries behind it. Network failures, timeouts and
   `unavailable` never count: an outage of any length loses nothing. The words are fixed (`PATTERNS.md` P15,
-  `DESIGN.md` §8.2's second table): saved offline, "Saved on this phone. It will be sent when you're back online."
+  `DESIGN.md` §8.2's second table): saved offline, "Saved on this phone. It will be sent when you’re back online."
 
 ## Steps
 
@@ -165,8 +165,10 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 
 4. **The collection, its name and its applied handler,** in `ui/src/lib/offline/collections.ts`. Add the object
    store (key path, indexes) and raise `version`; `migrate(db, from)` runs in the upgrade. `names` gives the sync
-   sheet's words for the method; a method without one shows its procedure. `applied` runs, for each entry of that
-   procedure the server applied, in the transaction that deletes the entry (`lib/offline/client.ts` registers each
+   sheet's words for the method; a method without one shows its procedure. `refusals` gives its sentence for each
+   refusal of the method, by the name `rpc.Refuse` has: "This couldn’t be saved to your account: {sentence}.", so that
+   the person can decide whether to discard their work; one without a sentence shows its name. `applied` runs, for each
+   entry of that procedure the server applied, in the transaction that deletes the entry (`lib/offline/client.ts` registers each
    before the outbox starts): reconcile or prune the local row there, now that the server has it. A handler that
    throws keeps the entry and counts as a server error.
 
@@ -178,6 +180,10 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    	'/reports.v1.ReportsService/CreateItem': 'Add item'
    };
 
+   export const refusals: Record<string, string> = {
+   	item_exists: 'This item is already in your list'
+   };
+
    export const applied: Record<string, Parameters<Outbox['onApplied']>[1]> = {
    	// The server's list is the truth once the item is applied: the device's copy goes.
    	'/reports.v1.ReportsService/CreateItem': (tx, entry) => {
@@ -187,6 +193,20 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    ```
 
    The handler also gets the server's answer as its third argument, for a field only the server sets.
+
+   Something the person made may stay on the device with no entry left to send it: a recording whose upload was refused
+   and discarded, a draft. Export `unsent` then (v1.9.0): it counts them, and says what they are and where the person
+   sends or deletes them. The status is then "N not sent" instead of "Synced", the sync sheet shows the sentence with the
+   link, and signing out, which deletes the store, asks first. The kit asks it again after every write, so it reads
+   little. An entry that waits is not one of them: the kit counts those.
+
+   ```ts
+   export async function unsent(store: Store): Promise<Unsent | undefined> {
+   	const count = (await store.list('drafts')).length;
+   	const sentence = count === 1 ? '1 draft is on this device only.' : `${count} drafts are on this device only.`;
+   	return { count, sentence, href: '/drafts', link: 'Your drafts' };
+   }
+   ```
 
 5. **The page,** `ui/src/routes/(offline)/items/new/+page.svelte`, with the design system's components as in
    `add-screen`. It gets the store from `offline()`, which answers `{reason: 'no_identity'}` when no one has signed in
@@ -215,8 +235,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    }
    ```
 
-   On success the page says "Saved on this phone. It will be sent when you're back online."; a rejected write
-   says "Couldn't save." beside the form, at every try, and keeps what was typed. It names no cause: the shell's alert
+   On success the page says "Saved on this phone. It will be sent when you’re back online."; a rejected write
+   says "Couldn’t save." beside the form, at every try, and keeps what was typed. It names no cause: the shell's alert
    does, with Reload. Only an entry that is too large (`too_large`) gets a sentence of its own, because the shell does
    not speak for that one: "This is too long to send. Shorten it, then try again." The sample's page is the
    whole of it, with its form, its checks and `newId`. Add the page to `ui/src/lib/nav.ts`: the kit's "You are
@@ -249,7 +269,7 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    network with `context.setOffline(true)`, save, see "Offline · 1 waiting" in the header, restore the network, see
    "Synced" and the record on the server's list exactly once. Check what the device holds through IndexedDB (the
    sample's `onDevice`). Run axe on the page at 390, 980 and 1280 px in both themes, and check that with JavaScript
-   off it shows "This screen needs JavaScript" and nothing else, as the kit's `nojs.spec.ts` does for `/offline/sync`.
+   off it shows "This screen needs JavaScript" and links to the screens that work, as the kit's `nojs.spec.ts` checks for `/offline/sync`.
 
 ## Check
 

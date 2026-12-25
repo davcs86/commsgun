@@ -42,7 +42,8 @@ is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that i
    and, with `ui`, `cd ui && pnpm check && pnpm test:e2e`.
 
 2. **Say what the platform must do** in the pull request: whether the image content changed (sources, Dockerfiles,
-   dependencies, the kit version) and whether `platform-tenant.yml` changed. A changed manifest, a new owner secret or a
+   dependencies, the kit version), whether `platform-tenant.yml` changed and whether it brings a migration, its own or a
+   newer kit's, which decides how it can be undone (step 4). A changed manifest, a new owner secret or a
    new route needs the platform's owner, not only a new digest (the `platform-manifest` skill).
 
 3. **Merge.** Then open the CI run of the merge commit on `main` and read the digests from its summary.
@@ -50,8 +51,14 @@ is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that i
 4. **The platform picks it up.** For a tenant the platform has registered with its source repository and image
    repositories, the platform's bump workflow opens a pull request moving each pin to the newest digest; its owner
    merges it and deploys. Before the first release, the owner registers the tenant: copies `platform-tenant.yml`, adds the
-   registry entry and the first pins. A bad release is rolled back on the platform by reverting that bump, never by
-   pushing over a digest.
+   registry entry and the first pins. A bad release is undone on the platform, never by
+   pushing over a digest:
+
+   - **It brought no migration:** the owner reverts that bump and deploys.
+   - **It brought one:** `serve` has changed the database, and the image before it stops at the start with
+     `migrate: stream "<name>" is at version 5, newer than this binary's 4`, so reverting the bump alone leaves the
+     service down. Go forward with a fix where you can. Going back takes the reverted bump and the platform's backup of
+     the database from before the deploy, together, and loses what was written since.
 
 5. **Moving to a newer kit** is its own pull request: `go get github.com/davcs86/homelab-tenant-kit/go@<version>`, then `go mod tidy`,
    then `go tool tenantkit upgrade`. Without the tidy, the tool stops at a missing `go.sum` entry when the kit moved one

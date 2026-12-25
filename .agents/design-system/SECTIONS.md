@@ -89,7 +89,9 @@ heading of `SOURCE` to one row here, and every kit section named to a heading th
 ## Sections the kit adds
 
 Not in the source, so not rows above: DESIGN §1 principle 4's exception for `(offline)` screens, DESIGN §8.2's second
-table and DESIGN §8.7, COMPONENTS §19, PATTERNS P15 and VERIFICATION §2 item 7 (offline changes and the sync sheet).
+table and DESIGN §8.7, COMPONENTS §19, PATTERNS P15 and VERIFICATION §2 item 7 (offline changes and the sync sheet);
+DESIGN §2.2 (the fluid workspace), DESIGN §3.1's groups, COMPONENTS §12's `Chart`, COMPONENTS §6's tone and
+COMPONENTS §20 (`Menu`) (owner decisions, 2026-12-24).
 
 ## Rules adapted or left out
 

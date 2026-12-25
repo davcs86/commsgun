@@ -3,7 +3,7 @@
 	import { applyAction, deserialize } from '$app/forms';
 	import { page } from '$app/state';
 	import { LoginScreen, SENTENCES } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../lib/app.js';
+	import { productName } from '../../lib/app.js';
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
 	let { data, form } = $props();
@@ -53,10 +53,10 @@
 	}
 </script>
 
-<svelte:head><title>Sign in · {appName}</title></svelte:head>
+<svelte:head><title>Sign in · {productName}</title></svelte:head>
 
 <LoginScreen
-	{appName}
+	appName={productName}
 	{busy}
 	error={error ?? form?.message ?? data.message}
 	fieldErrors={form?.errors}
