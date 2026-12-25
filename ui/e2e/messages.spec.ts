@@ -170,6 +170,17 @@ test('the state has a row of its own, that Filters does not count and Clear leav
 	);
 });
 
+test('Apply keeps an app and an error type of the address that no message has', async ({ page }) => {
+	const app = `gone-${tag()}`;
+	await page.goto(`/messages?range=7d&app=${app}&error_type=gone`);
+	const sheet = await openSheet(page, 'Filters');
+	await expect(sheet.getByLabel('Subscriber app')).toHaveValue(app);
+	await expect(sheet.getByLabel('Error type')).toHaveValue('gone');
+	await sheet.getByLabel('Sender').fill('nobody');
+	await sheet.getByRole('button', { name: 'Apply' }).click();
+	await expect(page).toHaveURL(`/messages?range=7d&app=${app}&error_type=gone&sender=nobody`);
+});
+
 // Two messages of one UTC day three hours apart: midnight in New York is between the first two, in Tokyo the others.
 for (const [timezoneId, zone, hours, split] of [
 	['America/New_York', 'Eastern Time', [3, 6], true],

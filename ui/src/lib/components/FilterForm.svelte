@@ -120,6 +120,10 @@
 		};
 	}
 
+	/** The API lists only what a message has; a select without the address's value would drop it on Apply. */
+	const withChosen = (values: string[], chosen: string | undefined) =>
+		chosen === undefined || values.includes(chosen) ? values : [...values, chosen];
+
 	function navigate(entries: [string, string][]) {
 		const query = toSearchParams(parseFilters(new URLSearchParams(entries), new Date()));
 		goto(`${path}?${query}`);
@@ -191,7 +195,7 @@
 			{#snippet children(control)}
 				{#if facets.ok}
 					<NativeSelect {...control} name="app" bind:value={fields.app}>
-						{@render choices(facets.data.apps)}
+						{@render choices(withChosen(facets.data.apps, filters.app))}
 					</NativeSelect>
 				{:else}
 					<Input {...control} name="app" bind:value={fields.app} />
@@ -216,7 +220,7 @@
 			{#snippet children(control)}
 				{#if facets.ok}
 					<NativeSelect {...control} name="error_type" bind:value={fields.error_type}>
-						{@render choices(facets.data.errorTypes, errorLabel)}
+						{@render choices(withChosen(facets.data.errorTypes, filters.errorType), errorLabel)}
 					</NativeSelect>
 				{:else}
 					<Input {...control} name="error_type" bind:value={fields.error_type} />
