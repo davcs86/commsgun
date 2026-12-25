@@ -515,7 +515,8 @@ Times and days have the one form of the tenant kit's design system (DESIGN 9, ow
 "Yesterday 09:37", "22 Dec, 09:37" this year, and "yesterday" with a small letter inside a sentence. A day at the head
 of a list is "Today", "Yesterday" or its date. Of times in a row, each has its day where that is not the day of the one
 before it, and today is named there too: "Yesterday 23:50 to today 00:10". Such rows are the timeline and the attempts
-of a message, the ends of a custom range, and the ticks of the chart that have a date.
+of a message, the ends of a custom range, and the ticks of the chart that have a date. Where larger text leaves
+no room for three ticks, the middle one is hidden.
 
 ### 7.5 Configuration
 

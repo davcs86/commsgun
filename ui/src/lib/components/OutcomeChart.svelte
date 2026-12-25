@@ -99,8 +99,15 @@
 						<rect x={bar.x} y={bar.y} width="0.8" height={bar.h} class={FILL[bar.outcome]} />
 					{/each}
 				</svg>
-				<div aria-hidden="true" class="col-start-2 mt-1 flex justify-between gap-2">
-					{#each ticks as tick, i (i)}<span>{tick}</span>{/each}
+				<!-- With large text on a phone there is room for the two ends only. -->
+				<div aria-hidden="true" class="@container col-start-2 mt-1">
+					<div class="flex justify-between gap-2">
+						{#each ticks as tick, i (i)}
+							<span class={ticks.length === 3 && i === 1 ? '@max-[14rem]:hidden' : undefined}>
+								{tick}
+							</span>
+						{/each}
+					</div>
 				</div>
 			</div>
 			<ul
