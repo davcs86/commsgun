@@ -17,7 +17,7 @@
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
 | minor | [CG-65](../../README.md#cg-65) A field says its rule twice when it is broken | fixed |
 | minor | [CG-70](../../README.md#cg-70) Refused forms have no summary | fixed |
-| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
+| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 

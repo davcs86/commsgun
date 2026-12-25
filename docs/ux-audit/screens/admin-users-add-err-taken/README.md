@@ -16,7 +16,7 @@
 | minor | [CG-42](../../README.md#cg-42) A refusal that belongs to a field is shown at the top of the form | fixed |
 | minor | [CG-51](../../README.md#cg-51) Actions change their name between the button and the form | fixed |
 | minor | [CG-52](../../README.md#cg-52) The sheet title and the Close button are not on one line | fixed |
-| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
+| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 

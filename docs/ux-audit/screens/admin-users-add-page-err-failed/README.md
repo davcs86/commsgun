@@ -21,7 +21,7 @@
 | minor | [CG-53](../../README.md#cg-53) A blank 48 px row sits above every title from 768 px up | fixed |
 | minor | [CG-60](../../README.md#cg-60) A tenant's own secondary pages come after user administration | fixed |
 | minor | [CG-61](../../README.md#cg-61) The phone tabs mark the current page by colour alone | fixed |
-| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | deferred |
+| polish | [CG-71](../../README.md#cg-71) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 

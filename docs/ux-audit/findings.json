@@ -898,7 +898,7 @@
    },
    "same_as": [],
    "status": "fixed",
-   "resolution": "Built as written."
+   "resolution": "Built as written. Since kit v1.9.0 the last two days are \"Yesterday 10:00\" and \"Today 09:00\" (owner, 2026-12-24)."
   },
   {
    "id": "CG-03",
@@ -1596,7 +1596,7 @@
    },
    "same_as": [],
    "status": "fixed",
-   "resolution": "Built as written."
+   "resolution": "Built as written. Since kit v1.9.0 the day before today is \"Yesterday\", and the first time of a message has its day only when that is not today (owner, 2026-12-24)."
   },
   {
    "id": "CG-18",
@@ -4339,8 +4339,8 @@
    "same_as": [
     "KIT-32"
    ],
-   "status": "deferred",
-   "resolution": "A new input that every tenant has to write, and a new contract field, for a refinement. Put to the owner; not built."
+   "status": "fixed",
+   "resolution": "Built in tenant kit v1.9.0. commsgun’s line for admin is in api/acl/roles.yaml: \"Manages people, reads messages and sends probes\"."
   },
   {
    "id": "CG-72",
@@ -4480,7 +4480,7 @@
    ],
    "status": "fixed",
    "here": "In commsgun: lib/server/commsgun.ts:40 only reads, so 504 gets the reason \"unavailable\" there. A probe is a send, and after a time limit or a lost answer it may have been sent: lib/probe.ts:62, STATUS in probe/+page.server.ts:18 and probe/+page.svelte:70 get the outcome \"no answer\", with the words of CG-40. Its tests for the time limit change with it.",
-   "resolution": "Built, in the kit for its forms and here for the probe. A probe whose answer was lost is remembered while the tab is open, with its key, so sending it again never makes a second message. A later failure says \"Couldn't send again.\" and that it may have been sent the first time."
+   "resolution": "Built, in the kit for its forms and here for the probe. A probe whose answer was lost is remembered while the tab is open, with its key, so sending it again never makes a second message. A later failure says \"Couldn’t send again.\" and that it may have been sent the first time."
   }
  ]
 }
