@@ -13,7 +13,7 @@
 	aria-current={current ? 'page' : undefined}
 	class={cn(
 		toggleVariants({ pressed: current }),
-		'min-w-(--target-min) max-w-full py-1 wrap-anywhere whitespace-normal hover:bg-accent'
+		'min-w-(--target-min) hover:bg-accent'
 	)}
 >
 	{#if current}<CheckIcon aria-hidden="true" class="size-3.5" />{/if}
