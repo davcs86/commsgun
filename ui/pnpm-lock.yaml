@@ -18,11 +18,11 @@ importers:
         specifier: 2.17.0
         version: 2.17.0
       '@hom3lab/tenant-kit-server':
-        specifier: 1.9.0
-        version: 1.9.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))
+        specifier: 1.10.0
+        version: 1.10.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))
       '@hom3lab/tenant-kit-ui':
-        specifier: 1.9.0
-        version: 1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
+        specifier: 1.10.0
+        version: 1.10.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)
       '@lucide/svelte':
         specifier: 1.75.0
         version: 1.75.0(svelte@5.58.0)
@@ -109,14 +109,14 @@ packages:
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
 
-  '@hom3lab/tenant-kit-server@1.9.0':
-    resolution: {integrity: sha512-12XJil9oZSjs04BBgcrzk//ToMpT6TfyDOEiVvjluO6gbvW3ZnJnUoRCPdGclRZ667JRjo0VextHAynxJlSlzw==}
+  '@hom3lab/tenant-kit-server@1.10.0':
+    resolution: {integrity: sha512-ezjyFPVASdg/4e16IWqLyd9KFazOUNAJG0xlEBnRkISv8ef5DUk6+IXG9WgPJ8l/9Apo6bl8NvCErg2jts871g==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
 
-  '@hom3lab/tenant-kit-ui@1.9.0':
-    resolution: {integrity: sha512-HtObgDb+CjSt9jnEyZRiTkrpfCApGvudV/9Kgu5vCv2esyFUBc475wQ0TjgZR1Z2GWkgwn7fc5R/3SO3iTilhQ==}
+  '@hom3lab/tenant-kit-ui@1.10.0':
+    resolution: {integrity: sha512-FZz3ycHawiUy7RukKlmWs+poIBiUBPVwNlt7oW9R/dN0cynOMISDHEMGAbcdRUXdDhI8Ax6Zmx8ULGcgG8jg8Q==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
@@ -919,14 +919,14 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.0': {}
 
-  '@hom3lab/tenant-kit-server@1.9.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))':
+  '@hom3lab/tenant-kit-server@1.10.0(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
       '@connectrpc/connect-web': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@sveltejs/kit': 3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0))
 
-  '@hom3lab/tenant-kit-ui@1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)':
+  '@hom3lab/tenant-kit-ui@1.10.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(svelte@5.58.0)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@fontsource-variable/geist': 5.3.0
