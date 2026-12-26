@@ -58,7 +58,9 @@ The kit's parts:
   `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.
 - **One tap, one sheet:** a second tap on a link whose sheet still opens does nothing, a tap on another link takes its
   place, and a sheet whose page was left while it loaded does not open. A sheet that still closes is waited for, and so
-  is a page tapped after the sheet and still on its way, which the sheet would stop _(UX audit, 2026-12-23)_.
+  is a page tapped after the sheet and still on its way, which the sheet would stop _(UX audit, 2026-12-23)_. No sheet
+  waits for a load of the page under it: one that the sheet stops is made once the sheet closes, because a load that
+  fails would take the sheet away, and it keeps what is typed on the page _(kit 1.11.0)_.
 - **A tenant's own list** opens its own form pages in a `DrawerHost` of its own, beside the shell's: `routes` are its
   pages (`drawerRoutes`), its links carry `data-drawer`, its forms `savedAs`, and it does all that the shell's sheet
   does. Each host opens only its own pages. Without JS the links go to the pages. The `add-screen` skill shows it
@@ -223,9 +225,12 @@ another page closes it too _(UX audit, 2026-12-23)_.
   open, so nothing is typed that the reload would lose; where the page is still there after it, closing the sheet calls
   the update off. Only a tap reloads _(UX audit, 2026-12-23)_.
 - **Signing out** with something unsent asks first: "Sign out with unsent changes?", "N changes have not been sent to
-  your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
+  your account yet.", then "Sign out and keep N changes on this device" and "Stay". What the app keeps itself is in
+  the N, and its `sentence` stands after the kit's _(kit 1.11.0)_. Where what is saved cannot be read,
   nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
-  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_.
+  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_; so too where the
+  device's storage does not open _(kit 1.11.0)_. After either answer nobody is signed in on the device, also without a
+  connection: what stayed opens again, and is sent, once they sign in _(kit owner decision, 2026-12-25, kit 1.11.0)_.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" in the same centred card
   _(UX audit, 2026-12-23)_, and under it links to the app's screens outside the group that the person may open, and to
   Account _(kit 1.9.0)_. The sync page is one of the group.

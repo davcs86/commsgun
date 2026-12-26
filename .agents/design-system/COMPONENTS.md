@@ -97,6 +97,9 @@ Forms use `novalidate`; the app's messages replace browser bubbles. Dates use `<
 (`username`, `new-password`, `current-password`). The `add-screen` skill shows a `Field` around an `Input` in a form
 page.
 
+An `Input` of a date, a time, a month or a week is 48 px high and grows where the browser's own date does not fit in one
+line: its parts go on to the next, 6 px clear of the edge above and below _(kit 1.11.0)_.
+
 ## 3. Checkbox, RadioGroup, Switch
 
 - **`Checkbox`**: a native `input[type=checkbox]`: 20 × 20 box, radius 4, 1 px `--input` border, `--background` fill;
@@ -241,7 +244,8 @@ An entry without an `icon` shows a dot of 6 px in the icon's box; `navIcons` hol
 and of Home (`home`, `account`, `tokens`, `users`, `roles`), and a tenant's own come from `@lucide/svelte`. The shell
 does not read `permission`: the generated layouts leave out an entry whose permission the person does not hold before
 they hand the list on _(UX audit, 2026-12-23)_. Its other props: `appName`, `homeHref`, `header` (the header row's left), `actions` (its right),
-`drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts), `onSignOut` and
+`drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts), `onSignOut`
+(called in place of the post; Sign out is busy until what it returns has settled _(kit 1.11.0)_) and
 `bare` (DESIGN §2: the side nav, the tab bar and the header row are not drawn, `main` keeps no room for a tab bar, and
 the skip link, the toaster and the sheets stay; the page is not mounted again when it changes) _(UX audit, 2026-12-23)_. v1.1's
 `user` and `nav` (a header with an account menu) still work without `entries`. It mounts `Toaster` and `ThemeSheet`.
@@ -420,7 +424,8 @@ the page, which keeps its place; the link stays for a new tab _(UX audit, 2026-1
 | "Synced"              | none of the above (offline with nothing waiting is Synced)                  | check     |
 
 The rows are tried in this order. While the layout still counts what is on this device (`status.counting`), nothing
-stands in place of "Synced" _(kit 1.10.0)_. N is a number of rows of the sync sheet, so a thing sent in several parts
+stands in place of "Synced" _(kit 1.10.0)_, and so while the device's storage has not said yet what waits, or
+has no store for this person _(kit 1.11.0)_. N is a number of rows of the sync sheet, so a thing sent in several parts
 is one _(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
 middle of something, the tenant passes it. With `onopen` the status is then a button "Sign in to sync" of the same size, which
 opens the sheet with that sentence as its first line; no link leads to a sign-in until the tenant passes it no more
