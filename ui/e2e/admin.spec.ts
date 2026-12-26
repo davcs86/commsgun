@@ -164,6 +164,80 @@ test('a stored save whose list cannot be loaded keeps the list and its toast', a
 	await expect(userRow(page, username)).toBeVisible({ timeout: 15_000 });
 });
 
+test('a sheet asks the server each time it opens, also while the list still loads after a save', async ({ page }) => {
+	const username = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	// Each answer of the form's page names a role after its number.
+	let answers = 0;
+	await page.route('**/admin/users/new/__data.json*', async (route) => {
+		const response = await route.fetch();
+		const body = (await response.text()).replaceAll(`"${personRole}"`, `"answer-${++answers}"`);
+		await route.fulfill({ response, body });
+	});
+	const sheet = page.getByRole('dialog', { name: 'Add user' });
+	const shown = async () =>
+		Math.max(0, ...(await sheet.getByText(/^answer-\d+$/).allTextContents()).map((text) => +text.replace(/\D/g, '')));
+	const opens = async () => {
+		const before = answers;
+		await page.getByRole('link', { name: 'Add user', exact: true }).click();
+		// Not the next one: an app whose app.html loads a link's data on hover has asked once more.
+		await expect.poll(shown).toBeGreaterThan(before);
+	};
+	const closes = async () => {
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+	};
+	await opens();
+	await closes();
+	await opens();
+	await sheet.getByLabel('Username').fill(username);
+	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await sheet.getByLabel('Repeat the password').fill(fresh.password);
+
+	// The list's load begins after the save, and is held with every request for the list that follows.
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let loads = false;
+	await page.route('**/admin/users/__data.json*', async (route) => {
+		loads ||= route.request().url().includes('x-sveltekit-invalidated');
+		if (loads) await held;
+		await route.continue().catch(() => {});
+	});
+	await sheet.getByRole('button', { name: 'Add user' }).click();
+	await expect.poll(() => loads).toBe(true);
+	for (let i = 0; i < 2; i++) {
+		await opens();
+		await closes();
+	}
+	release();
+	await expect(userRow(page, username)).toBeVisible({ timeout: 15_000 });
+});
+
+test('a list whose load fails right after its data came is back by itself', async ({ page }) => {
+	const username = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	let failed = 0;
+	await page.route('**/admin/users/__data.json?*x-sveltekit-invalidated*', (route) =>
+		failed++ ? route.continue() : route.fulfill({ status: 503, contentType: 'text/html', body: 'x' })
+	);
+	await page.getByRole('link', { name: 'Add user', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add user' });
+	await sheet.getByLabel('Username').fill(username);
+	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await sheet.getByLabel('Repeat the password').fill(fresh.password);
+	await sheet.getByRole('button', { name: 'Add user' }).click();
+	await expect(userRow(page, username)).toBeVisible({ timeout: 20_000 });
+	expect(failed).toBe(2);
+});
+
 test('a refusal about no field is the one alert, in view on a phone on its side, and drawn without JavaScript', async ({
 	page,
 	browser

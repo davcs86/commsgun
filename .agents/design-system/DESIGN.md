@@ -208,7 +208,9 @@ _(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards use
   alone _(UX audit, 2026-12-23)_. Nested routes of a section count as the section (an item form highlights its list's entry; where
   sections nest, the closest one is current).
 - **Sign out.** Last entry in More and in the side nav, note "This device". A form POST to the sign-out route that
-  clears the local session even if the API cannot be reached.
+  clears the local session even if the API cannot be reached. Where the app has something to finish first, as the last
+  changes to send, the entry is busy until then and while the post waits for its answer, 10 s at most, as a button is
+  (COMPONENTS §1) _(kit 1.11.0)_.
 
 ### 3.2 Header row
 
@@ -438,10 +440,12 @@ these an action's answer is, with its words and whether to offer Sign in _(UX au
 After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
 Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list and its toast stay until the new list
-has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
-page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
-page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
-_(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
+has come: the data are asked for first, so a load that fails puts no error page in their place. Only where the server is
+gone right after it gave them, or right after a form of the page itself was saved, does the page give way to the error
+page of a server error, without what was typed on it, until the next try; a 403 or a 404 stays _(kit 1.11.0)_. It is
+tried again when the connection is back or the page is seen again, else ever more seldom (after 5 s, then twice as long
+each time, at most 5 minutes), never while the page is hidden, and not once the session has ended. Neither the button
+nor a toast waits for it _(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
 the page shows the first one, 5 s at most _(kit 1.9.0)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the

@@ -198,8 +198,9 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    Something the person made may stay on the device with no entry left to send it: a recording whose upload was refused
    and discarded, a draft. Export `unsent` then (v1.9.0): it counts them, and says what they are and where the person
    sends or deletes them. The status is then "N not sent" instead of "Synced", the sync sheet shows the sentence with the
-   link, and signing out, which deletes the store, asks first. The kit asks it again after every write, so it reads
-   little. An entry that waits is not one of them: the kit counts those.
+   link, and signing out, which deletes the store, asks first, with the sentence (v1.11.0). The kit asks it again after
+   every write, so it reads little. An entry that waits is not one of them: the kit counts those. Open work is one: count
+   a recording that still runs, whether its rows or the page's own state say so, and signing out does not end it unasked.
 
    ```ts
    export async function unsent(store: Store): Promise<Unsent | undefined> {
