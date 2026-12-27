@@ -240,11 +240,12 @@ for (const theme of ['light', 'dark'] as const) {
 					if (path === '/providers') await open(page, name);
 					const at = `${path} at ${width}`;
 					expect((await new AxeBuilder({ page }).analyze()).violations, at).toEqual([]);
-					expect(await floor(page), at).toEqual({ small: [], tiny: [] });
+					expect(await floor(page, 'main'), at).toEqual({ small: [], tiny: [] });
 					expect(await sideways(page), at).toBe(0);
 				}
 				await openAdd(page);
 				expect((await new AxeBuilder({ page }).analyze()).violations, `sheet ${width}`).toEqual([]);
+				expect(await floor(page, '[role="dialog"]'), `sheet ${width}`).toEqual({ small: [], tiny: [] });
 			}
 		});
 	});
