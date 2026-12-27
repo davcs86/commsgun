@@ -147,11 +147,14 @@ test('the API’s own refusal of a value is told on its field', async ({ page })
 	await sheet.getByLabel('Name').fill(`Mailgun ${tag()}`);
 	await sheet.getByLabel('API key').fill('not-a-real-key');
 	await sheet.getByLabel('Sending domain').fill('not a domain');
+	await expect(sheet.getByLabel('Region')).toHaveValue('us');
+	await sheet.getByLabel('Region').selectOption('EU · api.eu.mailgun.net');
 	await sheet.getByLabel('Messages a day').fill('10');
 	await sheet.getByRole('button', { name: TITLE }).click();
 	await expect(sheet.getByLabel('Sending domain')).toHaveAttribute('aria-invalid', 'true');
 	await expect(sheet.getByRole('alert')).toContainText('such as mg.example.com');
 	await expect(sheet.getByLabel('API key')).toHaveValue('not-a-real-key');
+	await expect(sheet.getByLabel('Region')).toHaveValue('eu');
 });
 
 test('a disabled provider gets nothing, and Edit enables it again', async ({ page }) => {

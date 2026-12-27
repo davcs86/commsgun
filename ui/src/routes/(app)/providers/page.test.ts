@@ -33,6 +33,12 @@ const FORM = {
 	per_month: '500'
 };
 
+/** The option each drop-down shows. */
+const chosen = (body: string) =>
+	elements(body, 'option')
+		.filter((o) => 'selected' in o)
+		.map((o) => o.value);
+
 let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
 	errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -219,9 +225,9 @@ describe('Add provider', () => {
 		const inputs = elements(body, 'input');
 		const options = elements(body, 'option');
 		expect(options.map((o) => o.value)).toEqual(
-			['email/resend', 'email/mailgun', 'email/fake', 'sms/fake']
+			['email/resend', 'email/mailgun', 'email/fake', 'sms/fake', 'us', 'eu']
 		);
-		expect(options.filter((o) => 'selected' in o).map((o) => o.value)).toEqual(['email/resend']);
+		expect(chosen(body)).toEqual(['email/resend', 'us']);
 		expect(textOf(body)).toContain('Mailgun · Email');
 		expect(inputs).toContainEqual(expect.objectContaining({ name: 'per_minute', value: '60' }));
 		expect(inputs).toContainEqual(expect.objectContaining({ name: 'credential', type: 'password' }));
@@ -233,8 +239,7 @@ describe('Add provider', () => {
 		const { data: form } = await create({ ...FORM, label: '' });
 		const body = html(AddPage, { data: { types: providerTypes, defaultPerMinute: 60 }, form });
 		const inputs = elements(body, 'input');
-		const picked = elements(body, 'option').filter((o) => 'selected' in o);
-		expect(picked.map((o) => o.value)).toEqual(['email/mailgun']);
+		expect(chosen(body)).toEqual(['email/mailgun', 'eu']);
 		expect(inputs.find((i) => i.name === 'domain')?.value).toBe('mg.example.com');
 		expect(inputs.find((i) => i.name === 'credential')?.value ?? '').toBe('');
 		expect(textOf(body)).toContain('Check the fields with a message. Enter a name');
@@ -258,6 +263,19 @@ describe('Edit provider', () => {
 		expect(inputs.find((i) => i.name === 'per_month')?.value).toBe('3000');
 		expect(inputs.find((i) => i.name === 'enabled')).toHaveProperty('checked');
 		expect(textOf(body)).toContain('Leave it empty to keep the key in use');
+	});
+
+	it('shows the stored region, and after a refusal the one that was picked', async () => {
+		for (const [region, other] of [
+			['us', 'eu'],
+			['eu', 'us']
+		]) {
+			over({ ListProviders: () => ({ ...listed({}), providers: [{ ...wire, region }] }) });
+			const data = await load();
+			expect(chosen(html(EditPage, { data, form: null }))).toEqual([region]);
+			const { data: form } = await save({ ...FORM, label: '', region: other });
+			expect(chosen(html(EditPage, { data, form }))).toEqual([other]);
+		}
 	});
 
 	it('says that a key which cannot be read is needed again', async () => {

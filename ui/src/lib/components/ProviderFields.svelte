@@ -3,7 +3,7 @@
 		Field,
 		Fieldset,
 		Input,
-		RadioGroup,
+		NativeSelect,
 		isEmbed,
 		type FormError
 	} from '@hom3lab/tenant-kit-ui';
@@ -55,8 +55,8 @@
 	);
 
 	const REGIONS = [
-		{ value: 'us', label: 'US', description: 'api.mailgun.net' },
-		{ value: 'eu', label: 'EU', description: 'api.eu.mailgun.net' }
+		{ value: 'us', label: 'US · api.mailgun.net' },
+		{ value: 'eu', label: 'EU · api.eu.mailgun.net' }
 	];
 	const LIMITS = [
 		{ id: 'per_day', label: 'Messages a day' },
@@ -103,17 +103,15 @@
 			/>
 		{/snippet}
 	</Field>
-	<RadioGroup.Root
-		name="region"
-		legend="Region"
-		value={values.region || 'us'}
-		hint={only || undefined}
-		error={error('region')}
-	>
-		{#each REGIONS as r (r.value)}
-			<RadioGroup.Item value={r.value} description={r.description}>{r.label}</RadioGroup.Item>
-		{/each}
-	</RadioGroup.Root>
+	<Field label="Region" id="region" hint={only || undefined} error={error('region')}>
+		{#snippet children(control)}
+			<NativeSelect {...control} name="region" value={values.region || 'us'}>
+				{#each REGIONS as r (r.value)}
+					<option value={r.value}>{r.label}</option>
+				{/each}
+			</NativeSelect>
+		{/snippet}
+	</Field>
 {/if}
 <Fieldset
 	legend="Limits"
