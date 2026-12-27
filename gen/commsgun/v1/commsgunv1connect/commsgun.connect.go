@@ -57,6 +57,18 @@ const (
 	// CommsgunServiceSendProbeProcedure is the fully-qualified name of the CommsgunService's SendProbe
 	// RPC.
 	CommsgunServiceSendProbeProcedure = "/commsgun.v1.CommsgunService/SendProbe"
+	// CommsgunServiceListProvidersProcedure is the fully-qualified name of the CommsgunService's
+	// ListProviders RPC.
+	CommsgunServiceListProvidersProcedure = "/commsgun.v1.CommsgunService/ListProviders"
+	// CommsgunServiceCreateProviderProcedure is the fully-qualified name of the CommsgunService's
+	// CreateProvider RPC.
+	CommsgunServiceCreateProviderProcedure = "/commsgun.v1.CommsgunService/CreateProvider"
+	// CommsgunServiceUpdateProviderProcedure is the fully-qualified name of the CommsgunService's
+	// UpdateProvider RPC.
+	CommsgunServiceUpdateProviderProcedure = "/commsgun.v1.CommsgunService/UpdateProvider"
+	// CommsgunServiceDeleteProviderProcedure is the fully-qualified name of the CommsgunService's
+	// DeleteProvider RPC.
+	CommsgunServiceDeleteProviderProcedure = "/commsgun.v1.CommsgunService/DeleteProvider"
 )
 
 // CommsgunServiceClient is a client for the commsgun.v1.CommsgunService service.
@@ -79,6 +91,15 @@ type CommsgunServiceClient interface {
 	// Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
 	// Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
 	SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error)
+	// The providers messages are sent through, and the types one can be added of. No answer carries a credential.
+	ListProviders(context.Context, *connect.Request[v1.ListProvidersRequest]) (*connect.Response[v1.ListProvidersResponse], error)
+	// Adds a provider, enabled. It sends the next message in its turn. Refused as unknown_type, credential_required,
+	// domain_required, region_required, limit_required or label_taken.
+	CreateProvider(context.Context, *connect.Request[v1.CreateProviderRequest]) (*connect.Response[v1.CreateProviderResponse], error)
+	// Replaces a provider's settings and ends its pause. Refused as CreateProvider is, or not_found.
+	UpdateProvider(context.Context, *connect.Request[v1.UpdateProviderRequest]) (*connect.Response[v1.UpdateProviderResponse], error)
+	// Erases a provider's credential and stops sending through it. Its messages keep its label.
+	DeleteProvider(context.Context, *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error)
 }
 
 // NewCommsgunServiceClient constructs a client for the commsgun.v1.CommsgunService service. By
@@ -140,19 +161,47 @@ func NewCommsgunServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(commsgunServiceMethods.ByName("SendProbe")),
 			connect.WithClientOptions(opts...),
 		),
+		listProviders: connect.NewClient[v1.ListProvidersRequest, v1.ListProvidersResponse](
+			httpClient,
+			baseURL+CommsgunServiceListProvidersProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("ListProviders")),
+			connect.WithClientOptions(opts...),
+		),
+		createProvider: connect.NewClient[v1.CreateProviderRequest, v1.CreateProviderResponse](
+			httpClient,
+			baseURL+CommsgunServiceCreateProviderProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("CreateProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProvider: connect.NewClient[v1.UpdateProviderRequest, v1.UpdateProviderResponse](
+			httpClient,
+			baseURL+CommsgunServiceUpdateProviderProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("UpdateProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteProvider: connect.NewClient[v1.DeleteProviderRequest, v1.DeleteProviderResponse](
+			httpClient,
+			baseURL+CommsgunServiceDeleteProviderProcedure,
+			connect.WithSchema(commsgunServiceMethods.ByName("DeleteProvider")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // commsgunServiceClient implements CommsgunServiceClient.
 type commsgunServiceClient struct {
-	getStatus    *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
-	getStats     *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	listMessages *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
-	getMessage   *connect.Client[v1.GetMessageRequest, v1.GetMessageResponse]
-	getFacets    *connect.Client[v1.GetFacetsRequest, v1.GetFacetsResponse]
-	getOverview  *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
-	listProbes   *connect.Client[v1.ListProbesRequest, v1.ListProbesResponse]
-	sendProbe    *connect.Client[v1.SendProbeRequest, v1.SendProbeResponse]
+	getStatus      *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
+	getStats       *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
+	listMessages   *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
+	getMessage     *connect.Client[v1.GetMessageRequest, v1.GetMessageResponse]
+	getFacets      *connect.Client[v1.GetFacetsRequest, v1.GetFacetsResponse]
+	getOverview    *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
+	listProbes     *connect.Client[v1.ListProbesRequest, v1.ListProbesResponse]
+	sendProbe      *connect.Client[v1.SendProbeRequest, v1.SendProbeResponse]
+	listProviders  *connect.Client[v1.ListProvidersRequest, v1.ListProvidersResponse]
+	createProvider *connect.Client[v1.CreateProviderRequest, v1.CreateProviderResponse]
+	updateProvider *connect.Client[v1.UpdateProviderRequest, v1.UpdateProviderResponse]
+	deleteProvider *connect.Client[v1.DeleteProviderRequest, v1.DeleteProviderResponse]
 }
 
 // GetStatus calls commsgun.v1.CommsgunService.GetStatus.
@@ -195,6 +244,26 @@ func (c *commsgunServiceClient) SendProbe(ctx context.Context, req *connect.Requ
 	return c.sendProbe.CallUnary(ctx, req)
 }
 
+// ListProviders calls commsgun.v1.CommsgunService.ListProviders.
+func (c *commsgunServiceClient) ListProviders(ctx context.Context, req *connect.Request[v1.ListProvidersRequest]) (*connect.Response[v1.ListProvidersResponse], error) {
+	return c.listProviders.CallUnary(ctx, req)
+}
+
+// CreateProvider calls commsgun.v1.CommsgunService.CreateProvider.
+func (c *commsgunServiceClient) CreateProvider(ctx context.Context, req *connect.Request[v1.CreateProviderRequest]) (*connect.Response[v1.CreateProviderResponse], error) {
+	return c.createProvider.CallUnary(ctx, req)
+}
+
+// UpdateProvider calls commsgun.v1.CommsgunService.UpdateProvider.
+func (c *commsgunServiceClient) UpdateProvider(ctx context.Context, req *connect.Request[v1.UpdateProviderRequest]) (*connect.Response[v1.UpdateProviderResponse], error) {
+	return c.updateProvider.CallUnary(ctx, req)
+}
+
+// DeleteProvider calls commsgun.v1.CommsgunService.DeleteProvider.
+func (c *commsgunServiceClient) DeleteProvider(ctx context.Context, req *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error) {
+	return c.deleteProvider.CallUnary(ctx, req)
+}
+
 // CommsgunServiceHandler is an implementation of the commsgun.v1.CommsgunService service.
 type CommsgunServiceHandler interface {
 	// Reports that the service is up. Anyone may call.
@@ -215,6 +284,15 @@ type CommsgunServiceHandler interface {
 	// Sends one probe message as app ops, in namespace probe (legacy POST /admin/v1/probes). The caller's
 	// Idempotency-Key header keys it; X-Forwarded-For's first address is its source.
 	SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error)
+	// The providers messages are sent through, and the types one can be added of. No answer carries a credential.
+	ListProviders(context.Context, *connect.Request[v1.ListProvidersRequest]) (*connect.Response[v1.ListProvidersResponse], error)
+	// Adds a provider, enabled. It sends the next message in its turn. Refused as unknown_type, credential_required,
+	// domain_required, region_required, limit_required or label_taken.
+	CreateProvider(context.Context, *connect.Request[v1.CreateProviderRequest]) (*connect.Response[v1.CreateProviderResponse], error)
+	// Replaces a provider's settings and ends its pause. Refused as CreateProvider is, or not_found.
+	UpdateProvider(context.Context, *connect.Request[v1.UpdateProviderRequest]) (*connect.Response[v1.UpdateProviderResponse], error)
+	// Erases a provider's credential and stops sending through it. Its messages keep its label.
+	DeleteProvider(context.Context, *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error)
 }
 
 // NewCommsgunServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -272,6 +350,30 @@ func NewCommsgunServiceHandler(svc CommsgunServiceHandler, opts ...connect.Handl
 		connect.WithSchema(commsgunServiceMethods.ByName("SendProbe")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commsgunServiceListProvidersHandler := connect.NewUnaryHandler(
+		CommsgunServiceListProvidersProcedure,
+		svc.ListProviders,
+		connect.WithSchema(commsgunServiceMethods.ByName("ListProviders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceCreateProviderHandler := connect.NewUnaryHandler(
+		CommsgunServiceCreateProviderProcedure,
+		svc.CreateProvider,
+		connect.WithSchema(commsgunServiceMethods.ByName("CreateProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceUpdateProviderHandler := connect.NewUnaryHandler(
+		CommsgunServiceUpdateProviderProcedure,
+		svc.UpdateProvider,
+		connect.WithSchema(commsgunServiceMethods.ByName("UpdateProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commsgunServiceDeleteProviderHandler := connect.NewUnaryHandler(
+		CommsgunServiceDeleteProviderProcedure,
+		svc.DeleteProvider,
+		connect.WithSchema(commsgunServiceMethods.ByName("DeleteProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/commsgun.v1.CommsgunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommsgunServiceGetStatusProcedure:
@@ -290,6 +392,14 @@ func NewCommsgunServiceHandler(svc CommsgunServiceHandler, opts ...connect.Handl
 			commsgunServiceListProbesHandler.ServeHTTP(w, r)
 		case CommsgunServiceSendProbeProcedure:
 			commsgunServiceSendProbeHandler.ServeHTTP(w, r)
+		case CommsgunServiceListProvidersProcedure:
+			commsgunServiceListProvidersHandler.ServeHTTP(w, r)
+		case CommsgunServiceCreateProviderProcedure:
+			commsgunServiceCreateProviderHandler.ServeHTTP(w, r)
+		case CommsgunServiceUpdateProviderProcedure:
+			commsgunServiceUpdateProviderHandler.ServeHTTP(w, r)
+		case CommsgunServiceDeleteProviderProcedure:
+			commsgunServiceDeleteProviderHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -329,4 +439,20 @@ func (UnimplementedCommsgunServiceHandler) ListProbes(context.Context, *connect.
 
 func (UnimplementedCommsgunServiceHandler) SendProbe(context.Context, *connect.Request[v1.SendProbeRequest]) (*connect.Response[v1.SendProbeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.SendProbe is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) ListProviders(context.Context, *connect.Request[v1.ListProvidersRequest]) (*connect.Response[v1.ListProvidersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.ListProviders is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) CreateProvider(context.Context, *connect.Request[v1.CreateProviderRequest]) (*connect.Response[v1.CreateProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.CreateProvider is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) UpdateProvider(context.Context, *connect.Request[v1.UpdateProviderRequest]) (*connect.Response[v1.UpdateProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.UpdateProvider is not implemented"))
+}
+
+func (UnimplementedCommsgunServiceHandler) DeleteProvider(context.Context, *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commsgun.v1.CommsgunService.DeleteProvider is not implemented"))
 }

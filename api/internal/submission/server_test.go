@@ -107,8 +107,7 @@ func srvConfig() *config.Config {
 		{ID: "pm2", SMTPSubmission: true, SendWindow: time.Hour, Channels: email(2, 1000)},
 		{ID: "pd1", SMTPSubmission: true, SendWindow: time.Hour, Channels: email(100, 1)},
 	}
-	c := &config.Config{Apps: map[string]config.App{},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 100, PerDay: 1000}}}
+	c := &config.Config{Apps: map[string]config.App{}}
 	for _, a := range apps {
 		c.Apps[a.ID] = a
 	}
@@ -496,6 +495,10 @@ type failingEnqueuer struct{}
 
 func (failingEnqueuer) LookupRequest(context.Context, string, string) ([32]byte, store.EnqueueResult, bool, error) {
 	return [32]byte{}, store.EnqueueResult{}, false, nil
+}
+
+func (failingEnqueuer) NextProvider(context.Context, model.Channel) (string, error) {
+	return "fake", nil
 }
 
 func (failingEnqueuer) Enqueue(context.Context, time.Time, store.EnqueueInput) (store.EnqueueResult, error) {

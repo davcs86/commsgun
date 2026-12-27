@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
 )
@@ -109,73 +108,76 @@ func TestSweepDropsStaleCountersAndPauses(t *testing.T) {
 
 func TestBacklog(t *testing.T) {
 	ctx := context.Background()
-	providers := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 100, PerDay: 1000}}
+	withProvider := func(t *testing.T, perMinute int) *Store {
+		s := newStore(t)
+		addProvider(t, s, "resend", model.Limits{PerMinute: perMinute, PerDay: 1000})
+		return s
+	}
 
 	t.Run("oldest due dispatchable", func(t *testing.T) {
-		s := newStore(t)
+		s := withProvider(t, 100)
 		first := t0.Add(-20 * time.Minute)
 		enqueueOne(t, s, "a", first)
 		enqueueOne(t, s, "b", t0.Add(-5*time.Minute))
-		got, ok, err := s.Backlog(ctx, t0, providers)
+		got, ok, err := s.Backlog(ctx, t0)
 		if err != nil || !ok || !got.Equal(first) {
 			t.Fatalf("got %v %v %v, want %v", got, ok, err, first)
 		}
 	})
 	t.Run("empty", func(t *testing.T) {
-		s := newStore(t)
-		if _, ok, err := s.Backlog(ctx, t0, providers); err != nil || ok {
+		s := withProvider(t, 100)
+		if _, ok, err := s.Backlog(ctx, t0); err != nil || ok {
 			t.Fatalf("ok=%v err=%v", ok, err)
 		}
 	})
 	t.Run("not yet due", func(t *testing.T) {
-		s := newStore(t)
+		s := withProvider(t, 100)
 		enqueueOne(t, s, "a", t0.Add(time.Minute))
-		if _, ok, _ := s.Backlog(ctx, t0, providers); ok {
+		if _, ok, _ := s.Backlog(ctx, t0); ok {
 			t.Fatal("future row counted")
 		}
 	})
 	t.Run("paused", func(t *testing.T) {
-		s := newStore(t)
+		s := withProvider(t, 100)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
 		if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(time.Hour), "quota"); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok, _ := s.Backlog(ctx, t0, providers); ok {
+		if _, ok, _ := s.Backlog(ctx, t0); ok {
 			t.Fatal("paused provider counted")
 		}
-		if _, ok, _ := s.Backlog(ctx, t0.Add(2*time.Hour), providers); !ok {
+		if _, ok, _ := s.Backlog(ctx, t0.Add(2*time.Hour)); !ok {
 			t.Fatal("ended pause still hides backlog")
 		}
 	})
 	t.Run("held no_provider", func(t *testing.T) {
-		s := newStore(t)
+		s := withProvider(t, 100)
 		in := input("app1", "h", "h", "r@x.com")
 		in.Held = true
 		if _, err := s.Enqueue(ctx, t0.Add(-time.Hour), in); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok, _ := s.Backlog(ctx, t0, providers); ok {
+		if _, ok, _ := s.Backlog(ctx, t0); ok {
 			t.Fatal("held row counted")
 		}
 	})
 	t.Run("window full", func(t *testing.T) {
-		s := newStore(t)
+		s := withProvider(t, 1)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
-		tight := map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 1, PerDay: 1000}}
-		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", 1, 1000); err != nil || !ok {
+		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 1000}); err != nil || !ok {
 			t.Fatalf("reserve: %v %v", ok, err)
 		}
-		if _, ok, _ := s.Backlog(ctx, t0, tight); ok {
+		if _, ok, _ := s.Backlog(ctx, t0); ok {
 			t.Fatal("full minute window counted")
 		}
-		if _, ok, _ := s.Backlog(ctx, t0.Add(time.Minute), tight); !ok {
+		if _, ok, _ := s.Backlog(ctx, t0.Add(time.Minute)); !ok {
 			t.Fatal("new window should have capacity")
 		}
 	})
 	t.Run("unconfigured channel", func(t *testing.T) {
 		s := newStore(t)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
-		if _, ok, _ := s.Backlog(ctx, t0, nil); ok {
+		if _, ok, _ := s.Backlog(ctx, t0); ok {
 			t.Fatal("row without provider counted")
 		}
 	})

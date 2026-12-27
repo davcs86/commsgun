@@ -79,7 +79,16 @@ func writeFixture(dst string, fill func(fixtureEnv) error) error {
 	if err != nil {
 		return err
 	}
+	db := filepath.Join(tmp, "commsgun.db")
+	if err := execFile(db, addKitColumns); err != nil {
+		st.Close()
+		return err
+	}
 	if err := fill(fixtureEnv{ctx: context.Background(), st: st, clk: clock.NewFake(fixtureT0)}); err != nil {
+		st.Close()
+		return err
+	}
+	if err := execFile(db, dropKitColumns); err != nil {
 		st.Close()
 		return err
 	}
@@ -92,10 +101,30 @@ func writeFixture(dst string, fill func(fixtureEnv) error) error {
 			return fmt.Errorf("commsgun.db%s left after close", side)
 		}
 	}
-	if err := checkVersion(filepath.Join(tmp, "commsgun.db")); err != nil {
+	if err := checkVersion(db); err != nil {
 		return err
 	}
-	return copyFile(filepath.Join(tmp, "commsgun.db"), dst)
+	return copyFile(db, dst)
+}
+
+// Today's store code writes what migration 0002 added, which a legacy file must not hold.
+const (
+	addKitColumns = `CREATE TABLE providers (channel TEXT, id TEXT, turn INTEGER, enabled INTEGER);
+		ALTER TABLE messages ADD COLUMN pinned_until INTEGER;
+		ALTER TABLE attempts ADD COLUMN provider TEXT`
+	dropKitColumns = `ALTER TABLE attempts DROP COLUMN provider;
+		ALTER TABLE messages DROP COLUMN pinned_until;
+		DROP TABLE providers`
+)
+
+func execFile(path, stmts string) error {
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec(stmts)
+	return err
 }
 
 func checkVersion(path string) error {
@@ -162,7 +191,8 @@ func (e fixtureEnv) enqueue(app, key string, ch model.Channel, rcpts []string, i
 // claim reserves the provider and claims the one due email message, which must be want.
 func (e fixtureEnv) claim(want string) error {
 	now := e.clk.Now()
-	ok, _, _, err := e.st.ProviderReserve(e.ctx, now, model.ChannelEmail, resendID, providerPerMinute, providerPerDay)
+	ok, _, _, err := e.st.ProviderReserve(e.ctx, now, model.ChannelEmail, resendID,
+		model.Limits{PerMinute: providerPerMinute, PerDay: providerPerDay})
 	if err != nil || !ok {
 		return fmt.Errorf("provider reserve: ok=%v err=%v", ok, err)
 	}
@@ -183,7 +213,8 @@ func (e fixtureEnv) attempt(id string, made int, r provider.SendResult) error {
 	if r.Outcome == provider.Accepted {
 		firstPoll = now.Add(constants.PollSchedule[0])
 	}
-	return e.st.RecordAttempt(e.ctx, now, id, r, now.Add(-120*time.Millisecond), worker.Backoff(made+1, half), firstPoll)
+	_, err := e.st.RecordAttempt(e.ctx, now, id, r, now.Add(-120*time.Millisecond), worker.Backoff(made+1, half), firstPoll, false)
+	return err
 }
 
 func (e fixtureEnv) tick() { e.clk.Advance(time.Second) }

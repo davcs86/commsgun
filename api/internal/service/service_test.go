@@ -26,11 +26,10 @@ import (
 
 	aclfiles "github.com/davcs86/commsgun/api/acl"
 	"github.com/davcs86/commsgun/api/internal/clock"
-	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/service"
+	"github.com/davcs86/commsgun/api/internal/service/servicetest"
 	"github.com/davcs86/commsgun/api/internal/store/migrations"
-	"github.com/davcs86/commsgun/api/internal/worker"
 	apiv1 "github.com/davcs86/commsgun/gen/commsgun/v1"
 	apiv1connect "github.com/davcs86/commsgun/gen/commsgun/v1/commsgunv1connect"
 )
@@ -135,13 +134,14 @@ func newEnvWith(t *testing.T, config, keys string) env {
 		t.Fatal(err)
 	}
 	getenv := func(k string) string {
-		return map[string]string{"COMMSGUN_CONFIG": config, "COMMSGUN_ALLOW_FAKE": "1"}[k]
+		return map[string]string{"COMMSGUN_CONFIG": config, "COMMSGUN_ALLOW_FAKE": "1",
+			"CREDENTIALS_KEY": strings.Repeat("k", 32)}[k]
 	}
 	clk := clock.NewFake(now)
 	svc := service.New(db, log)
 	deps := app.Deps{DB: db, Log: log, Getenv: getenv, ServiceKeys: serviceKeys, Authorizer: acl.NewAuthorizer(db, roles)}
 	if err := svc.Open(ctx, deps, service.Options{Clock: clk, Rand: func() float64 { return 0.5 },
-		Providers: map[worker.InstanceKey]provider.Provider{{Channel: model.ChannelEmail, ID: "fake"}: provider.NewFake()}}); err != nil {
+		Build: servicetest.Build(provider.NewFake())}); err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()

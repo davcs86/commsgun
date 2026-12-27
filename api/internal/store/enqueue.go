@@ -15,6 +15,7 @@ import (
 const (
 	windowMinute = "minute"
 	windowDay    = "day"
+	windowMonth  = "month"
 	holdNoProv   = "no_provider"
 )
 
@@ -164,6 +165,7 @@ func messageIDs(ctx context.Context, tx *sql.Tx, reqID string) ([]string, error)
 	return ids, rows.Err()
 }
 
+// window is one fixed UTC window of a scope; a limit of 0 is none.
 type window struct {
 	kind         string
 	start, reset time.Time
@@ -181,6 +183,38 @@ func windowsAt(now time.Time, perMinute, perDay int) []window {
 	}
 }
 
+// monthAt is the UTC calendar month containing now.
+func monthAt(now time.Time, limit int) window {
+	now = now.UTC()
+	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return window{windowMonth, start, start.AddDate(0, 1, 0), limit}
+}
+
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// monthUsed sums scope's day counters since the month w began.
+func monthUsed(ctx context.Context, qr rowQuerier, scope string, w window) (used int, err error) {
+	err = qr.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(count), 0) FROM rate_counters WHERE scope=? AND window_kind=? AND window_start>=?`,
+		scope, windowDay, w.start.UnixMilli()).Scan(&used)
+	return used, err
+}
+
+// fullMonth returns the month window when limit leaves scope no slot in it, else nil.
+func fullMonth(ctx context.Context, tx *sql.Tx, scope string, now time.Time, limit int) (*window, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	w := monthAt(now, limit)
+	used, err := monthUsed(ctx, tx, scope, w)
+	if err != nil || used < limit {
+		return nil, err
+	}
+	return &w, nil
+}
+
 // reserveWindows adds n to every window's counter, or returns the first window n would overfill and writes nothing.
 func reserveWindows(ctx context.Context, tx *sql.Tx, scope string, windows []window, n int) (*window, error) {
 	for i, w := range windows {
@@ -191,7 +225,7 @@ func reserveWindows(ctx context.Context, tx *sql.Tx, scope string, windows []win
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
-		if used+n > w.limit {
+		if w.limit > 0 && used+n > w.limit {
 			return &windows[i], nil
 		}
 	}

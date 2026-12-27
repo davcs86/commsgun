@@ -35,7 +35,6 @@ import (
 	"github.com/davcs86/commsgun/api/internal/service"
 	"github.com/davcs86/commsgun/api/internal/service/servicetest"
 	"github.com/davcs86/commsgun/api/internal/store/migrations"
-	"github.com/davcs86/commsgun/api/internal/worker"
 )
 
 // The fixtures are testdata/legacy (its README), written by commsgun's own store at schema version 2, synthetic only.
@@ -354,6 +353,9 @@ func TestOtherSchemaRefused(t *testing.T) {
 	}
 }
 
+// addedColumns are the columns later migrations gave the carried tables.
+var addedColumns = map[string][]string{"messages": {"pinned_until"}, "attempts": {"provider"}}
+
 func TestImportCarriesEveryColumn(t *testing.T) {
 	from := legacyCopy(t, messagesFixture)
 	db, out, err := runImport(t, legacy.New(), from)
@@ -366,15 +368,23 @@ func TestImportCarriesEveryColumn(t *testing.T) {
 		t.Fatalf("outcome %v %v, want %v and no problem", out.Counts, out.Problems, want)
 	}
 	src := openSource(t, from)
-	// The kit's tables have the source's columns, in order: messages has 28 (Phase 5b Disagreements 1).
+	// The kit's tables have the source's columns, in order, then addedColumns: messages has 28 (Phase 5b Disagreements 1).
 	if n := len(columns(t, src, "messages")); n != 28 {
 		t.Fatalf("messages has %d columns, want 28", n)
 	}
 	for _, c := range carried {
-		if got, want := columns(t, db.Reader(), c.name), columns(t, src, c.name); !slices.Equal(got, want) {
+		added := addedColumns[c.name]
+		if got, want := columns(t, db.Reader(), c.name), append(columns(t, src, c.name), added...); !slices.Equal(got, want) {
 			t.Fatalf("%s: kit columns %v, source %v", c.name, got, want)
 		}
 		got, want := quotedTable(t, db.Reader(), c.name, c.order), quotedTable(t, src, c.name, c.order)
+		for i, row := range got {
+			carried := len(row) - len(added)
+			if slices.ContainsFunc(row[carried:], func(v string) bool { return v != "NULL" }) {
+				t.Errorf("%s: the import wrote %v", c.name, added)
+			}
+			got[i] = row[:carried]
+		}
 		if len(want) == 0 || !slices.EqualFunc(got, want, slices.Equal) {
 			t.Errorf("%s: the kit's rows differ from the source's", c.name)
 		}
@@ -447,6 +457,9 @@ func columnChange(table, where, col, typ string) string {
 
 // rebuild recreates table without its unique constraints, rows and all, so that a duplicate can be written.
 func rebuild(table, cols string) []string {
+	for _, added := range addedColumns[table] {
+		cols += ", " + added + " TEXT"
+	}
 	return []string{
 		fmt.Sprintf(`CREATE TABLE %[1]s_loose (%[2]s)`, table, cols),
 		fmt.Sprintf(`INSERT INTO %[1]s_loose SELECT * FROM %[1]s`, table),
@@ -711,7 +724,8 @@ func serviceEnv(k string) string {
 	if err != nil {
 		panic(err)
 	}
-	return map[string]string{"COMMSGUN_CONFIG": string(cfg), "SERVICE_KEYS": string(keysJSON), "RESEND_API_KEY": resendKey}[k]
+	return map[string]string{"COMMSGUN_CONFIG": string(cfg), "SERVICE_KEYS": string(keysJSON), "RESEND_API_KEY": resendKey,
+		"CREDENTIALS_KEY": strings.Repeat("k", 32)}[k]
 }
 
 func TestQueuedMessageSentOnceAfterImport(t *testing.T) {
@@ -736,9 +750,10 @@ func TestQueuedMessageSentOnceAfterImport(t *testing.T) {
 	t.Cleanup(srv.Close)
 	// After the fixture's pause and legacy-sending's lease, before any queued message expires.
 	clk := clock.NewFake(time.UnixMilli(1796123600000).UTC())
-	resend := provider.NewResend(resendKey, srv.Client(), srv.URL)
 	o, err := servicetest.Open(dataDir, serviceEnv, discard, service.Options{Clock: clk, Rand: func() float64 { return 0.5 },
-		Providers: map[worker.InstanceKey]provider.Provider{{Channel: model.ChannelEmail, ID: "resend"}: resend}})
+		Build: func(_ model.Channel, _ string, s provider.Spec) provider.Provider {
+			return provider.NewResend(s.Credential, srv.Client(), srv.URL)
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}

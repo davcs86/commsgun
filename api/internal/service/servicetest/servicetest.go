@@ -14,6 +14,9 @@ import (
 	kitstore "github.com/davcs86/homelab-tenant-kit/go/store"
 
 	aclfiles "github.com/davcs86/commsgun/api/acl"
+	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/pool"
+	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/service"
 	"github.com/davcs86/commsgun/api/internal/store/migrations"
 )
@@ -27,6 +30,11 @@ type Opened struct {
 
 // Close closes the kit's store.
 func (o *Opened) Close() error { return o.DB.Close() }
+
+// Build gives every provider the client p.
+func Build(p provider.Provider) pool.Build {
+	return func(model.Channel, string, provider.Spec) provider.Provider { return p }
+}
 
 // Open opens the kit's store under dir (commsgun.db), runs the migrations, and opens the service with getenv's
 // COMMSGUN_CONFIG and SERVICE_KEYS and opts. A nil log discards.

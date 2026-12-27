@@ -10,9 +10,7 @@ import (
 	"time"
 
 	"github.com/davcs86/commsgun/api/internal/clock"
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
-	"github.com/davcs86/commsgun/api/internal/model"
 )
 
 var now = time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
@@ -24,13 +22,13 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) Ping(context.Context) error { return f.pingErr }
-func (f *fakeStore) Backlog(context.Context, time.Time, map[model.Channel]*config.ProviderCfg) (time.Time, bool, error) {
+func (f *fakeStore) Backlog(context.Context, time.Time) (time.Time, bool, error) {
 	return f.oldest, f.ok, f.backlogErr
 }
 
 func get(t *testing.T, st *fakeStore, tick time.Time, method, path string) (int, string, string) {
 	t.Helper()
-	h := Handler(st, func() time.Time { return tick }, clock.NewFake(now), nil)
+	h := Handler(st, func() time.Time { return tick }, clock.NewFake(now))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
 	return rec.Code, strings.TrimSpace(rec.Body.String()), rec.Header().Get("Content-Type")

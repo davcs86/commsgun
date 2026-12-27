@@ -42,20 +42,20 @@ func unprocessable(code, field string) *Failure {
 const namespaceSep = "/"
 
 // Submit is the only path into the queue: idempotency, validation, channel check and limits.
-func Submit(ctx context.Context, cfg *config.Config, st Enqueuer, now time.Time,
+func Submit(ctx context.Context, st Enqueuer, now time.Time,
 	app *config.App, key string, body []byte, sourceIP string) (Outcome, *Failure) {
-	return SubmitNamespaced(ctx, cfg, st, now, app, "", key, body, sourceIP)
+	return SubmitNamespaced(ctx, st, now, app, "", key, body, sourceIP)
 }
 
 // SubmitNamespaced validates key by the caller-facing rules, then stores it under namespace.
-func SubmitNamespaced(ctx context.Context, cfg *config.Config, st Enqueuer, now time.Time,
+func SubmitNamespaced(ctx context.Context, st Enqueuer, now time.Time,
 	app *config.App, namespace, key string, body []byte, sourceIP string) (Outcome, *Failure) {
-	return SubmitWindowed(ctx, cfg, st, now, app, namespace, key, body, sourceIP, 0)
+	return SubmitWindowed(ctx, st, now, app, namespace, key, body, sourceIP, 0)
 }
 
 // SubmitWindowed is SubmitNamespaced; a window > 0 sets expires_at to now+window after hashing,
 // so it never changes the request hash. window must not exceed MaxSendWindow (API-10).
-func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now time.Time,
+func SubmitWindowed(ctx context.Context, st Enqueuer, now time.Time,
 	app *config.App, namespace, key string, body []byte, sourceIP string, window time.Duration) (Outcome, *Failure) {
 	var out Outcome
 	switch {
@@ -72,7 +72,12 @@ func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now ti
 	if verr != nil {
 		return out, unprocessable(verr.Message, verr.Field)
 	}
-	out.Held = cfg.Providers[model.Channel(req.Channel)] == nil
+	// The worker decides at the send; until then the message carries the provider next in turn.
+	next, err := st.NextProvider(ctx, model.Channel(req.Channel))
+	if err != nil {
+		return out, storeFailure(err)
+	}
+	out.Held = next == ""
 
 	prev, res, found, err := st.LookupRequest(ctx, app.ID, key)
 	if err != nil {
@@ -102,11 +107,7 @@ func SubmitWindowed(ctx context.Context, cfg *config.Config, st Enqueuer, now ti
 	in.IdempotencyKey = key
 	in.SourceIP = sourceIP
 	in.PerMinute, in.PerDay = cc.PerMinute, cc.PerDay
-	if p := cfg.Providers[in.Channel]; p != nil {
-		in.Provider = p.ID
-	} else {
-		in.Held = true
-	}
+	in.Provider, in.Held = next, out.Held
 
 	if out.Result, err = st.Enqueue(ctx, now, *in); err != nil {
 		return out, storeFailure(err)

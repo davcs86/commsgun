@@ -8,19 +8,25 @@ import (
 )
 
 const (
-	PermMessageRead = "message:read"
-	PermProbeSend   = "probe:send"
+	PermMessageRead    = "message:read"
+	PermProbeSend      = "probe:send"
+	PermProviderManage = "provider:manage"
+	PermProviderRead   = "provider:read"
 )
 
 var Methods = map[string]rpc.MethodAccess{
-	"/commsgun.v1.CommsgunService/GetStatus":    {Public: true},
-	"/commsgun.v1.CommsgunService/GetStats":     {Permission: PermMessageRead},
-	"/commsgun.v1.CommsgunService/ListMessages": {Permission: PermMessageRead},
-	"/commsgun.v1.CommsgunService/GetMessage":   {Permission: PermMessageRead},
-	"/commsgun.v1.CommsgunService/GetFacets":    {Permission: PermMessageRead},
-	"/commsgun.v1.CommsgunService/GetOverview":  {Permission: PermMessageRead},
-	"/commsgun.v1.CommsgunService/ListProbes":   {Permission: PermProbeSend},
-	"/commsgun.v1.CommsgunService/SendProbe":    {Permission: PermProbeSend, OwnIdempotencyKey: true},
+	"/commsgun.v1.CommsgunService/GetStatus":      {Public: true},
+	"/commsgun.v1.CommsgunService/GetStats":       {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/ListMessages":   {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetMessage":     {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetFacets":      {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/GetOverview":    {Permission: PermMessageRead},
+	"/commsgun.v1.CommsgunService/ListProbes":     {Permission: PermProbeSend},
+	"/commsgun.v1.CommsgunService/SendProbe":      {Permission: PermProbeSend, OwnIdempotencyKey: true},
+	"/commsgun.v1.CommsgunService/ListProviders":  {Permission: PermProviderRead},
+	"/commsgun.v1.CommsgunService/CreateProvider": {Permission: PermProviderManage},
+	"/commsgun.v1.CommsgunService/UpdateProvider": {Permission: PermProviderManage},
+	"/commsgun.v1.CommsgunService/DeleteProvider": {Permission: PermProviderManage},
 }
 
 // MCPTools is mcp_tools.gen.json: the package's methods exposed as MCP tools.

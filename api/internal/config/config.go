@@ -16,6 +16,7 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/provider"
 )
 
 var appIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -48,10 +49,9 @@ type App struct {
 	SendWindow     time.Duration
 }
 
-// ProviderCfg is one provider instance: ID keys its scopes, pauses and messages.provider; Name is its type.
-// ID equals Name while each channel has one provider.
+// ProviderCfg is a channel's first provider, imported once into the database under its type's name.
 type ProviderCfg struct {
-	ID, Name          string
+	Type              string
 	PerMinute, PerDay int
 }
 
@@ -60,7 +60,7 @@ type ProviderCfg struct {
 type Config struct {
 	Apps                                      map[string]App
 	Providers                                 map[model.Channel]*ProviderCfg
-	ResendAPIKey                              string
+	ResendAPIKey, CredentialsKey              string
 	AllowFake                                 bool
 	SMTPAddr, SMTPTLSCertFile, SMTPTLSKeyFile string
 	keyAuth                                   KeyAuth
@@ -109,6 +109,11 @@ func Load(getenv func(string) string) (*Config, error) {
 		Providers:    map[model.Channel]*ProviderCfg{},
 		ResendAPIKey: getenv("RESEND_API_KEY"),
 		AllowFake:    getenv("COMMSGUN_ALLOW_FAKE") == "1",
+
+		CredentialsKey: getenv("CREDENTIALS_KEY"),
+	}
+	if len(c.CredentialsKey) < constants.MinSecretLen {
+		return nil, fmt.Errorf("CREDENTIALS_KEY: must be at least %d characters", constants.MinSecretLen)
 	}
 	if err := c.loadSMTP(getenv); err != nil {
 		return nil, err
@@ -244,12 +249,13 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 		if rp == nil {
 			continue
 		}
-		t, ok := LookupProviderType(rp.Name)
-		if !ok || !slices.Contains(t.Channels, ch) {
+		switch t, ok := provider.LookupType(rp.Name, ch); {
+		case !ok || t.Domain:
 			return fmt.Errorf("%s.name: unknown provider for this channel", p)
-		}
-		if err := t.Check(c, p); err != nil {
-			return err
+		case t.Credential && c.ResendAPIKey == "":
+			return fmt.Errorf("RESEND_API_KEY: required when %s.name is %q", p, t.Name)
+		case t.TestOnly && !c.AllowFake:
+			return fmt.Errorf("COMMSGUN_ALLOW_FAKE: must be 1 when %s.name is %q", p, t.Name)
 		}
 		if rp.PerMinute <= 0 {
 			return fmt.Errorf("%s.per_minute: must be positive", p)
@@ -257,7 +263,7 @@ func (c *Config) buildProviders(raw map[string]*rawProvider) error {
 		if rp.PerDay <= 0 {
 			return fmt.Errorf("%s.per_day: must be positive", p)
 		}
-		c.Providers[ch] = &ProviderCfg{ID: rp.Name, Name: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
+		c.Providers[ch] = &ProviderCfg{Type: rp.Name, PerMinute: rp.PerMinute, PerDay: rp.PerDay}
 	}
 	return nil
 }

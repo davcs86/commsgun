@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,7 +160,7 @@ func message(m model.Message) *apiv1.Message {
 		Sender: m.Sender, State: string(m.State), HoldReason: m.HoldReason, Attempts: int64(m.Attempts),
 		ErrorType: errType(m.ErrorType), Provider: m.Provider, ProviderMessageId: m.ProviderMessageID,
 		BodyBytes: int64(m.BodyBytes), CreatedAt: ts(m.CreatedAt), SentAt: tsp(m.SentAt), FinalAt: tsp(m.FinalAt),
-		ExpiresAt: ts(m.ExpiresAt), NextAttemptAt: tsp(m.NextAttemptAt), SourceIp: m.SourceIP}
+		ExpiresAt: ts(m.ExpiresAt), NextAttemptAt: tsp(m.NextAttemptAt), SourceIp: m.SourceIP, ProviderLabel: m.ProviderLabel}
 }
 
 func (s *Service) ListMessages(ctx context.Context, req *connect.Request[apiv1.ListMessagesRequest]) (*connect.Response[apiv1.ListMessagesResponse], error) {
@@ -194,7 +195,7 @@ func (s *Service) GetMessage(ctx context.Context, req *connect.Request[apiv1.Get
 	out := &apiv1.GetMessageResponse{Message: message(m)}
 	for _, a := range attempts {
 		pa := &apiv1.Attempt{N: int64(a.N), StartedAt: ts(a.StartedAt), DurationMs: a.DurationMS, Outcome: string(a.Outcome),
-			ErrorType: errType(a.ErrorType), ProviderError: a.ProviderError, Message: a.Message}
+			ErrorType: errType(a.ErrorType), ProviderError: a.ProviderError, Message: a.Message, Provider: a.Provider, ProviderLabel: a.ProviderLabel}
 		if a.ProviderStatus != nil {
 			v := int64(*a.ProviderStatus)
 			pa.ProviderStatus = &v
@@ -222,29 +223,26 @@ func (s *Service) GetOverview(ctx context.Context, _ *connect.Request[apiv1.GetO
 	if err != nil {
 		return nil, err
 	}
-	ov, err := rt.Store.Overview(ctx, rt.Clock.Now(), rt.Config)
+	ov, err := rt.Store.Overview(ctx, rt.Clock.Now())
 	if err != nil {
 		return nil, s.fail(ctx, "overview", err)
 	}
 	out := &apiv1.GetOverviewResponse{QueueDepth: int64(ov.QueueDepth), OldestWaitingAt: tsp(ov.OldestWaitingAt)}
+	window := func(u store.WindowUsage) *apiv1.DayUsage {
+		return &apiv1.DayUsage{Used: int64(u.Used), Limit: int64(u.Limit), ResetsAt: ts(u.ResetsAt)}
+	}
 	for _, p := range ov.Providers {
-		out.Providers = append(out.Providers, &apiv1.ProviderStatus{Channel: p.Channel, Name: p.Name,
-			Minute:      &apiv1.Usage{Used: int64(p.Minute.Used), Limit: int64(p.Minute.Limit)},
-			Day:         &apiv1.DayUsage{Used: int64(p.Day.Used), Limit: int64(p.Day.Limit), ResetsAt: ts(p.Day.ResetsAt)},
-			PausedUntil: tsp(p.PausedUntil), PauseReason: p.PauseReason, Held: int64(p.Held)})
+		ps := &apiv1.ProviderStatus{Channel: string(p.Channel), Minute: &apiv1.Usage{Used: int64(p.Minute.Used), Limit: int64(p.Minute.Limit)},
+			Day: window(p.Day), Month: window(p.Month), PausedUntil: tsp(p.PausedUntil), PauseReason: p.PauseReason, Held: int64(p.Held)}
+		if p.Provider != nil {
+			ps.Name, ps.Id, ps.Label, ps.Enabled = &p.Provider.Type, p.Provider.ID, p.Provider.Label, p.Provider.Enabled
+		}
+		out.Providers = append(out.Providers, ps)
 	}
 	return connect.NewResponse(out), nil
 }
 
-// providerName is the configured provider of ch, nil when the channel has none.
-func (rt *Runtime) providerName(ch model.Channel) *string {
-	if p := rt.Config.Providers[ch]; p != nil {
-		return &p.Name
-	}
-	return nil
-}
-
-func (s *Service) ListProbes(_ context.Context, _ *connect.Request[apiv1.ListProbesRequest]) (*connect.Response[apiv1.ListProbesResponse], error) {
+func (s *Service) ListProbes(ctx context.Context, _ *connect.Request[apiv1.ListProbesRequest]) (*connect.Response[apiv1.ListProbesResponse], error) {
 	rt, err := s.runtime()
 	if err != nil {
 		return nil, err
@@ -254,7 +252,17 @@ func (s *Service) ListProbes(_ context.Context, _ *connect.Request[apiv1.ListPro
 	if available {
 		for _, ch := range model.Channels() {
 			cc, enabled := app.Channels[ch]
-			pc := &apiv1.ProbeChannel{Channel: string(ch), Enabled: enabled, Provider: rt.providerName(ch)}
+			pc := &apiv1.ProbeChannel{Channel: string(ch), Enabled: enabled}
+			providers, err := rt.Store.EnabledProviders(ctx, ch)
+			if err != nil {
+				return nil, s.fail(ctx, "probe providers", err)
+			}
+			for i, p := range providers {
+				if i == 0 {
+					pc.Provider = &p.ID
+				}
+				pc.ProviderLabels = append(pc.ProviderLabels, p.Label)
+			}
 			if cc.DefaultSender != nil {
 				pc.Sender = &cc.DefaultSender.Raw
 			}
@@ -330,7 +338,12 @@ func (s *Service) SendProbe(ctx context.Context, req *connect.Request[apiv1.Send
 	if exp == nil {
 		return nil, refuse(rpc.Refuse(connect.CodeInvalidArgument, errProviderRequired, rpc.WithField("expected_provider")), errProviderRequired)
 	}
-	if want := rt.providerName(ch); (exp.Name == nil) != (want == nil) || (exp.Name != nil && *exp.Name != *want) {
+	providers, err := rt.Store.EnabledProviders(ctx, ch)
+	if err != nil {
+		return nil, s.fail(ctx, "probe providers", err)
+	}
+	if exp.Name == nil && len(providers) > 0 ||
+		exp.Name != nil && !slices.ContainsFunc(providers, func(p store.Provider) bool { return p.ID == *exp.Name }) {
 		return nil, refuse(rpc.Refuse(connect.CodeFailedPrecondition, errProviderMismatch), errProviderMismatch)
 	}
 	msg := probeMessage{Channel: string(ch), To: []string{req.Msg.GetTo()}}
@@ -343,7 +356,7 @@ func (s *Service) SendProbe(ctx context.Context, req *connect.Request[apiv1.Send
 	if err != nil {
 		return nil, s.internal(ctx, "probe body", err)
 	}
-	res, fail := enqueue.SubmitNamespaced(ctx, rt.Config, rt.Store, rt.Clock.Now(), &app, probeNamespace,
+	res, fail := enqueue.SubmitNamespaced(ctx, rt.Store, rt.Clock.Now(), &app, probeNamespace,
 		req.Header().Get(headerIdempotencyKeys), body, sourceIP(req.Header(), req.Peer().Addr))
 	if fail != nil {
 		if fail.Cause != "" {

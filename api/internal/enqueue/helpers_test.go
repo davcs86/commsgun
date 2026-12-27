@@ -47,7 +47,6 @@ func testConfig() *config.Config {
 			"nodefault": mk("nodefault", map[model.Channel]config.ChannelCfg{model.ChannelEmail: noDefault}),
 			"tiny":      mk("tiny", map[model.Channel]config.ChannelCfg{model.ChannelEmail: tiny}),
 		},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
 	}
 	keys := map[string]string{}
 	for id := range c.Apps {
@@ -77,6 +76,14 @@ func (f *fakeStore) Enqueue(_ context.Context, _ time.Time, in store.EnqueueInpu
 		<-f.hold
 	}
 	return res, err
+}
+
+// NextProvider: email has a provider, sms none.
+func (f *fakeStore) NextProvider(_ context.Context, ch model.Channel) (string, error) {
+	if ch == model.ChannelEmail {
+		return "fake", nil
+	}
+	return "", nil
 }
 
 type lookup struct {

@@ -11,18 +11,14 @@ import (
 
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/store/storetest"
 )
 
 var t0 = time.Date(2026, 11, 13, 12, 0, 30, 0, time.UTC)
 
 func newStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := OpenMemory()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	return s
+	return New(storetest.DB(t))
 }
 
 func input(app, key, body string, rcpt ...string) EnqueueInput {

@@ -138,16 +138,16 @@ for f in files:
 
 | Legacy test | Kind | New home | Note |
 |---|---|---|---|
-| `TestInstanceIDDiffersFromTypeName` | moved | `api/internal/service/runtime_test.go::TestInstanceIDDiffersFromTypeName` | Next to `buildProviders` (Task 7). |
+| `TestInstanceIDDiffersFromTypeName` | moved | `api/internal/service/runtime_test.go::TestInstanceIDDiffersFromTypeName` | Next to the runtime (Task 7), over a provider in the database. |
 
 ### `api/cmd/commsgun-api/main_test.go` (9)
 
 | Legacy test | Kind | New home | Note |
 |---|---|---|---|
 | `TestAddressesFromEnv` | rewritten | `api/cmd/commsgun-api/main_test.go::TestServeBindsFromTheVariable` | Kit-generated. `ENQUEUE_ADDR` and `ADMIN_ADDR` are honoured, and smtp stays off while `SMTP_ADDR` is unset (`when_unset: off`). A host name or another port is refused, naming the variable. |
-| `TestBuildProvidersOneCheckerPerChannel` | moved | `api/internal/service/runtime_test.go::TestBuildProvidersOneCheckerPerChannel` | Next to `buildProviders` (Task 7). |
-| `TestBuildProvidersRefusesEmptyInstanceID` | moved | `api/internal/service/runtime_test.go::TestBuildProvidersRefusesEmptyInstanceID` | Next to `buildProviders` (Task 7). |
-| `TestBuildProvidersUnknownType` | moved | `api/internal/service/runtime_test.go::TestBuildProvidersUnknownType` | Next to `buildProviders` (Task 7). |
+| `TestBuildProvidersOneCheckerPerChannel` | rewritten | `api/internal/pool/pool_test.go::TestSameIDOnTwoChannels`; `api/internal/pool/pool_test.go::TestEnabledBuildsEachClientOnce` | Clients come from the providers in the database: one per channel and id, which the poller shares. |
+| `TestBuildProvidersRefusesEmptyInstanceID` | dropped | `dropped` | The API makes every id (`api/internal/service/providers_test.go::TestCreateProvider`); an imported provider's is its type's name. |
+| `TestBuildProvidersUnknownType` | rewritten | `api/internal/pool/pool_test.go::TestUnusable`; `api/internal/pool/pool_test.go::TestRealClients`; `api/internal/config/config_test.go::TestProviderErrorTextPinned` | An unknown type in the database is an unusable provider; in the configuration it still refuses to start. |
 | `TestEndToEndWithFakeProvider` | moved | `api/internal/tasks/tasks_test.go::TestEndToEndWithFakeProvider` | Under the kit's `app.Run` serve loop with commsgun's tasks and listeners. The 9200 cases (backlog 200, unknown path 404 JSON) are kept. "Admin path on enqueue listener": 9200 answers every path it does not route with the JSON 404, pinned by `goldens/enqueue/not_found_unknown_path.json` + `api/cmd/commsgun-api/goldens_test.go::TestEveryGoldenReproduced`. "Admin API without token": `api/internal/service/admin_test.go::TestAdminMethodsNeedASessionAndTheirPermission` and `api/cmd/commsgun-api/main_test.go::TestEveryNonPublicMethodRefusesAnonymousCallers`. "Enqueue path on admin listener" and "backlog on admin listener": `api/cmd/commsgun-api/goldens_test.go::TestRoutingGoldensReproducedByRun` posts both paths to the kit API's 9201 under `run serve` and requires 404. |
 | `TestGracefulShutdown` | moved | `api/internal/tasks/tasks_test.go::TestGracefulShutdown` | Serve returns nil within a lease, and every message is left sent or queued. |
 | `TestLogsCarryNoSecretsOrAddresses` | moved | `api/internal/tasks/tasks_test.go::TestLogsCarryNoSecretsOrAddresses` | App key, recipients, sender, subject, body and provider text. The admin token, password and session token are the kit's now (§4.2 K2, U4): `kit/go/identity/sessionsvc/service_test.go::TestNoSecretInLogs` and `kit/go/identity/adminsvc/service_test.go::TestAuditLinesAndNoSecretsInLogs`. |
@@ -221,7 +221,7 @@ for f in files:
 | `TestLoadRejects` | kept | `api/internal/config/config_test.go::TestLoadRejects` | The "key of 31 chars" row is replaced by "a key left in the config", "an empty key left in the config" and "app id not a service name" (keys are `SERVICE_KEYS`' now). The two `ADMIN_API_TOKEN` rows are replaced (§4.2 K3): the kit's `INTERNAL_API_TOKEN` is refused when short by `api/cmd/commsgun-api/main_test.go::TestServeRefusesAShortInternalToken`. |
 | `TestLoadValid` | kept | `api/internal/config/config_test.go::TestLoadValid` | Without the `DATA_DIR` default (`/data`) and `ADMIN_API_TOKEN` checks: both are the kit's now. The default: `api/cmd/commsgun-api/replayed_test.go::TestDataDirDefaultsToData` (the settings' `default:"/data"` and the image's `ENV DATA_DIR=/data`). |
 | `TestProviderErrorTextPinned` | kept | `api/internal/config/config_test.go::TestProviderErrorTextPinned` |  |
-| `TestProviderTypes` | kept | `api/internal/config/config_test.go::TestProviderTypes` |  |
+| `TestProviderTypes` | moved | `api/internal/provider/mailgun_test.go::TestProviderTypes` | The table of types moved to `api/internal/provider/types.go`. |
 | `TestSMTPAppConfig` | kept | `api/internal/config/config_test.go::TestSMTPAppConfig` |  |
 
 ### `api/internal/enqueue/handler_test.go` (32)
@@ -531,8 +531,8 @@ for f in files:
 | `TestHeldSMSReleasedWhenProviderConfigured` | kept | `api/internal/worker/worker_test.go::TestHeldSMSReleasedWhenProviderConfigured` |  |
 | `TestIdleTickWritesNothing` | kept | `api/internal/worker/worker_test.go::TestIdleTickWritesNothing` |  |
 | `TestInstanceScopesByteIdentical` | kept | `api/internal/worker/worker_test.go::TestInstanceScopesByteIdentical` | The config document has no `key` and no `ADMIN_API_TOKEN`. |
-| `TestNewRejectsInstanceIDMismatch` | kept | `api/internal/worker/worker_test.go::TestNewRejectsInstanceIDMismatch` |  |
-| `TestNewRejectsMismatchedProviders` | kept | `api/internal/worker/worker_test.go::TestNewRejectsMismatchedProviders` |  |
+| `TestNewRejectsInstanceIDMismatch` | dropped | `dropped` | The worker takes providers and their clients from one place, the pool, so the two cannot differ. |
+| `TestNewRejectsMismatchedProviders` | dropped | `dropped` | As `TestNewRejectsInstanceIDMismatch`. |
 | `TestNoSendAfterDeadline` | kept | `api/internal/worker/worker_test.go::TestNoSendAfterDeadline` |  |
 | `TestPermanentFails` | kept | `api/internal/worker/worker_test.go::TestPermanentFails` |  |
 | `TestProviderAuthFailurePausesWithoutFailing` | kept | `api/internal/worker/worker_test.go::TestProviderAuthFailurePausesWithoutFailing` |  |

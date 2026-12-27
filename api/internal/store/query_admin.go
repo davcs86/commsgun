@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
 )
@@ -355,15 +354,15 @@ func enqueuedBreakdown(ctx context.Context, qr querier, f Filter) ([]AppCount, [
 
 const adminMessageCols = `m.id, m.request_id, m.app, m.channel, m.recipient, m.sender, m.state, m.hold_reason, m.attempts,
 	m.error_type, m.provider, m.provider_message_id, m.body_bytes, m.created_at, m.sent_at, m.final_at, m.expires_at, m.next_attempt_at,
-	m.source_ip`
+	m.source_ip, (SELECT p.label FROM providers p WHERE p.channel=m.channel AND p.id=m.provider)`
 
 func scanMessage(row rowScanner) (model.Message, error) {
 	var m model.Message
-	var hold, errType, prov, provID sql.NullString
+	var hold, errType, prov, provID, label sql.NullString
 	var created, expires int64
 	var sent, final, next sql.NullInt64
 	if err := row.Scan(&m.ID, &m.RequestID, &m.App, &m.Channel, &m.Recipient, &m.Sender, &m.State, &hold, &m.Attempts,
-		&errType, &prov, &provID, &m.BodyBytes, &created, &sent, &final, &expires, &next, &m.SourceIP); err != nil {
+		&errType, &prov, &provID, &m.BodyBytes, &created, &sent, &final, &expires, &next, &m.SourceIP, &label); err != nil {
 		return m, err
 	}
 	m.HoldReason = strPtr(hold)
@@ -371,7 +370,7 @@ func scanMessage(row rowScanner) (model.Message, error) {
 		et := model.ErrorType(errType.String)
 		m.ErrorType = &et
 	}
-	m.Provider, m.ProviderMessageID = strPtr(prov), strPtr(provID)
+	m.Provider, m.ProviderMessageID, m.ProviderLabel = strPtr(prov), strPtr(provID), strPtr(label)
 	m.CreatedAt, m.ExpiresAt = time.UnixMilli(created).UTC(), time.UnixMilli(expires).UTC()
 	m.SentAt, m.FinalAt, m.NextAttemptAt = timePtr(sent), timePtr(final), timePtr(next)
 	return m, nil
@@ -450,8 +449,9 @@ func (s *Store) GetMessage(ctx context.Context, id string) (model.Message, []mod
 	if err != nil {
 		return m, nil, translate(err)
 	}
-	rows, err := s.r.QueryContext(ctx, `SELECT n, started_at, duration_ms, outcome, error_type, provider_status, provider_error, message
-		FROM attempts WHERE message_id=? ORDER BY n`, id)
+	rows, err := s.r.QueryContext(ctx, `SELECT n, started_at, duration_ms, outcome, error_type, provider_status, provider_error,
+		message, provider, (SELECT p.label FROM providers p WHERE p.channel=? AND p.id=attempts.provider)
+		FROM attempts WHERE message_id=? ORDER BY n`, m.Channel, id)
 	if err != nil {
 		return m, nil, translate(err)
 	}
@@ -460,9 +460,9 @@ func (s *Store) GetMessage(ctx context.Context, id string) (model.Message, []mod
 	for rows.Next() {
 		var a model.Attempt
 		var started int64
-		var et, perr sql.NullString
+		var et, perr, prov, label sql.NullString
 		var pstatus sql.NullInt64
-		if err := rows.Scan(&a.N, &started, &a.DurationMS, &a.Outcome, &et, &pstatus, &perr, &a.Message); err != nil {
+		if err := rows.Scan(&a.N, &started, &a.DurationMS, &a.Outcome, &et, &pstatus, &perr, &a.Message, &prov, &label); err != nil {
 			return m, nil, translate(err)
 		}
 		a.StartedAt = time.UnixMilli(started).UTC()
@@ -474,7 +474,7 @@ func (s *Store) GetMessage(ctx context.Context, id string) (model.Message, []mod
 			v := int(pstatus.Int64)
 			a.ProviderStatus = &v
 		}
-		a.ProviderError = strPtr(perr)
+		a.ProviderError, a.Provider, a.ProviderLabel = strPtr(perr), strPtr(prov), strPtr(label)
 		attempts = append(attempts, a)
 	}
 	return m, attempts, translate(rows.Err())
@@ -531,31 +531,30 @@ type Usage struct {
 	Limit int `json:"limit"`
 }
 
-type DayUsage struct {
+// WindowUsage is the use of a day or month; a limit of 0 is none.
+type WindowUsage struct {
 	Used     int       `json:"used"`
 	Limit    int       `json:"limit"`
 	ResetsAt time.Time `json:"resets_at"`
 }
 
+// ProviderStatus is one provider, or, with a nil Provider, a channel with no enabled one and what it holds.
 type ProviderStatus struct {
-	Channel     string     `json:"channel"`
-	Name        *string    `json:"name"`
-	Minute      Usage      `json:"minute"`
-	Day         DayUsage   `json:"day"`
-	PausedUntil *time.Time `json:"paused_until"`
-	PauseReason *string    `json:"pause_reason"`
-	Held        int        `json:"held"`
+	Channel  model.Channel
+	Provider *Provider
+	providerUsage
+	Held int
 }
 
 type Overview struct {
-	QueueDepth      int              `json:"queue_depth"`
-	OldestWaitingAt *time.Time       `json:"oldest_waiting_at"`
-	Providers       []ProviderStatus `json:"providers"`
+	QueueDepth      int
+	OldestWaitingAt *time.Time
+	Providers       []ProviderStatus
 }
 
-// Overview reports queue depth, the oldest waiting message that is not held and, per channel,
-// provider usage against its limits, any pause and held messages.
-func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config) (Overview, error) {
+// Overview reports queue depth, the oldest waiting message that is not held, every provider's usage against its limits
+// and pause, and what each channel without an enabled provider holds.
+func (s *Store) Overview(ctx context.Context, now time.Time) (Overview, error) {
 	now = now.UTC()
 	ov := Overview{Providers: []ProviderStatus{}}
 	tx, err := s.r.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -571,46 +570,28 @@ func (s *Store) Overview(ctx context.Context, now time.Time, cfg *config.Config)
 	ov.OldestWaitingAt = timePtr(oldest)
 
 	for _, ch := range model.Channels() {
-		ps := ProviderStatus{Channel: string(ch)}
-		var perMinute, perDay int
-		var name, instance string
-		if p := cfg.Providers[ch]; p != nil {
-			name, instance, perMinute, perDay = p.Name, p.ID, p.PerMinute, p.PerDay
-			ps.Name = &name
+		providers, err := queryProviders(ctx, tx, `channel=? ORDER BY created_at, id`, ch)
+		if err != nil {
+			return ov, err
 		}
-		for _, w := range windowsAt(now, perMinute, perDay) {
-			used := 0
-			if ps.Name != nil {
-				err := tx.QueryRowContext(ctx, `SELECT count FROM rate_counters WHERE scope=? AND window_kind=? AND window_start=?`,
-					providerScope(ch, instance), w.kind, w.start.UnixMilli()).Scan(&used)
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
-					return ov, translate(err)
-				}
+		enabled := false
+		for _, p := range providers {
+			use, err := usageOf(ctx, tx, now, p)
+			if err != nil {
+				return ov, err
 			}
-			if w.kind == windowMinute {
-				ps.Minute = Usage{used, w.limit}
-			} else {
-				ps.Day = DayUsage{used, w.limit, w.reset}
-			}
+			enabled = enabled || p.Enabled
+			ov.Providers = append(ov.Providers, ProviderStatus{Channel: ch, Provider: &p, providerUsage: use})
 		}
-		if ps.Name != nil {
-			var until int64
-			var reason string
-			err := tx.QueryRowContext(ctx, `SELECT until, reason FROM provider_pauses WHERE provider=? AND until>?`,
-				providerScope(ch, instance), now.UnixMilli()).Scan(&until, &reason)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return ov, translate(err)
-			}
-			if err == nil {
-				t := time.UnixMilli(until).UTC()
-				ps.PausedUntil, ps.PauseReason = &t, &reason
-			}
+		if enabled {
+			continue
 		}
+		none := ProviderStatus{Channel: ch}
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE state=? AND channel=? AND hold_reason IS NOT NULL`,
-			string(model.StateQueued), string(ch)).Scan(&ps.Held); err != nil {
+			string(model.StateQueued), string(ch)).Scan(&none.Held); err != nil {
 			return ov, translate(err)
 		}
-		ov.Providers = append(ov.Providers, ps)
+		ov.Providers = append(ov.Providers, none)
 	}
 	return ov, nil
 }

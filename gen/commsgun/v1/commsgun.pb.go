@@ -641,8 +641,10 @@ type Message struct {
 	ExpiresAt         *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	NextAttemptAt     *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=next_attempt_at,json=nextAttemptAt,proto3" json:"next_attempt_at,omitempty"`
 	SourceIp          string                 `protobuf:"bytes,19,opt,name=source_ip,json=sourceIp,proto3" json:"source_ip,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Unset for a provider the database never had.
+	ProviderLabel *string `protobuf:"bytes,20,opt,name=provider_label,json=providerLabel,proto3,oneof" json:"provider_label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -808,6 +810,13 @@ func (x *Message) GetSourceIp() string {
 	return ""
 }
 
+func (x *Message) GetProviderLabel() string {
+	if x != nil && x.ProviderLabel != nil {
+		return *x.ProviderLabel
+	}
+	return ""
+}
+
 type Attempt struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	N              int64                  `protobuf:"varint,1,opt,name=n,proto3" json:"n,omitempty"`
@@ -818,8 +827,11 @@ type Attempt struct {
 	ProviderStatus *int64                 `protobuf:"varint,6,opt,name=provider_status,json=providerStatus,proto3,oneof" json:"provider_status,omitempty"`
 	ProviderError  *string                `protobuf:"bytes,7,opt,name=provider_error,json=providerError,proto3,oneof" json:"provider_error,omitempty"`
 	Message        string                 `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The id and label of the provider it went through; unset for an attempt made before 2027.
+	Provider      *string `protobuf:"bytes,9,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	ProviderLabel *string `protobuf:"bytes,10,opt,name=provider_label,json=providerLabel,proto3,oneof" json:"provider_label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Attempt) Reset() {
@@ -904,6 +916,20 @@ func (x *Attempt) GetProviderError() string {
 func (x *Attempt) GetMessage() string {
 	if x != nil {
 		return x.Message
+	}
+	return ""
+}
+
+func (x *Attempt) GetProvider() string {
+	if x != nil && x.Provider != nil {
+		return *x.Provider
+	}
+	return ""
+}
+
+func (x *Attempt) GetProviderLabel() string {
+	if x != nil && x.ProviderLabel != nil {
+		return *x.ProviderLabel
 	}
 	return ""
 }
@@ -1370,15 +1396,23 @@ func (x *DayUsage) GetResetsAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// ProviderStatus is one provider. A channel with no enabled provider also has an entry without a name, which counts
+// the messages held for one.
 type ProviderStatus struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
-	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Minute        *Usage                 `protobuf:"bytes,3,opt,name=minute,proto3" json:"minute,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	// The provider's type.
+	Name   *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Minute *Usage  `protobuf:"bytes,3,opt,name=minute,proto3" json:"minute,omitempty"`
+	// A limit of 0 is none, here and in month.
 	Day           *DayUsage              `protobuf:"bytes,4,opt,name=day,proto3" json:"day,omitempty"`
 	PausedUntil   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=paused_until,json=pausedUntil,proto3" json:"paused_until,omitempty"`
 	PauseReason   *string                `protobuf:"bytes,6,opt,name=pause_reason,json=pauseReason,proto3,oneof" json:"pause_reason,omitempty"`
 	Held          int64                  `protobuf:"varint,7,opt,name=held,proto3" json:"held,omitempty"`
+	Id            string                 `protobuf:"bytes,8,opt,name=id,proto3" json:"id,omitempty"`
+	Label         string                 `protobuf:"bytes,9,opt,name=label,proto3" json:"label,omitempty"`
+	Enabled       bool                   `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Month         *DayUsage              `protobuf:"bytes,11,opt,name=month,proto3" json:"month,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1460,6 +1494,34 @@ func (x *ProviderStatus) GetHeld() int64 {
 		return x.Held
 	}
 	return 0
+}
+
+func (x *ProviderStatus) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProviderStatus) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ProviderStatus) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ProviderStatus) GetMonth() *DayUsage {
+	if x != nil {
+		return x.Month
+	}
+	return nil
 }
 
 type GetOverviewResponse struct {
@@ -1559,13 +1621,16 @@ func (*ListProbesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ProbeChannel struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
-	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Provider      *string                `protobuf:"bytes,3,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
-	Sender        *string                `protobuf:"bytes,4,opt,name=sender,proto3,oneof" json:"sender,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// The id of the enabled provider next in turn; unset when the channel has none.
+	Provider *string `protobuf:"bytes,3,opt,name=provider,proto3,oneof" json:"provider,omitempty"`
+	Sender   *string `protobuf:"bytes,4,opt,name=sender,proto3,oneof" json:"sender,omitempty"`
+	// Every enabled provider's label, next in turn first.
+	ProviderLabels []string `protobuf:"bytes,5,rep,name=provider_labels,json=providerLabels,proto3" json:"provider_labels,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ProbeChannel) Reset() {
@@ -1624,6 +1689,13 @@ func (x *ProbeChannel) GetSender() string {
 		return *x.Sender
 	}
 	return ""
+}
+
+func (x *ProbeChannel) GetProviderLabels() []string {
+	if x != nil {
+		return x.ProviderLabels
+	}
+	return nil
 }
 
 type ListProbesResponse struct {
@@ -1686,8 +1758,8 @@ func (x *ListProbesResponse) GetChannels() []*ProbeChannel {
 	return nil
 }
 
-// ExpectedProvider is the provider the caller saw in ListProbes; a different one refuses the probe. name unset
-// expects the channel to have none.
+// ExpectedProvider is the provider the caller saw in ListProbes: one no longer enabled refuses the probe. name unset
+// expects the channel to have none. Another enabled provider may still send it.
 type ExpectedProvider struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          *string                `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
@@ -1861,6 +1933,731 @@ func (x *SendProbeResponse) GetHeld() bool {
 	return false
 }
 
+type Provider struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Id      string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Type    string                 `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	Label   string                 `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	// Empty for a type that takes none.
+	Domain    string `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty"`
+	Region    string `protobuf:"bytes,6,opt,name=region,proto3" json:"region,omitempty"`
+	PerMinute int64  `protobuf:"varint,7,opt,name=per_minute,json=perMinute,proto3" json:"per_minute,omitempty"`
+	// 0 is no limit, here and in per_month. A month is a UTC calendar month.
+	PerDay   int64 `protobuf:"varint,8,opt,name=per_day,json=perDay,proto3" json:"per_day,omitempty"`
+	PerMonth int64 `protobuf:"varint,9,opt,name=per_month,json=perMonth,proto3" json:"per_month,omitempty"`
+	Enabled  bool  `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// False when its credential can no longer be read: save it again.
+	Usable        bool                   `protobuf:"varint,11,opt,name=usable,proto3" json:"usable,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Provider) Reset() {
+	*x = Provider{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Provider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Provider) ProtoMessage() {}
+
+func (x *Provider) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Provider.ProtoReflect.Descriptor instead.
+func (*Provider) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *Provider) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *Provider) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Provider) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *Provider) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *Provider) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *Provider) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *Provider) GetPerMinute() int64 {
+	if x != nil {
+		return x.PerMinute
+	}
+	return 0
+}
+
+func (x *Provider) GetPerDay() int64 {
+	if x != nil {
+		return x.PerDay
+	}
+	return 0
+}
+
+func (x *Provider) GetPerMonth() int64 {
+	if x != nil {
+		return x.PerMonth
+	}
+	return 0
+}
+
+func (x *Provider) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *Provider) GetUsable() bool {
+	if x != nil {
+		return x.Usable
+	}
+	return false
+}
+
+func (x *Provider) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Provider) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type ProviderType struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Label           string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Channels        []string               `protobuf:"bytes,3,rep,name=channels,proto3" json:"channels,omitempty"`
+	NeedsCredential bool                   `protobuf:"varint,4,opt,name=needs_credential,json=needsCredential,proto3" json:"needs_credential,omitempty"`
+	// Such a type also needs a region.
+	NeedsDomain   bool `protobuf:"varint,5,opt,name=needs_domain,json=needsDomain,proto3" json:"needs_domain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderType) Reset() {
+	*x = ProviderType{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderType) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderType) ProtoMessage() {}
+
+func (x *ProviderType) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderType.ProtoReflect.Descriptor instead.
+func (*ProviderType) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ProviderType) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ProviderType) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ProviderType) GetChannels() []string {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
+func (x *ProviderType) GetNeedsCredential() bool {
+	if x != nil {
+		return x.NeedsCredential
+	}
+	return false
+}
+
+func (x *ProviderType) GetNeedsDomain() bool {
+	if x != nil {
+		return x.NeedsDomain
+	}
+	return false
+}
+
+type ListProvidersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProvidersRequest) Reset() {
+	*x = ListProvidersRequest{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProvidersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProvidersRequest) ProtoMessage() {}
+
+func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
+func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{29}
+}
+
+type ListProvidersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// By channel, oldest first.
+	Providers []*Provider     `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
+	Types     []*ProviderType `protobuf:"bytes,2,rep,name=types,proto3" json:"types,omitempty"`
+	// The minute limit to suggest for a new provider.
+	DefaultPerMinute int64 `protobuf:"varint,3,opt,name=default_per_minute,json=defaultPerMinute,proto3" json:"default_per_minute,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ListProvidersResponse) Reset() {
+	*x = ListProvidersResponse{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProvidersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProvidersResponse) ProtoMessage() {}
+
+func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
+func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ListProvidersResponse) GetProviders() []*Provider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+func (x *ListProvidersResponse) GetTypes() []*ProviderType {
+	if x != nil {
+		return x.Types
+	}
+	return nil
+}
+
+func (x *ListProvidersResponse) GetDefaultPerMinute() int64 {
+	if x != nil {
+		return x.DefaultPerMinute
+	}
+	return 0
+}
+
+// ProviderSettings are what the owner chooses. A type's domain and region are ignored where it takes none.
+type ProviderSettings struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Label     string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Domain    string                 `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	Region    string                 `protobuf:"bytes,3,opt,name=region,proto3" json:"region,omitempty"`
+	PerMinute int64                  `protobuf:"varint,4,opt,name=per_minute,json=perMinute,proto3" json:"per_minute,omitempty"`
+	// 0 is no limit; one of per_day and per_month must have one.
+	PerDay        int64 `protobuf:"varint,5,opt,name=per_day,json=perDay,proto3" json:"per_day,omitempty"`
+	PerMonth      int64 `protobuf:"varint,6,opt,name=per_month,json=perMonth,proto3" json:"per_month,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderSettings) Reset() {
+	*x = ProviderSettings{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderSettings) ProtoMessage() {}
+
+func (x *ProviderSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderSettings.ProtoReflect.Descriptor instead.
+func (*ProviderSettings) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ProviderSettings) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ProviderSettings) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *ProviderSettings) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *ProviderSettings) GetPerMinute() int64 {
+	if x != nil {
+		return x.PerMinute
+	}
+	return 0
+}
+
+func (x *ProviderSettings) GetPerDay() int64 {
+	if x != nil {
+		return x.PerDay
+	}
+	return 0
+}
+
+func (x *ProviderSettings) GetPerMonth() int64 {
+	if x != nil {
+		return x.PerMonth
+	}
+	return 0
+}
+
+type CreateProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Settings      *ProviderSettings      `protobuf:"bytes,3,opt,name=settings,proto3" json:"settings,omitempty"`
+	Credential    string                 `protobuf:"bytes,4,opt,name=credential,proto3" json:"credential,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProviderRequest) Reset() {
+	*x = CreateProviderRequest{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProviderRequest) ProtoMessage() {}
+
+func (x *CreateProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProviderRequest.ProtoReflect.Descriptor instead.
+func (*CreateProviderRequest) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CreateProviderRequest) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetSettings() *ProviderSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *CreateProviderRequest) GetCredential() string {
+	if x != nil {
+		return x.Credential
+	}
+	return ""
+}
+
+type CreateProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProviderResponse) Reset() {
+	*x = CreateProviderResponse{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProviderResponse) ProtoMessage() {}
+
+func (x *CreateProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProviderResponse.ProtoReflect.Descriptor instead.
+func (*CreateProviderResponse) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CreateProviderResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type UpdateProviderRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Channel  string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Id       string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Settings *ProviderSettings      `protobuf:"bytes,3,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Empty keeps the stored one.
+	Credential    string `protobuf:"bytes,4,opt,name=credential,proto3" json:"credential,omitempty"`
+	Enabled       bool   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderRequest) Reset() {
+	*x = UpdateProviderRequest{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderRequest) ProtoMessage() {}
+
+func (x *UpdateProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProviderRequest) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *UpdateProviderRequest) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetSettings() *ProviderSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *UpdateProviderRequest) GetCredential() string {
+	if x != nil {
+		return x.Credential
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type UpdateProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderResponse) Reset() {
+	*x = UpdateProviderResponse{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderResponse) ProtoMessage() {}
+
+func (x *UpdateProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProviderResponse) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *UpdateProviderResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type DeleteProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProviderRequest) Reset() {
+	*x = DeleteProviderRequest{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProviderRequest) ProtoMessage() {}
+
+func (x *DeleteProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProviderRequest.ProtoReflect.Descriptor instead.
+func (*DeleteProviderRequest) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *DeleteProviderRequest) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *DeleteProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProviderResponse) Reset() {
+	*x = DeleteProviderResponse{}
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProviderResponse) ProtoMessage() {}
+
+func (x *DeleteProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_commsgun_v1_commsgun_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProviderResponse.ProtoReflect.Descriptor instead.
+func (*DeleteProviderResponse) Descriptor() ([]byte, []int) {
+	return file_commsgun_v1_commsgun_proto_rawDescGZIP(), []int{37}
+}
+
 var File_commsgun_v1_commsgun_proto protoreflect.FileDescriptor
 
 const file_commsgun_v1_commsgun_proto_rawDesc = "" +
@@ -1918,7 +2715,7 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\rby_error_type\x18\x06 \x03(\v2\x12.commsgun.v1.CountR\vbyErrorType\x12)\n" +
 	"\x06by_app\x18\a \x03(\v2\x12.commsgun.v1.CountR\x05byApp\x121\n" +
 	"\n" +
-	"by_channel\x18\b \x03(\v2\x12.commsgun.v1.CountR\tbyChannel\"\x92\x06\n" +
+	"by_channel\x18\b \x03(\v2\x12.commsgun.v1.CountR\tbyChannel\"\xd1\x06\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1945,11 +2742,13 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12B\n" +
 	"\x0fnext_attempt_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x12\x1b\n" +
-	"\tsource_ip\x18\x13 \x01(\tR\bsourceIpB\x0e\n" +
+	"\tsource_ip\x18\x13 \x01(\tR\bsourceIp\x12*\n" +
+	"\x0eprovider_label\x18\x14 \x01(\tH\x04R\rproviderLabel\x88\x01\x01B\x0e\n" +
 	"\f_hold_reasonB\r\n" +
 	"\v_error_typeB\v\n" +
 	"\t_providerB\x16\n" +
-	"\x14_provider_message_id\"\xdb\x02\n" +
+	"\x14_provider_message_idB\x11\n" +
+	"\x0f_provider_label\"\xc8\x03\n" +
 	"\aAttempt\x12\f\n" +
 	"\x01n\x18\x01 \x01(\x03R\x01n\x129\n" +
 	"\n" +
@@ -1961,10 +2760,15 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"error_type\x18\x05 \x01(\tH\x00R\terrorType\x88\x01\x01\x12,\n" +
 	"\x0fprovider_status\x18\x06 \x01(\x03H\x01R\x0eproviderStatus\x88\x01\x01\x12*\n" +
 	"\x0eprovider_error\x18\a \x01(\tH\x02R\rproviderError\x88\x01\x01\x12\x18\n" +
-	"\amessage\x18\b \x01(\tR\amessageB\r\n" +
+	"\amessage\x18\b \x01(\tR\amessage\x12\x1f\n" +
+	"\bprovider\x18\t \x01(\tH\x03R\bprovider\x88\x01\x01\x12*\n" +
+	"\x0eprovider_label\x18\n" +
+	" \x01(\tH\x04R\rproviderLabel\x88\x01\x01B\r\n" +
 	"\v_error_typeB\x12\n" +
 	"\x10_provider_statusB\x11\n" +
-	"\x0f_provider_error\"k\n" +
+	"\x0f_provider_errorB\v\n" +
+	"\t_providerB\x11\n" +
+	"\x0f_provider_label\"k\n" +
 	"\x13ListMessagesRequest\x122\n" +
 	"\x06filter\x18\x01 \x01(\v2\x1a.commsgun.v1.MessageFilterR\x06filter\x12 \n" +
 	"\x06cursor\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\x06cursor\"c\n" +
@@ -1993,7 +2797,7 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\bDayUsage\x12\x12\n" +
 	"\x04used\x18\x01 \x01(\x03R\x04used\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x03R\x05limit\x127\n" +
-	"\tresets_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\"\xad\x02\n" +
+	"\tresets_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\"\x9a\x03\n" +
 	"\x0eProviderStatus\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\tR\achannel\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12*\n" +
@@ -2001,7 +2805,12 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\x03day\x18\x04 \x01(\v2\x15.commsgun.v1.DayUsageR\x03day\x12=\n" +
 	"\fpaused_until\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vpausedUntil\x12&\n" +
 	"\fpause_reason\x18\x06 \x01(\tH\x01R\vpauseReason\x88\x01\x01\x12\x12\n" +
-	"\x04held\x18\a \x01(\x03R\x04heldB\a\n" +
+	"\x04held\x18\a \x01(\x03R\x04held\x12\x0e\n" +
+	"\x02id\x18\b \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\t \x01(\tR\x05label\x12\x18\n" +
+	"\aenabled\x18\n" +
+	" \x01(\bR\aenabled\x12+\n" +
+	"\x05month\x18\v \x01(\v2\x15.commsgun.v1.DayUsageR\x05monthB\a\n" +
 	"\x05_nameB\x0f\n" +
 	"\r_pause_reason\"\xb9\x01\n" +
 	"\x13GetOverviewResponse\x12\x1f\n" +
@@ -2009,12 +2818,13 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"queueDepth\x12F\n" +
 	"\x11oldest_waiting_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x0foldestWaitingAt\x129\n" +
 	"\tproviders\x18\x03 \x03(\v2\x1b.commsgun.v1.ProviderStatusR\tproviders\"\x13\n" +
-	"\x11ListProbesRequest\"\x98\x01\n" +
+	"\x11ListProbesRequest\"\xc1\x01\n" +
 	"\fProbeChannel\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\tR\achannel\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1f\n" +
 	"\bprovider\x18\x03 \x01(\tH\x00R\bprovider\x88\x01\x01\x12\x1b\n" +
-	"\x06sender\x18\x04 \x01(\tH\x01R\x06sender\x88\x01\x01B\v\n" +
+	"\x06sender\x18\x04 \x01(\tH\x01R\x06sender\x88\x01\x01\x12'\n" +
+	"\x0fprovider_labels\x18\x05 \x03(\tR\x0eproviderLabelsB\v\n" +
 	"\t_providerB\t\n" +
 	"\a_sender\"{\n" +
 	"\x12ListProbesResponse\x12\x10\n" +
@@ -2034,7 +2844,70 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"\vmessage_ids\x18\x02 \x03(\tR\n" +
 	"messageIds\x12\x1c\n" +
 	"\tduplicate\x18\x03 \x01(\bR\tduplicate\x12\x12\n" +
-	"\x04held\x18\x04 \x01(\bR\x04held2\x97\x06\n" +
+	"\x04held\x18\x04 \x01(\bR\x04held\"\x8b\x03\n" +
+	"\bProvider\x12\x18\n" +
+	"\achannel\x18\x01 \x01(\tR\achannel\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12\x16\n" +
+	"\x06domain\x18\x05 \x01(\tR\x06domain\x12\x16\n" +
+	"\x06region\x18\x06 \x01(\tR\x06region\x12\x1d\n" +
+	"\n" +
+	"per_minute\x18\a \x01(\x03R\tperMinute\x12\x17\n" +
+	"\aper_day\x18\b \x01(\x03R\x06perDay\x12\x1b\n" +
+	"\tper_month\x18\t \x01(\x03R\bperMonth\x12\x18\n" +
+	"\aenabled\x18\n" +
+	" \x01(\bR\aenabled\x12\x16\n" +
+	"\x06usable\x18\v \x01(\bR\x06usable\x129\n" +
+	"\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa2\x01\n" +
+	"\fProviderType\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +
+	"\bchannels\x18\x03 \x03(\tR\bchannels\x12)\n" +
+	"\x10needs_credential\x18\x04 \x01(\bR\x0fneedsCredential\x12!\n" +
+	"\fneeds_domain\x18\x05 \x01(\bR\vneedsDomain\"\x16\n" +
+	"\x14ListProvidersRequest\"\xab\x01\n" +
+	"\x15ListProvidersResponse\x123\n" +
+	"\tproviders\x18\x01 \x03(\v2\x15.commsgun.v1.ProviderR\tproviders\x12/\n" +
+	"\x05types\x18\x02 \x03(\v2\x19.commsgun.v1.ProviderTypeR\x05types\x12,\n" +
+	"\x12default_per_minute\x18\x03 \x01(\x03R\x10defaultPerMinute\"\xd9\x02\n" +
+	"\x10ProviderSettings\x12,\n" +
+	"\x05label\x18\x01 \x01(\tB\x16\xbaH\x13r\x11\x10\x01\x18<2\v^\\S(.*\\S)?$R\x05label\x12p\n" +
+	"\x06domain\x18\x02 \x01(\tBX\xbaHUrS\x18\xfd\x012N^(([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)?$R\x06domain\x12'\n" +
+	"\x06region\x18\x03 \x01(\tB\x0f\xbaH\fr\n" +
+	"R\x00R\x02usR\x02euR\x06region\x12*\n" +
+	"\n" +
+	"per_minute\x18\x04 \x01(\x03B\v\xbaH\b\"\x06\x18\xc0\x84=(\x01R\tperMinute\x12%\n" +
+	"\aper_day\x18\x05 \x01(\x03B\f\xbaH\t\"\a\x18\x80\xc2\xd7/(\x00R\x06perDay\x12)\n" +
+	"\tper_month\x18\x06 \x01(\x03B\f\xbaH\t\"\a\x18\x80\xc2\xd7/(\x00R\bperMonth\"\xd0\x01\n" +
+	"\x15CreateProviderRequest\x12\"\n" +
+	"\achannel\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\achannel\x12\x1c\n" +
+	"\x04type\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x04type\x12A\n" +
+	"\bsettings\x18\x03 \x01(\v2\x1d.commsgun.v1.ProviderSettingsB\x06\xbaH\x03\xc8\x01\x01R\bsettings\x122\n" +
+	"\n" +
+	"credential\x18\x04 \x01(\tB\x12\xbaH\x0fr\r\x18\x80\x042\b^[!-~]*$R\n" +
+	"credential\"K\n" +
+	"\x16CreateProviderResponse\x121\n" +
+	"\bprovider\x18\x01 \x01(\v2\x15.commsgun.v1.ProviderR\bprovider\"\xe8\x01\n" +
+	"\x15UpdateProviderRequest\x12\"\n" +
+	"\achannel\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\achannel\x12\x1a\n" +
+	"\x02id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x02id\x12A\n" +
+	"\bsettings\x18\x03 \x01(\v2\x1d.commsgun.v1.ProviderSettingsB\x06\xbaH\x03\xc8\x01\x01R\bsettings\x122\n" +
+	"\n" +
+	"credential\x18\x04 \x01(\tB\x12\xbaH\x0fr\r\x18\x80\x042\b^[!-~]*$R\n" +
+	"credential\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\"K\n" +
+	"\x16UpdateProviderResponse\x121\n" +
+	"\bprovider\x18\x01 \x01(\v2\x15.commsgun.v1.ProviderR\bprovider\"W\n" +
+	"\x15DeleteProviderRequest\x12\"\n" +
+	"\achannel\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\achannel\x12\x1a\n" +
+	"\x02id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x02id\"\x18\n" +
+	"\x16DeleteProviderResponse2\xda\t\n" +
 	"\x0fCommsgunService\x12R\n" +
 	"\tGetStatus\x12\x1d.commsgun.v1.GetStatusRequest\x1a\x1e.commsgun.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\x10\x01\x12[\n" +
 	"\bGetStats\x12\x1c.commsgun.v1.GetStatsRequest\x1a\x1d.commsgun.v1.GetStatsResponse\"\x12\x8a\xb5\x18\x0e\n" +
@@ -2054,7 +2927,15 @@ const file_commsgun_v1_commsgun_proto_rawDesc = "" +
 	"probe:send\x12`\n" +
 	"\tSendProbe\x12\x1d.commsgun.v1.SendProbeRequest\x1a\x1e.commsgun.v1.SendProbeResponse\"\x14\x8a\xb5\x18\f\n" +
 	"\n" +
-	"probe:send\xa2\xb5\x18\x00B8Z6github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1b\x06proto3"
+	"probe:send\xa2\xb5\x18\x00\x12k\n" +
+	"\rListProviders\x12!.commsgun.v1.ListProvidersRequest\x1a\".commsgun.v1.ListProvidersResponse\"\x13\x8a\xb5\x18\x0f\n" +
+	"\rprovider:read\x12p\n" +
+	"\x0eCreateProvider\x12\".commsgun.v1.CreateProviderRequest\x1a#.commsgun.v1.CreateProviderResponse\"\x15\x8a\xb5\x18\x11\n" +
+	"\x0fprovider:manage\x12p\n" +
+	"\x0eUpdateProvider\x12\".commsgun.v1.UpdateProviderRequest\x1a#.commsgun.v1.UpdateProviderResponse\"\x15\x8a\xb5\x18\x11\n" +
+	"\x0fprovider:manage\x12p\n" +
+	"\x0eDeleteProvider\x12\".commsgun.v1.DeleteProviderRequest\x1a#.commsgun.v1.DeleteProviderResponse\"\x15\x8a\xb5\x18\x11\n" +
+	"\x0fprovider:manageB8Z6github.com/davcs86/commsgun/gen/commsgun/v1;commsgunv1b\x06proto3"
 
 var (
 	file_commsgun_v1_commsgun_proto_rawDescOnce sync.Once
@@ -2068,88 +2949,116 @@ func file_commsgun_v1_commsgun_proto_rawDescGZIP() []byte {
 	return file_commsgun_v1_commsgun_proto_rawDescData
 }
 
-var file_commsgun_v1_commsgun_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_commsgun_v1_commsgun_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_commsgun_v1_commsgun_proto_goTypes = []any{
-	(*GetStatusRequest)(nil),      // 0: commsgun.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),     // 1: commsgun.v1.GetStatusResponse
-	(*MessageFilter)(nil),         // 2: commsgun.v1.MessageFilter
-	(*GetStatsRequest)(nil),       // 3: commsgun.v1.GetStatsRequest
-	(*Totals)(nil),                // 4: commsgun.v1.Totals
-	(*SeriesPoint)(nil),           // 5: commsgun.v1.SeriesPoint
-	(*Count)(nil),                 // 6: commsgun.v1.Count
-	(*GetStatsResponse)(nil),      // 7: commsgun.v1.GetStatsResponse
-	(*Message)(nil),               // 8: commsgun.v1.Message
-	(*Attempt)(nil),               // 9: commsgun.v1.Attempt
-	(*ListMessagesRequest)(nil),   // 10: commsgun.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),  // 11: commsgun.v1.ListMessagesResponse
-	(*GetMessageRequest)(nil),     // 12: commsgun.v1.GetMessageRequest
-	(*GetMessageResponse)(nil),    // 13: commsgun.v1.GetMessageResponse
-	(*GetFacetsRequest)(nil),      // 14: commsgun.v1.GetFacetsRequest
-	(*GetFacetsResponse)(nil),     // 15: commsgun.v1.GetFacetsResponse
-	(*GetOverviewRequest)(nil),    // 16: commsgun.v1.GetOverviewRequest
-	(*Usage)(nil),                 // 17: commsgun.v1.Usage
-	(*DayUsage)(nil),              // 18: commsgun.v1.DayUsage
-	(*ProviderStatus)(nil),        // 19: commsgun.v1.ProviderStatus
-	(*GetOverviewResponse)(nil),   // 20: commsgun.v1.GetOverviewResponse
-	(*ListProbesRequest)(nil),     // 21: commsgun.v1.ListProbesRequest
-	(*ProbeChannel)(nil),          // 22: commsgun.v1.ProbeChannel
-	(*ListProbesResponse)(nil),    // 23: commsgun.v1.ListProbesResponse
-	(*ExpectedProvider)(nil),      // 24: commsgun.v1.ExpectedProvider
-	(*SendProbeRequest)(nil),      // 25: commsgun.v1.SendProbeRequest
-	(*SendProbeResponse)(nil),     // 26: commsgun.v1.SendProbeResponse
-	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
+	(*GetStatusRequest)(nil),       // 0: commsgun.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),      // 1: commsgun.v1.GetStatusResponse
+	(*MessageFilter)(nil),          // 2: commsgun.v1.MessageFilter
+	(*GetStatsRequest)(nil),        // 3: commsgun.v1.GetStatsRequest
+	(*Totals)(nil),                 // 4: commsgun.v1.Totals
+	(*SeriesPoint)(nil),            // 5: commsgun.v1.SeriesPoint
+	(*Count)(nil),                  // 6: commsgun.v1.Count
+	(*GetStatsResponse)(nil),       // 7: commsgun.v1.GetStatsResponse
+	(*Message)(nil),                // 8: commsgun.v1.Message
+	(*Attempt)(nil),                // 9: commsgun.v1.Attempt
+	(*ListMessagesRequest)(nil),    // 10: commsgun.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),   // 11: commsgun.v1.ListMessagesResponse
+	(*GetMessageRequest)(nil),      // 12: commsgun.v1.GetMessageRequest
+	(*GetMessageResponse)(nil),     // 13: commsgun.v1.GetMessageResponse
+	(*GetFacetsRequest)(nil),       // 14: commsgun.v1.GetFacetsRequest
+	(*GetFacetsResponse)(nil),      // 15: commsgun.v1.GetFacetsResponse
+	(*GetOverviewRequest)(nil),     // 16: commsgun.v1.GetOverviewRequest
+	(*Usage)(nil),                  // 17: commsgun.v1.Usage
+	(*DayUsage)(nil),               // 18: commsgun.v1.DayUsage
+	(*ProviderStatus)(nil),         // 19: commsgun.v1.ProviderStatus
+	(*GetOverviewResponse)(nil),    // 20: commsgun.v1.GetOverviewResponse
+	(*ListProbesRequest)(nil),      // 21: commsgun.v1.ListProbesRequest
+	(*ProbeChannel)(nil),           // 22: commsgun.v1.ProbeChannel
+	(*ListProbesResponse)(nil),     // 23: commsgun.v1.ListProbesResponse
+	(*ExpectedProvider)(nil),       // 24: commsgun.v1.ExpectedProvider
+	(*SendProbeRequest)(nil),       // 25: commsgun.v1.SendProbeRequest
+	(*SendProbeResponse)(nil),      // 26: commsgun.v1.SendProbeResponse
+	(*Provider)(nil),               // 27: commsgun.v1.Provider
+	(*ProviderType)(nil),           // 28: commsgun.v1.ProviderType
+	(*ListProvidersRequest)(nil),   // 29: commsgun.v1.ListProvidersRequest
+	(*ListProvidersResponse)(nil),  // 30: commsgun.v1.ListProvidersResponse
+	(*ProviderSettings)(nil),       // 31: commsgun.v1.ProviderSettings
+	(*CreateProviderRequest)(nil),  // 32: commsgun.v1.CreateProviderRequest
+	(*CreateProviderResponse)(nil), // 33: commsgun.v1.CreateProviderResponse
+	(*UpdateProviderRequest)(nil),  // 34: commsgun.v1.UpdateProviderRequest
+	(*UpdateProviderResponse)(nil), // 35: commsgun.v1.UpdateProviderResponse
+	(*DeleteProviderRequest)(nil),  // 36: commsgun.v1.DeleteProviderRequest
+	(*DeleteProviderResponse)(nil), // 37: commsgun.v1.DeleteProviderResponse
+	(*timestamppb.Timestamp)(nil),  // 38: google.protobuf.Timestamp
 }
 var file_commsgun_v1_commsgun_proto_depIdxs = []int32{
-	27, // 0: commsgun.v1.MessageFilter.from:type_name -> google.protobuf.Timestamp
-	27, // 1: commsgun.v1.MessageFilter.to:type_name -> google.protobuf.Timestamp
+	38, // 0: commsgun.v1.MessageFilter.from:type_name -> google.protobuf.Timestamp
+	38, // 1: commsgun.v1.MessageFilter.to:type_name -> google.protobuf.Timestamp
 	2,  // 2: commsgun.v1.GetStatsRequest.filter:type_name -> commsgun.v1.MessageFilter
-	27, // 3: commsgun.v1.SeriesPoint.t:type_name -> google.protobuf.Timestamp
-	27, // 4: commsgun.v1.GetStatsResponse.from:type_name -> google.protobuf.Timestamp
-	27, // 5: commsgun.v1.GetStatsResponse.to:type_name -> google.protobuf.Timestamp
+	38, // 3: commsgun.v1.SeriesPoint.t:type_name -> google.protobuf.Timestamp
+	38, // 4: commsgun.v1.GetStatsResponse.from:type_name -> google.protobuf.Timestamp
+	38, // 5: commsgun.v1.GetStatsResponse.to:type_name -> google.protobuf.Timestamp
 	4,  // 6: commsgun.v1.GetStatsResponse.totals:type_name -> commsgun.v1.Totals
 	5,  // 7: commsgun.v1.GetStatsResponse.series:type_name -> commsgun.v1.SeriesPoint
 	6,  // 8: commsgun.v1.GetStatsResponse.by_error_type:type_name -> commsgun.v1.Count
 	6,  // 9: commsgun.v1.GetStatsResponse.by_app:type_name -> commsgun.v1.Count
 	6,  // 10: commsgun.v1.GetStatsResponse.by_channel:type_name -> commsgun.v1.Count
-	27, // 11: commsgun.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	27, // 12: commsgun.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
-	27, // 13: commsgun.v1.Message.final_at:type_name -> google.protobuf.Timestamp
-	27, // 14: commsgun.v1.Message.expires_at:type_name -> google.protobuf.Timestamp
-	27, // 15: commsgun.v1.Message.next_attempt_at:type_name -> google.protobuf.Timestamp
-	27, // 16: commsgun.v1.Attempt.started_at:type_name -> google.protobuf.Timestamp
+	38, // 11: commsgun.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	38, // 12: commsgun.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
+	38, // 13: commsgun.v1.Message.final_at:type_name -> google.protobuf.Timestamp
+	38, // 14: commsgun.v1.Message.expires_at:type_name -> google.protobuf.Timestamp
+	38, // 15: commsgun.v1.Message.next_attempt_at:type_name -> google.protobuf.Timestamp
+	38, // 16: commsgun.v1.Attempt.started_at:type_name -> google.protobuf.Timestamp
 	2,  // 17: commsgun.v1.ListMessagesRequest.filter:type_name -> commsgun.v1.MessageFilter
 	8,  // 18: commsgun.v1.ListMessagesResponse.items:type_name -> commsgun.v1.Message
 	8,  // 19: commsgun.v1.GetMessageResponse.message:type_name -> commsgun.v1.Message
 	9,  // 20: commsgun.v1.GetMessageResponse.attempts:type_name -> commsgun.v1.Attempt
-	27, // 21: commsgun.v1.DayUsage.resets_at:type_name -> google.protobuf.Timestamp
+	38, // 21: commsgun.v1.DayUsage.resets_at:type_name -> google.protobuf.Timestamp
 	17, // 22: commsgun.v1.ProviderStatus.minute:type_name -> commsgun.v1.Usage
 	18, // 23: commsgun.v1.ProviderStatus.day:type_name -> commsgun.v1.DayUsage
-	27, // 24: commsgun.v1.ProviderStatus.paused_until:type_name -> google.protobuf.Timestamp
-	27, // 25: commsgun.v1.GetOverviewResponse.oldest_waiting_at:type_name -> google.protobuf.Timestamp
-	19, // 26: commsgun.v1.GetOverviewResponse.providers:type_name -> commsgun.v1.ProviderStatus
-	22, // 27: commsgun.v1.ListProbesResponse.channels:type_name -> commsgun.v1.ProbeChannel
-	24, // 28: commsgun.v1.SendProbeRequest.expected_provider:type_name -> commsgun.v1.ExpectedProvider
-	0,  // 29: commsgun.v1.CommsgunService.GetStatus:input_type -> commsgun.v1.GetStatusRequest
-	3,  // 30: commsgun.v1.CommsgunService.GetStats:input_type -> commsgun.v1.GetStatsRequest
-	10, // 31: commsgun.v1.CommsgunService.ListMessages:input_type -> commsgun.v1.ListMessagesRequest
-	12, // 32: commsgun.v1.CommsgunService.GetMessage:input_type -> commsgun.v1.GetMessageRequest
-	14, // 33: commsgun.v1.CommsgunService.GetFacets:input_type -> commsgun.v1.GetFacetsRequest
-	16, // 34: commsgun.v1.CommsgunService.GetOverview:input_type -> commsgun.v1.GetOverviewRequest
-	21, // 35: commsgun.v1.CommsgunService.ListProbes:input_type -> commsgun.v1.ListProbesRequest
-	25, // 36: commsgun.v1.CommsgunService.SendProbe:input_type -> commsgun.v1.SendProbeRequest
-	1,  // 37: commsgun.v1.CommsgunService.GetStatus:output_type -> commsgun.v1.GetStatusResponse
-	7,  // 38: commsgun.v1.CommsgunService.GetStats:output_type -> commsgun.v1.GetStatsResponse
-	11, // 39: commsgun.v1.CommsgunService.ListMessages:output_type -> commsgun.v1.ListMessagesResponse
-	13, // 40: commsgun.v1.CommsgunService.GetMessage:output_type -> commsgun.v1.GetMessageResponse
-	15, // 41: commsgun.v1.CommsgunService.GetFacets:output_type -> commsgun.v1.GetFacetsResponse
-	20, // 42: commsgun.v1.CommsgunService.GetOverview:output_type -> commsgun.v1.GetOverviewResponse
-	23, // 43: commsgun.v1.CommsgunService.ListProbes:output_type -> commsgun.v1.ListProbesResponse
-	26, // 44: commsgun.v1.CommsgunService.SendProbe:output_type -> commsgun.v1.SendProbeResponse
-	37, // [37:45] is the sub-list for method output_type
-	29, // [29:37] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	38, // 24: commsgun.v1.ProviderStatus.paused_until:type_name -> google.protobuf.Timestamp
+	18, // 25: commsgun.v1.ProviderStatus.month:type_name -> commsgun.v1.DayUsage
+	38, // 26: commsgun.v1.GetOverviewResponse.oldest_waiting_at:type_name -> google.protobuf.Timestamp
+	19, // 27: commsgun.v1.GetOverviewResponse.providers:type_name -> commsgun.v1.ProviderStatus
+	22, // 28: commsgun.v1.ListProbesResponse.channels:type_name -> commsgun.v1.ProbeChannel
+	24, // 29: commsgun.v1.SendProbeRequest.expected_provider:type_name -> commsgun.v1.ExpectedProvider
+	38, // 30: commsgun.v1.Provider.created_at:type_name -> google.protobuf.Timestamp
+	38, // 31: commsgun.v1.Provider.updated_at:type_name -> google.protobuf.Timestamp
+	27, // 32: commsgun.v1.ListProvidersResponse.providers:type_name -> commsgun.v1.Provider
+	28, // 33: commsgun.v1.ListProvidersResponse.types:type_name -> commsgun.v1.ProviderType
+	31, // 34: commsgun.v1.CreateProviderRequest.settings:type_name -> commsgun.v1.ProviderSettings
+	27, // 35: commsgun.v1.CreateProviderResponse.provider:type_name -> commsgun.v1.Provider
+	31, // 36: commsgun.v1.UpdateProviderRequest.settings:type_name -> commsgun.v1.ProviderSettings
+	27, // 37: commsgun.v1.UpdateProviderResponse.provider:type_name -> commsgun.v1.Provider
+	0,  // 38: commsgun.v1.CommsgunService.GetStatus:input_type -> commsgun.v1.GetStatusRequest
+	3,  // 39: commsgun.v1.CommsgunService.GetStats:input_type -> commsgun.v1.GetStatsRequest
+	10, // 40: commsgun.v1.CommsgunService.ListMessages:input_type -> commsgun.v1.ListMessagesRequest
+	12, // 41: commsgun.v1.CommsgunService.GetMessage:input_type -> commsgun.v1.GetMessageRequest
+	14, // 42: commsgun.v1.CommsgunService.GetFacets:input_type -> commsgun.v1.GetFacetsRequest
+	16, // 43: commsgun.v1.CommsgunService.GetOverview:input_type -> commsgun.v1.GetOverviewRequest
+	21, // 44: commsgun.v1.CommsgunService.ListProbes:input_type -> commsgun.v1.ListProbesRequest
+	25, // 45: commsgun.v1.CommsgunService.SendProbe:input_type -> commsgun.v1.SendProbeRequest
+	29, // 46: commsgun.v1.CommsgunService.ListProviders:input_type -> commsgun.v1.ListProvidersRequest
+	32, // 47: commsgun.v1.CommsgunService.CreateProvider:input_type -> commsgun.v1.CreateProviderRequest
+	34, // 48: commsgun.v1.CommsgunService.UpdateProvider:input_type -> commsgun.v1.UpdateProviderRequest
+	36, // 49: commsgun.v1.CommsgunService.DeleteProvider:input_type -> commsgun.v1.DeleteProviderRequest
+	1,  // 50: commsgun.v1.CommsgunService.GetStatus:output_type -> commsgun.v1.GetStatusResponse
+	7,  // 51: commsgun.v1.CommsgunService.GetStats:output_type -> commsgun.v1.GetStatsResponse
+	11, // 52: commsgun.v1.CommsgunService.ListMessages:output_type -> commsgun.v1.ListMessagesResponse
+	13, // 53: commsgun.v1.CommsgunService.GetMessage:output_type -> commsgun.v1.GetMessageResponse
+	15, // 54: commsgun.v1.CommsgunService.GetFacets:output_type -> commsgun.v1.GetFacetsResponse
+	20, // 55: commsgun.v1.CommsgunService.GetOverview:output_type -> commsgun.v1.GetOverviewResponse
+	23, // 56: commsgun.v1.CommsgunService.ListProbes:output_type -> commsgun.v1.ListProbesResponse
+	26, // 57: commsgun.v1.CommsgunService.SendProbe:output_type -> commsgun.v1.SendProbeResponse
+	30, // 58: commsgun.v1.CommsgunService.ListProviders:output_type -> commsgun.v1.ListProvidersResponse
+	33, // 59: commsgun.v1.CommsgunService.CreateProvider:output_type -> commsgun.v1.CreateProviderResponse
+	35, // 60: commsgun.v1.CommsgunService.UpdateProvider:output_type -> commsgun.v1.UpdateProviderResponse
+	37, // 61: commsgun.v1.CommsgunService.DeleteProvider:output_type -> commsgun.v1.DeleteProviderResponse
+	50, // [50:62] is the sub-list for method output_type
+	38, // [38:50] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_commsgun_v1_commsgun_proto_init() }
@@ -2168,7 +3077,7 @@ func file_commsgun_v1_commsgun_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_commsgun_v1_commsgun_proto_rawDesc), len(file_commsgun_v1_commsgun_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

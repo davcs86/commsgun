@@ -2,4 +2,6 @@
 
 export const PermMessageRead = "message:read";
 export const PermProbeSend = "probe:send";
+export const PermProviderManage = "provider:manage";
+export const PermProviderRead = "provider:read";
 export const replayProcedures: readonly string[] = [];

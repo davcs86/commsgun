@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/pool"
 	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/store"
 )
@@ -32,8 +32,14 @@ func (c *countingChecker) Status(ctx context.Context, id string) (provider.Deliv
 	return c.StatusChecker.Status(ctx, id)
 }
 
+type checkerMap map[at]provider.StatusChecker
+
+func (m checkerMap) Checker(_ context.Context, ch model.Channel, id string) (provider.StatusChecker, error) {
+	return m[at{ch, id}], nil
+}
+
 func (e *env) poller(c provider.StatusChecker) *Poller {
-	return NewPoller(e.st, map[InstanceKey]provider.StatusChecker{{model.ChannelEmail, "fake"}: c}, e.clk, e.logger())
+	return NewPoller(e.st, checkerMap{{model.ChannelEmail, "fake"}: c}, e.clk, e.logger())
 }
 
 // sentMessage enqueues and dispatches one message; it is sent at the fake clock's current time.
@@ -158,7 +164,7 @@ func TestPollErrorKeepsSchedule(t *testing.T) {
 
 func TestSMSIsNeverPolled(t *testing.T) {
 	e := newEnv(t, 10, 100)
-	e.cfg.Providers[model.ChannelSMS] = &config.ProviderCfg{ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}
+	e.add(t, model.ChannelSMS, "fake", model.Limits{PerMinute: 10, PerDay: 100})
 	res, err := e.st.Enqueue(context.Background(), e.clk.Now(), store.EnqueueInput{
 		App: "a", Channel: model.ChannelSMS, IdempotencyKey: "sms", BodyHash: sha256.Sum256([]byte("sms")),
 		Recipients: []string{"+15550100"}, Sender: "S", SMSBody: "code 123",
@@ -169,7 +175,7 @@ func TestSMSIsNeverPolled(t *testing.T) {
 	}
 	id := res.MessageIDs[0]
 	rec := &recordingProvider{Provider: e.fake}
-	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelSMS, "fake"}: rec}))
+	e.tick(t, e.workerWith(clients{{model.ChannelSMS, "fake"}: rec}))
 	if st, _ := e.state(t, id); st != "sent" {
 		t.Fatalf("state = %s, want sent", st)
 	}
@@ -197,7 +203,7 @@ func TestEmailWithoutStatusCheckerIsNotScheduled(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.enqueue(t, "k1", time.Hour)
 	rec := &recordingProvider{Provider: e.fake}
-	e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "fake"}: rec}))
+	e.tick(t, e.workerWith(clients{{model.ChannelEmail, "fake"}: rec}))
 	if _, _, _, next, _ := e.pollRow(t, id); next != nil {
 		t.Fatalf("next_poll_at = %d, want NULL", *next)
 	}
@@ -253,7 +259,7 @@ func TestPollClearsRowWithoutChecker(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.sentMessage(t, "k1")
 	e.clk.Advance(constants.PollSchedule[0])
-	e.pollTick(t, NewPoller(e.st, map[InstanceKey]provider.StatusChecker{}, e.clk, e.logger()))
+	e.pollTick(t, NewPoller(e.st, checkerMap{}, e.clk, e.logger()))
 	state, _, _, next, polls := e.pollRow(t, id)
 	if state != "sent" || next != nil || polls != 0 {
 		t.Fatalf("state=%s next=%v polls=%d, want sent NULL 0", state, next, polls)
@@ -319,6 +325,23 @@ func TestPollLogsIDsOnly(t *testing.T) {
 	}
 }
 
+type unusableCheckers struct{}
+
+func (unusableCheckers) Checker(context.Context, model.Channel, string) (provider.StatusChecker, error) {
+	return nil, pool.ErrUnusable
+}
+
+// TestPollOfAnUnusableProviderIsRetried: its credential may be saved again before the schedule ends.
+func TestPollOfAnUnusableProviderIsRetried(t *testing.T) {
+	e := newEnv(t, 10, 100)
+	id := e.sentMessage(t, "k1")
+	e.clk.Advance(constants.PollSchedule[0])
+	e.pollTick(t, NewPoller(e.st, unusableCheckers{}, e.clk, e.logger()))
+	if state, _, _, next, polls := e.pollRow(t, id); state != "sent" || polls != 1 || next == nil {
+		t.Fatalf("state=%s polls=%d next=%v, want sent 1 and a next poll", state, polls, next)
+	}
+}
+
 func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 	for _, c := range []struct{ errName, want string }{
 		{"restricted_api_key", `"error":"status http 401 restricted_api_key"`},
@@ -326,7 +349,8 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 	} {
 		t.Run(c.errName, func(t *testing.T) {
 			e := newEnv(t, 10, 100)
-			e.cfg.Providers[model.ChannelEmail].ID, e.cfg.Providers[model.ChannelEmail].Name = "resend", "resend"
+			e.remove(t, model.ChannelEmail, "fake")
+			e.add(t, model.ChannelEmail, "resend", model.Limits{PerMinute: 10, PerDay: 100})
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPost {
 					fmt.Fprint(w, `{"id":"pid-1"}`)
@@ -338,10 +362,10 @@ func TestPollFailureLogsStatusWithoutAddress(t *testing.T) {
 			t.Cleanup(srv.Close)
 			rs := provider.NewResend("k", srv.Client(), srv.URL)
 			id := e.enqueueVia(t, "k1", time.Hour, "resend")
-			e.tick(t, e.workerWith(map[InstanceKey]provider.Provider{{model.ChannelEmail, "resend"}: rs}))
+			e.tick(t, e.workerWith(clients{{model.ChannelEmail, "resend"}: rs}))
 			e.clk.Advance(constants.PollSchedule[0])
 			e.logs.Reset()
-			e.pollTick(t, NewPoller(e.st, map[InstanceKey]provider.StatusChecker{{model.ChannelEmail, "resend"}: rs}, e.clk, e.logger()))
+			e.pollTick(t, NewPoller(e.st, checkerMap{{model.ChannelEmail, "resend"}: rs}, e.clk, e.logger()))
 			logs := e.logs.String()
 			if !strings.Contains(logs, "status poll failed") || !strings.Contains(logs, id) || !strings.Contains(logs, c.want) {
 				t.Fatalf("poll failure log lacks id or %s: %s", c.want, logs)

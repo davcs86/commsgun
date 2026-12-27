@@ -14,7 +14,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file commsgun/v1/commsgun.proto.
  */
 export const file_commsgun_v1_commsgun: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb21tc2d1bi92MS9jb21tc2d1bi5wcm90bxILY29tbXNndW4udjEiEgoQR2V0U3RhdHVzUmVxdWVzdCIfChFHZXRTdGF0dXNSZXNwb25zZRIKCgJvaxgBIAEoCCLFAQoNTWVzc2FnZUZpbHRlchIoCgRmcm9tGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgJ0bxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hhbm5lbBgDIAEoCRILCgNhcHAYBCABKAkSDQoFc3RhdGUYBSABKAkSEgoKZXJyb3JfdHlwZRgGIAEoCRIRCglyZWNpcGllbnQYByABKAkSDgoGc2VuZGVyGAggASgJIj0KD0dldFN0YXRzUmVxdWVzdBIqCgZmaWx0ZXIYASABKAsyGi5jb21tc2d1bi52MS5NZXNzYWdlRmlsdGVyIqYBCgZUb3RhbHMSEAoIZW5xdWV1ZWQYASABKAMSDAoEc2VudBgCIAEoAxIRCglkZWxpdmVyZWQYAyABKAMSDwoHYm91bmNlZBgEIAEoAxISCgpjb21wbGFpbmVkGAUgASgDEg4KBmZhaWxlZBgGIAEoAxIPCgdleHBpcmVkGAcgASgDEg8KB3JldHJpZXMYCCABKAMSEgoKcXVldWVkX25vdxgJIAEoAyK+AQoLU2VyaWVzUG9pbnQSJQoBdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIZW5xdWV1ZWQYAiABKAMSDAoEc2VudBgDIAEoAxIRCglkZWxpdmVyZWQYBCABKAMSDwoHYm91bmNlZBgFIAEoAxISCgpjb21wbGFpbmVkGAYgASgDEg4KBmZhaWxlZBgHIAEoAxIPCgdleHBpcmVkGAggASgDEg8KB3JldHJpZXMYCSABKAMiIwoFQ291bnQSCwoDa2V5GAEgASgJEg0KBWNvdW50GAIgASgDIsICChBHZXRTdGF0c1Jlc3BvbnNlEigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKAnRvGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5idWNrZXRfc2Vjb25kcxgDIAEoAxIjCgZ0b3RhbHMYBCABKAsyEy5jb21tc2d1bi52MS5Ub3RhbHMSKAoGc2VyaWVzGAUgAygLMhguY29tbXNndW4udjEuU2VyaWVzUG9pbnQSKQoNYnlfZXJyb3JfdHlwZRgGIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiIKBmJ5X2FwcBgHIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiYKCmJ5X2NoYW5uZWwYCCADKAsyEi5jb21tc2d1bi52MS5Db3VudCLSBAoHTWVzc2FnZRIKCgJpZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEgsKA2FwcBgDIAEoCRIPCgdjaGFubmVsGAQgASgJEhEKCXJlY2lwaWVudBgFIAEoCRIOCgZzZW5kZXIYBiABKAkSDQoFc3RhdGUYByABKAkSGAoLaG9sZF9yZWFzb24YCCABKAlIAIgBARIQCghhdHRlbXB0cxgJIAEoAxIXCgplcnJvcl90eXBlGAogASgJSAGIAQESFQoIcHJvdmlkZXIYCyABKAlIAogBARIgChNwcm92aWRlcl9tZXNzYWdlX2lkGAwgASgJSAOIAQESEgoKYm9keV9ieXRlcxgNIAEoAxIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzZW50X2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghmaW5hbF9hdBgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbmV4dF9hdHRlbXB0X2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglzb3VyY2VfaXAYEyABKAlCDgoMX2hvbGRfcmVhc29uQg0KC19lcnJvcl90eXBlQgsKCV9wcm92aWRlckIWChRfcHJvdmlkZXJfbWVzc2FnZV9pZCKFAgoHQXR0ZW1wdBIJCgFuGAEgASgDEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAMgASgDEg8KB291dGNvbWUYBCABKAkSFwoKZXJyb3JfdHlwZRgFIAEoCUgAiAEBEhwKD3Byb3ZpZGVyX3N0YXR1cxgGIAEoA0gBiAEBEhsKDnByb3ZpZGVyX2Vycm9yGAcgASgJSAKIAQESDwoHbWVzc2FnZRgIIAEoCUINCgtfZXJyb3JfdHlwZUISChBfcHJvdmlkZXJfc3RhdHVzQhEKD19wcm92aWRlcl9lcnJvciJbChNMaXN0TWVzc2FnZXNSZXF1ZXN0EioKBmZpbHRlchgBIAEoCzIaLmNvbW1zZ3VuLnYxLk1lc3NhZ2VGaWx0ZXISGAoGY3Vyc29yGAIgASgJQgi6SAVyAxiABCJQChRMaXN0TWVzc2FnZXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULmNvbW1zZ3VuLnYxLk1lc3NhZ2USEwoLbmV4dF9jdXJzb3IYAiABKAkiKwoRR2V0TWVzc2FnZVJlcXVlc3QSFgoCaWQYASABKAlCCrpIB3IFEAEYyAEiYwoSR2V0TWVzc2FnZVJlc3BvbnNlEiUKB21lc3NhZ2UYASABKAsyFC5jb21tc2d1bi52MS5NZXNzYWdlEiYKCGF0dGVtcHRzGAIgAygLMhQuY29tbXNndW4udjEuQXR0ZW1wdCISChBHZXRGYWNldHNSZXF1ZXN0ImkKEUdldEZhY2V0c1Jlc3BvbnNlEgwKBGFwcHMYASADKAkSDwoHc2VuZGVycxgCIAMoCRITCgtlcnJvcl90eXBlcxgDIAMoCRIQCghjaGFubmVscxgEIAMoCRIOCgZzdGF0ZXMYBSADKAkiFAoSR2V0T3ZlcnZpZXdSZXF1ZXN0IiQKBVVzYWdlEgwKBHVzZWQYASABKAMSDQoFbGltaXQYAiABKAMiVgoIRGF5VXNhZ2USDAoEdXNlZBgBIAEoAxINCgVsaW1pdBgCIAEoAxItCglyZXNldHNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIvEBCg5Qcm92aWRlclN0YXR1cxIPCgdjaGFubmVsGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARIiCgZtaW51dGUYAyABKAsyEi5jb21tc2d1bi52MS5Vc2FnZRIiCgNkYXkYBCABKAsyFS5jb21tc2d1bi52MS5EYXlVc2FnZRIwCgxwYXVzZWRfdW50aWwYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKDHBhdXNlX3JlYXNvbhgGIAEoCUgBiAEBEgwKBGhlbGQYByABKANCBwoFX25hbWVCDwoNX3BhdXNlX3JlYXNvbiKRAQoTR2V0T3ZlcnZpZXdSZXNwb25zZRITCgtxdWV1ZV9kZXB0aBgBIAEoAxI1ChFvbGRlc3Rfd2FpdGluZ19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoJcHJvdmlkZXJzGAMgAygLMhsuY29tbXNndW4udjEuUHJvdmlkZXJTdGF0dXMiEwoRTGlzdFByb2Jlc1JlcXVlc3QidAoMUHJvYmVDaGFubmVsEg8KB2NoYW5uZWwYASABKAkSDwoHZW5hYmxlZBgCIAEoCBIVCghwcm92aWRlchgDIAEoCUgAiAEBEhMKBnNlbmRlchgEIAEoCUgBiAEBQgsKCV9wcm92aWRlckIJCgdfc2VuZGVyImEKEkxpc3RQcm9iZXNSZXNwb25zZRILCgNhcHAYASABKAkSEQoJYXZhaWxhYmxlGAIgASgIEisKCGNoYW5uZWxzGAMgAygLMhkuY29tbXNndW4udjEuUHJvYmVDaGFubmVsIjgKEEV4cGVjdGVkUHJvdmlkZXISGwoEbmFtZRgBIAEoCUIIukgFcgMYyAFIAIgBAUIHCgVfbmFtZSJ9ChBTZW5kUHJvYmVSZXF1ZXN0EhkKB2NoYW5uZWwYASABKAlCCLpIBXIDGMgBEhQKAnRvGAIgASgJQgi6SAVyAxjAAhI4ChFleHBlY3RlZF9wcm92aWRlchgDIAEoCzIdLmNvbW1zZ3VuLnYxLkV4cGVjdGVkUHJvdmlkZXIiXQoRU2VuZFByb2JlUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRITCgttZXNzYWdlX2lkcxgCIAMoCRIRCglkdXBsaWNhdGUYAyABKAgSDAoEaGVsZBgEIAEoCDKXBgoPQ29tbXNndW5TZXJ2aWNlElIKCUdldFN0YXR1cxIdLmNvbW1zZ3VuLnYxLkdldFN0YXR1c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRTdGF0dXNSZXNwb25zZSIGirUYAhABElsKCEdldFN0YXRzEhwuY29tbXNndW4udjEuR2V0U3RhdHNSZXF1ZXN0Gh0uY29tbXNndW4udjEuR2V0U3RhdHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmcKDExpc3RNZXNzYWdlcxIgLmNvbW1zZ3VuLnYxLkxpc3RNZXNzYWdlc1JlcXVlc3QaIS5jb21tc2d1bi52MS5MaXN0TWVzc2FnZXNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmEKCkdldE1lc3NhZ2USHi5jb21tc2d1bi52MS5HZXRNZXNzYWdlUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkdldE1lc3NhZ2VSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl4KCUdldEZhY2V0cxIdLmNvbW1zZ3VuLnYxLkdldEZhY2V0c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRGYWNldHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmQKC0dldE92ZXJ2aWV3Eh8uY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXF1ZXN0GiAuY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl8KCkxpc3RQcm9iZXMSHi5jb21tc2d1bi52MS5MaXN0UHJvYmVzUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkxpc3RQcm9iZXNSZXNwb25zZSIQirUYDAoKcHJvYmU6c2VuZBJgCglTZW5kUHJvYmUSHS5jb21tc2d1bi52MS5TZW5kUHJvYmVSZXF1ZXN0Gh4uY29tbXNndW4udjEuU2VuZFByb2JlUmVzcG9uc2UiFIq1GAwKCnByb2JlOnNlbmSitRgAQjhaNmdpdGh1Yi5jb20vZGF2Y3M4Ni9jb21tc2d1bi9nZW4vY29tbXNndW4vdjE7Y29tbXNndW52MWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
+  fileDesc("Chpjb21tc2d1bi92MS9jb21tc2d1bi5wcm90bxILY29tbXNndW4udjEiEgoQR2V0U3RhdHVzUmVxdWVzdCIfChFHZXRTdGF0dXNSZXNwb25zZRIKCgJvaxgBIAEoCCLFAQoNTWVzc2FnZUZpbHRlchIoCgRmcm9tGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgJ0bxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hhbm5lbBgDIAEoCRILCgNhcHAYBCABKAkSDQoFc3RhdGUYBSABKAkSEgoKZXJyb3JfdHlwZRgGIAEoCRIRCglyZWNpcGllbnQYByABKAkSDgoGc2VuZGVyGAggASgJIj0KD0dldFN0YXRzUmVxdWVzdBIqCgZmaWx0ZXIYASABKAsyGi5jb21tc2d1bi52MS5NZXNzYWdlRmlsdGVyIqYBCgZUb3RhbHMSEAoIZW5xdWV1ZWQYASABKAMSDAoEc2VudBgCIAEoAxIRCglkZWxpdmVyZWQYAyABKAMSDwoHYm91bmNlZBgEIAEoAxISCgpjb21wbGFpbmVkGAUgASgDEg4KBmZhaWxlZBgGIAEoAxIPCgdleHBpcmVkGAcgASgDEg8KB3JldHJpZXMYCCABKAMSEgoKcXVldWVkX25vdxgJIAEoAyK+AQoLU2VyaWVzUG9pbnQSJQoBdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIZW5xdWV1ZWQYAiABKAMSDAoEc2VudBgDIAEoAxIRCglkZWxpdmVyZWQYBCABKAMSDwoHYm91bmNlZBgFIAEoAxISCgpjb21wbGFpbmVkGAYgASgDEg4KBmZhaWxlZBgHIAEoAxIPCgdleHBpcmVkGAggASgDEg8KB3JldHJpZXMYCSABKAMiIwoFQ291bnQSCwoDa2V5GAEgASgJEg0KBWNvdW50GAIgASgDIsICChBHZXRTdGF0c1Jlc3BvbnNlEigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKAnRvGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5idWNrZXRfc2Vjb25kcxgDIAEoAxIjCgZ0b3RhbHMYBCABKAsyEy5jb21tc2d1bi52MS5Ub3RhbHMSKAoGc2VyaWVzGAUgAygLMhguY29tbXNndW4udjEuU2VyaWVzUG9pbnQSKQoNYnlfZXJyb3JfdHlwZRgGIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiIKBmJ5X2FwcBgHIAMoCzISLmNvbW1zZ3VuLnYxLkNvdW50EiYKCmJ5X2NoYW5uZWwYCCADKAsyEi5jb21tc2d1bi52MS5Db3VudCKCBQoHTWVzc2FnZRIKCgJpZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEgsKA2FwcBgDIAEoCRIPCgdjaGFubmVsGAQgASgJEhEKCXJlY2lwaWVudBgFIAEoCRIOCgZzZW5kZXIYBiABKAkSDQoFc3RhdGUYByABKAkSGAoLaG9sZF9yZWFzb24YCCABKAlIAIgBARIQCghhdHRlbXB0cxgJIAEoAxIXCgplcnJvcl90eXBlGAogASgJSAGIAQESFQoIcHJvdmlkZXIYCyABKAlIAogBARIgChNwcm92aWRlcl9tZXNzYWdlX2lkGAwgASgJSAOIAQESEgoKYm9keV9ieXRlcxgNIAEoAxIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzZW50X2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghmaW5hbF9hdBgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbmV4dF9hdHRlbXB0X2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglzb3VyY2VfaXAYEyABKAkSGwoOcHJvdmlkZXJfbGFiZWwYFCABKAlIBIgBAUIOCgxfaG9sZF9yZWFzb25CDQoLX2Vycm9yX3R5cGVCCwoJX3Byb3ZpZGVyQhYKFF9wcm92aWRlcl9tZXNzYWdlX2lkQhEKD19wcm92aWRlcl9sYWJlbCLZAgoHQXR0ZW1wdBIJCgFuGAEgASgDEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAMgASgDEg8KB291dGNvbWUYBCABKAkSFwoKZXJyb3JfdHlwZRgFIAEoCUgAiAEBEhwKD3Byb3ZpZGVyX3N0YXR1cxgGIAEoA0gBiAEBEhsKDnByb3ZpZGVyX2Vycm9yGAcgASgJSAKIAQESDwoHbWVzc2FnZRgIIAEoCRIVCghwcm92aWRlchgJIAEoCUgDiAEBEhsKDnByb3ZpZGVyX2xhYmVsGAogASgJSASIAQFCDQoLX2Vycm9yX3R5cGVCEgoQX3Byb3ZpZGVyX3N0YXR1c0IRCg9fcHJvdmlkZXJfZXJyb3JCCwoJX3Byb3ZpZGVyQhEKD19wcm92aWRlcl9sYWJlbCJbChNMaXN0TWVzc2FnZXNSZXF1ZXN0EioKBmZpbHRlchgBIAEoCzIaLmNvbW1zZ3VuLnYxLk1lc3NhZ2VGaWx0ZXISGAoGY3Vyc29yGAIgASgJQgi6SAVyAxiABCJQChRMaXN0TWVzc2FnZXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULmNvbW1zZ3VuLnYxLk1lc3NhZ2USEwoLbmV4dF9jdXJzb3IYAiABKAkiKwoRR2V0TWVzc2FnZVJlcXVlc3QSFgoCaWQYASABKAlCCrpIB3IFEAEYyAEiYwoSR2V0TWVzc2FnZVJlc3BvbnNlEiUKB21lc3NhZ2UYASABKAsyFC5jb21tc2d1bi52MS5NZXNzYWdlEiYKCGF0dGVtcHRzGAIgAygLMhQuY29tbXNndW4udjEuQXR0ZW1wdCISChBHZXRGYWNldHNSZXF1ZXN0ImkKEUdldEZhY2V0c1Jlc3BvbnNlEgwKBGFwcHMYASADKAkSDwoHc2VuZGVycxgCIAMoCRITCgtlcnJvcl90eXBlcxgDIAMoCRIQCghjaGFubmVscxgEIAMoCRIOCgZzdGF0ZXMYBSADKAkiFAoSR2V0T3ZlcnZpZXdSZXF1ZXN0IiQKBVVzYWdlEgwKBHVzZWQYASABKAMSDQoFbGltaXQYAiABKAMiVgoIRGF5VXNhZ2USDAoEdXNlZBgBIAEoAxINCgVsaW1pdBgCIAEoAxItCglyZXNldHNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsMCCg5Qcm92aWRlclN0YXR1cxIPCgdjaGFubmVsGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARIiCgZtaW51dGUYAyABKAsyEi5jb21tc2d1bi52MS5Vc2FnZRIiCgNkYXkYBCABKAsyFS5jb21tc2d1bi52MS5EYXlVc2FnZRIwCgxwYXVzZWRfdW50aWwYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKDHBhdXNlX3JlYXNvbhgGIAEoCUgBiAEBEgwKBGhlbGQYByABKAMSCgoCaWQYCCABKAkSDQoFbGFiZWwYCSABKAkSDwoHZW5hYmxlZBgKIAEoCBIkCgVtb250aBgLIAEoCzIVLmNvbW1zZ3VuLnYxLkRheVVzYWdlQgcKBV9uYW1lQg8KDV9wYXVzZV9yZWFzb24ikQEKE0dldE92ZXJ2aWV3UmVzcG9uc2USEwoLcXVldWVfZGVwdGgYASABKAMSNQoRb2xkZXN0X3dhaXRpbmdfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCXByb3ZpZGVycxgDIAMoCzIbLmNvbW1zZ3VuLnYxLlByb3ZpZGVyU3RhdHVzIhMKEUxpc3RQcm9iZXNSZXF1ZXN0Io0BCgxQcm9iZUNoYW5uZWwSDwoHY2hhbm5lbBgBIAEoCRIPCgdlbmFibGVkGAIgASgIEhUKCHByb3ZpZGVyGAMgASgJSACIAQESEwoGc2VuZGVyGAQgASgJSAGIAQESFwoPcHJvdmlkZXJfbGFiZWxzGAUgAygJQgsKCV9wcm92aWRlckIJCgdfc2VuZGVyImEKEkxpc3RQcm9iZXNSZXNwb25zZRILCgNhcHAYASABKAkSEQoJYXZhaWxhYmxlGAIgASgIEisKCGNoYW5uZWxzGAMgAygLMhkuY29tbXNndW4udjEuUHJvYmVDaGFubmVsIjgKEEV4cGVjdGVkUHJvdmlkZXISGwoEbmFtZRgBIAEoCUIIukgFcgMYyAFIAIgBAUIHCgVfbmFtZSJ9ChBTZW5kUHJvYmVSZXF1ZXN0EhkKB2NoYW5uZWwYASABKAlCCLpIBXIDGMgBEhQKAnRvGAIgASgJQgi6SAVyAxjAAhI4ChFleHBlY3RlZF9wcm92aWRlchgDIAEoCzIdLmNvbW1zZ3VuLnYxLkV4cGVjdGVkUHJvdmlkZXIiXQoRU2VuZFByb2JlUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRITCgttZXNzYWdlX2lkcxgCIAMoCRIRCglkdXBsaWNhdGUYAyABKAgSDAoEaGVsZBgEIAEoCCKdAgoIUHJvdmlkZXISDwoHY2hhbm5lbBgBIAEoCRIKCgJpZBgCIAEoCRIMCgR0eXBlGAMgASgJEg0KBWxhYmVsGAQgASgJEg4KBmRvbWFpbhgFIAEoCRIOCgZyZWdpb24YBiABKAkSEgoKcGVyX21pbnV0ZRgHIAEoAxIPCgdwZXJfZGF5GAggASgDEhEKCXBlcl9tb250aBgJIAEoAxIPCgdlbmFibGVkGAogASgIEg4KBnVzYWJsZRgLIAEoCBIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJtCgxQcm92aWRlclR5cGUSDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRIQCghjaGFubmVscxgDIAMoCRIYChBuZWVkc19jcmVkZW50aWFsGAQgASgIEhQKDG5lZWRzX2RvbWFpbhgFIAEoCCIWChRMaXN0UHJvdmlkZXJzUmVxdWVzdCKHAQoVTGlzdFByb3ZpZGVyc1Jlc3BvbnNlEigKCXByb3ZpZGVycxgBIAMoCzIVLmNvbW1zZ3VuLnYxLlByb3ZpZGVyEigKBXR5cGVzGAIgAygLMhkuY29tbXNndW4udjEuUHJvdmlkZXJUeXBlEhoKEmRlZmF1bHRfcGVyX21pbnV0ZRgDIAEoAyKlAgoQUHJvdmlkZXJTZXR0aW5ncxIlCgVsYWJlbBgBIAEoCUIWukgTchEQARg8MgteXFMoLipcUyk/JBJoCgZkb21haW4YAiABKAlCWLpIVXJTGP0BMk5eKChbYS16MC05XShbYS16MC05LV17MCw2MX1bYS16MC05XSk/XC4pK1thLXowLTldKFthLXowLTktXXswLDYxfVthLXowLTldKT8pPyQSHwoGcmVnaW9uGAMgASgJQg+6SAxyClIAUgJ1c1ICZXUSHwoKcGVyX21pbnV0ZRgEIAEoA0ILukgIIgYYwIQ9KAESHQoHcGVyX2RheRgFIAEoA0IMukgJIgcYgMLXLygAEh8KCXBlcl9tb250aBgGIAEoA0IMukgJIgcYgMLXLygAIqsBChVDcmVhdGVQcm92aWRlclJlcXVlc3QSGQoHY2hhbm5lbBgBIAEoCUIIukgFcgMYyAESFgoEdHlwZRgCIAEoCUIIukgFcgMYyAESNwoIc2V0dGluZ3MYAyABKAsyHS5jb21tc2d1bi52MS5Qcm92aWRlclNldHRpbmdzQga6SAPIAQESJgoKY3JlZGVudGlhbBgEIAEoCUISukgPcg0YgAQyCF5bIS1+XSokIkEKFkNyZWF0ZVByb3ZpZGVyUmVzcG9uc2USJwoIcHJvdmlkZXIYASABKAsyFS5jb21tc2d1bi52MS5Qcm92aWRlciK8AQoVVXBkYXRlUHJvdmlkZXJSZXF1ZXN0EhkKB2NoYW5uZWwYASABKAlCCLpIBXIDGMgBEhYKAmlkGAIgASgJQgq6SAdyBRABGMgBEjcKCHNldHRpbmdzGAMgASgLMh0uY29tbXNndW4udjEuUHJvdmlkZXJTZXR0aW5nc0IGukgDyAEBEiYKCmNyZWRlbnRpYWwYBCABKAlCErpID3INGIAEMgheWyEtfl0qJBIPCgdlbmFibGVkGAUgASgIIkEKFlVwZGF0ZVByb3ZpZGVyUmVzcG9uc2USJwoIcHJvdmlkZXIYASABKAsyFS5jb21tc2d1bi52MS5Qcm92aWRlciJKChVEZWxldGVQcm92aWRlclJlcXVlc3QSGQoHY2hhbm5lbBgBIAEoCUIIukgFcgMYyAESFgoCaWQYAiABKAlCCrpIB3IFEAEYyAEiGAoWRGVsZXRlUHJvdmlkZXJSZXNwb25zZTLaCQoPQ29tbXNndW5TZXJ2aWNlElIKCUdldFN0YXR1cxIdLmNvbW1zZ3VuLnYxLkdldFN0YXR1c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRTdGF0dXNSZXNwb25zZSIGirUYAhABElsKCEdldFN0YXRzEhwuY29tbXNndW4udjEuR2V0U3RhdHNSZXF1ZXN0Gh0uY29tbXNndW4udjEuR2V0U3RhdHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmcKDExpc3RNZXNzYWdlcxIgLmNvbW1zZ3VuLnYxLkxpc3RNZXNzYWdlc1JlcXVlc3QaIS5jb21tc2d1bi52MS5MaXN0TWVzc2FnZXNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmEKCkdldE1lc3NhZ2USHi5jb21tc2d1bi52MS5HZXRNZXNzYWdlUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkdldE1lc3NhZ2VSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl4KCUdldEZhY2V0cxIdLmNvbW1zZ3VuLnYxLkdldEZhY2V0c1JlcXVlc3QaHi5jb21tc2d1bi52MS5HZXRGYWNldHNSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEmQKC0dldE92ZXJ2aWV3Eh8uY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXF1ZXN0GiAuY29tbXNndW4udjEuR2V0T3ZlcnZpZXdSZXNwb25zZSISirUYDgoMbWVzc2FnZTpyZWFkEl8KCkxpc3RQcm9iZXMSHi5jb21tc2d1bi52MS5MaXN0UHJvYmVzUmVxdWVzdBofLmNvbW1zZ3VuLnYxLkxpc3RQcm9iZXNSZXNwb25zZSIQirUYDAoKcHJvYmU6c2VuZBJgCglTZW5kUHJvYmUSHS5jb21tc2d1bi52MS5TZW5kUHJvYmVSZXF1ZXN0Gh4uY29tbXNndW4udjEuU2VuZFByb2JlUmVzcG9uc2UiFIq1GAwKCnByb2JlOnNlbmSitRgAEmsKDUxpc3RQcm92aWRlcnMSIS5jb21tc2d1bi52MS5MaXN0UHJvdmlkZXJzUmVxdWVzdBoiLmNvbW1zZ3VuLnYxLkxpc3RQcm92aWRlcnNSZXNwb25zZSITirUYDwoNcHJvdmlkZXI6cmVhZBJwCg5DcmVhdGVQcm92aWRlchIiLmNvbW1zZ3VuLnYxLkNyZWF0ZVByb3ZpZGVyUmVxdWVzdBojLmNvbW1zZ3VuLnYxLkNyZWF0ZVByb3ZpZGVyUmVzcG9uc2UiFYq1GBEKD3Byb3ZpZGVyOm1hbmFnZRJwCg5VcGRhdGVQcm92aWRlchIiLmNvbW1zZ3VuLnYxLlVwZGF0ZVByb3ZpZGVyUmVxdWVzdBojLmNvbW1zZ3VuLnYxLlVwZGF0ZVByb3ZpZGVyUmVzcG9uc2UiFYq1GBEKD3Byb3ZpZGVyOm1hbmFnZRJwCg5EZWxldGVQcm92aWRlchIiLmNvbW1zZ3VuLnYxLkRlbGV0ZVByb3ZpZGVyUmVxdWVzdBojLmNvbW1zZ3VuLnYxLkRlbGV0ZVByb3ZpZGVyUmVzcG9uc2UiFYq1GBEKD3Byb3ZpZGVyOm1hbmFnZUI4WjZnaXRodWIuY29tL2RhdmNzODYvY29tbXNndW4vZ2VuL2NvbW1zZ3VuL3YxO2NvbW1zZ3VudjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
 
 /**
  * @generated from message commsgun.v1.GetStatusRequest
@@ -407,6 +407,13 @@ export type Message = Message$1<"commsgun.v1.Message"> & {
    * @generated from field: string source_ip = 19;
    */
   sourceIp: string;
+
+  /**
+   * Unset for a provider the database never had.
+   *
+   * @generated from field: optional string provider_label = 20;
+   */
+  providerLabel?: string | undefined;
 };
 
 /**
@@ -459,6 +466,18 @@ export type Attempt = Message$1<"commsgun.v1.Attempt"> & {
    * @generated from field: string message = 8;
    */
   message: string;
+
+  /**
+   * The id and label of the provider it went through; unset for an attempt made before 2027.
+   *
+   * @generated from field: optional string provider = 9;
+   */
+  provider?: string | undefined;
+
+  /**
+   * @generated from field: optional string provider_label = 10;
+   */
+  providerLabel?: string | undefined;
 };
 
 /**
@@ -668,6 +687,9 @@ export const DayUsageSchema: GenMessage<DayUsage> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 18);
 
 /**
+ * ProviderStatus is one provider. A channel with no enabled provider also has an entry without a name, which counts
+ * the messages held for one.
+ *
  * @generated from message commsgun.v1.ProviderStatus
  */
 export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
@@ -677,6 +699,8 @@ export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
   channel: string;
 
   /**
+   * The provider's type.
+   *
    * @generated from field: optional string name = 2;
    */
   name?: string | undefined;
@@ -687,6 +711,8 @@ export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
   minute?: Usage | undefined;
 
   /**
+   * A limit of 0 is none, here and in month.
+   *
    * @generated from field: commsgun.v1.DayUsage day = 4;
    */
   day?: DayUsage | undefined;
@@ -705,6 +731,26 @@ export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
    * @generated from field: int64 held = 7;
    */
   held: bigint;
+
+  /**
+   * @generated from field: string id = 8;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string label = 9;
+   */
+  label: string;
+
+  /**
+   * @generated from field: bool enabled = 10;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: commsgun.v1.DayUsage month = 11;
+   */
+  month?: DayUsage | undefined;
 };
 
 /**
@@ -769,6 +815,8 @@ export type ProbeChannel = Message$1<"commsgun.v1.ProbeChannel"> & {
   enabled: boolean;
 
   /**
+   * The id of the enabled provider next in turn; unset when the channel has none.
+   *
    * @generated from field: optional string provider = 3;
    */
   provider?: string | undefined;
@@ -777,6 +825,13 @@ export type ProbeChannel = Message$1<"commsgun.v1.ProbeChannel"> & {
    * @generated from field: optional string sender = 4;
    */
   sender?: string | undefined;
+
+  /**
+   * Every enabled provider's label, next in turn first.
+   *
+   * @generated from field: repeated string provider_labels = 5;
+   */
+  providerLabels: string[];
 };
 
 /**
@@ -814,8 +869,8 @@ export const ListProbesResponseSchema: GenMessage<ListProbesResponse> = /*@__PUR
   messageDesc(file_commsgun_v1_commsgun, 23);
 
 /**
- * ExpectedProvider is the provider the caller saw in ListProbes; a different one refuses the probe. name unset
- * expects the channel to have none.
+ * ExpectedProvider is the provider the caller saw in ListProbes: one no longer enabled refuses the probe. name unset
+ * expects the channel to have none. Another enabled provider may still send it.
  *
  * @generated from message commsgun.v1.ExpectedProvider
  */
@@ -893,6 +948,358 @@ export type SendProbeResponse = Message$1<"commsgun.v1.SendProbeResponse"> & {
  */
 export const SendProbeResponseSchema: GenMessage<SendProbeResponse> = /*@__PURE__*/
   messageDesc(file_commsgun_v1_commsgun, 26);
+
+/**
+ * @generated from message commsgun.v1.Provider
+ */
+export type Provider = Message$1<"commsgun.v1.Provider"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string type = 3;
+   */
+  type: string;
+
+  /**
+   * @generated from field: string label = 4;
+   */
+  label: string;
+
+  /**
+   * Empty for a type that takes none.
+   *
+   * @generated from field: string domain = 5;
+   */
+  domain: string;
+
+  /**
+   * @generated from field: string region = 6;
+   */
+  region: string;
+
+  /**
+   * @generated from field: int64 per_minute = 7;
+   */
+  perMinute: bigint;
+
+  /**
+   * 0 is no limit, here and in per_month. A month is a UTC calendar month.
+   *
+   * @generated from field: int64 per_day = 8;
+   */
+  perDay: bigint;
+
+  /**
+   * @generated from field: int64 per_month = 9;
+   */
+  perMonth: bigint;
+
+  /**
+   * @generated from field: bool enabled = 10;
+   */
+  enabled: boolean;
+
+  /**
+   * False when its credential can no longer be read: save it again.
+   *
+   * @generated from field: bool usable = 11;
+   */
+  usable: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 13;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.Provider.
+ * Use `create(ProviderSchema)` to create a new message.
+ */
+export const ProviderSchema: GenMessage<Provider> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 27);
+
+/**
+ * @generated from message commsgun.v1.ProviderType
+ */
+export type ProviderType = Message$1<"commsgun.v1.ProviderType"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: repeated string channels = 3;
+   */
+  channels: string[];
+
+  /**
+   * @generated from field: bool needs_credential = 4;
+   */
+  needsCredential: boolean;
+
+  /**
+   * Such a type also needs a region.
+   *
+   * @generated from field: bool needs_domain = 5;
+   */
+  needsDomain: boolean;
+};
+
+/**
+ * Describes the message commsgun.v1.ProviderType.
+ * Use `create(ProviderTypeSchema)` to create a new message.
+ */
+export const ProviderTypeSchema: GenMessage<ProviderType> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 28);
+
+/**
+ * @generated from message commsgun.v1.ListProvidersRequest
+ */
+export type ListProvidersRequest = Message$1<"commsgun.v1.ListProvidersRequest"> & {
+};
+
+/**
+ * Describes the message commsgun.v1.ListProvidersRequest.
+ * Use `create(ListProvidersRequestSchema)` to create a new message.
+ */
+export const ListProvidersRequestSchema: GenMessage<ListProvidersRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 29);
+
+/**
+ * @generated from message commsgun.v1.ListProvidersResponse
+ */
+export type ListProvidersResponse = Message$1<"commsgun.v1.ListProvidersResponse"> & {
+  /**
+   * By channel, oldest first.
+   *
+   * @generated from field: repeated commsgun.v1.Provider providers = 1;
+   */
+  providers: Provider[];
+
+  /**
+   * @generated from field: repeated commsgun.v1.ProviderType types = 2;
+   */
+  types: ProviderType[];
+
+  /**
+   * The minute limit to suggest for a new provider.
+   *
+   * @generated from field: int64 default_per_minute = 3;
+   */
+  defaultPerMinute: bigint;
+};
+
+/**
+ * Describes the message commsgun.v1.ListProvidersResponse.
+ * Use `create(ListProvidersResponseSchema)` to create a new message.
+ */
+export const ListProvidersResponseSchema: GenMessage<ListProvidersResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 30);
+
+/**
+ * ProviderSettings are what the owner chooses. A type's domain and region are ignored where it takes none.
+ *
+ * @generated from message commsgun.v1.ProviderSettings
+ */
+export type ProviderSettings = Message$1<"commsgun.v1.ProviderSettings"> & {
+  /**
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: string domain = 2;
+   */
+  domain: string;
+
+  /**
+   * @generated from field: string region = 3;
+   */
+  region: string;
+
+  /**
+   * @generated from field: int64 per_minute = 4;
+   */
+  perMinute: bigint;
+
+  /**
+   * 0 is no limit; one of per_day and per_month must have one.
+   *
+   * @generated from field: int64 per_day = 5;
+   */
+  perDay: bigint;
+
+  /**
+   * @generated from field: int64 per_month = 6;
+   */
+  perMonth: bigint;
+};
+
+/**
+ * Describes the message commsgun.v1.ProviderSettings.
+ * Use `create(ProviderSettingsSchema)` to create a new message.
+ */
+export const ProviderSettingsSchema: GenMessage<ProviderSettings> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 31);
+
+/**
+ * @generated from message commsgun.v1.CreateProviderRequest
+ */
+export type CreateProviderRequest = Message$1<"commsgun.v1.CreateProviderRequest"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string type = 2;
+   */
+  type: string;
+
+  /**
+   * @generated from field: commsgun.v1.ProviderSettings settings = 3;
+   */
+  settings?: ProviderSettings | undefined;
+
+  /**
+   * @generated from field: string credential = 4;
+   */
+  credential: string;
+};
+
+/**
+ * Describes the message commsgun.v1.CreateProviderRequest.
+ * Use `create(CreateProviderRequestSchema)` to create a new message.
+ */
+export const CreateProviderRequestSchema: GenMessage<CreateProviderRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 32);
+
+/**
+ * @generated from message commsgun.v1.CreateProviderResponse
+ */
+export type CreateProviderResponse = Message$1<"commsgun.v1.CreateProviderResponse"> & {
+  /**
+   * @generated from field: commsgun.v1.Provider provider = 1;
+   */
+  provider?: Provider | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.CreateProviderResponse.
+ * Use `create(CreateProviderResponseSchema)` to create a new message.
+ */
+export const CreateProviderResponseSchema: GenMessage<CreateProviderResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 33);
+
+/**
+ * @generated from message commsgun.v1.UpdateProviderRequest
+ */
+export type UpdateProviderRequest = Message$1<"commsgun.v1.UpdateProviderRequest"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: commsgun.v1.ProviderSettings settings = 3;
+   */
+  settings?: ProviderSettings | undefined;
+
+  /**
+   * Empty keeps the stored one.
+   *
+   * @generated from field: string credential = 4;
+   */
+  credential: string;
+
+  /**
+   * @generated from field: bool enabled = 5;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message commsgun.v1.UpdateProviderRequest.
+ * Use `create(UpdateProviderRequestSchema)` to create a new message.
+ */
+export const UpdateProviderRequestSchema: GenMessage<UpdateProviderRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 34);
+
+/**
+ * @generated from message commsgun.v1.UpdateProviderResponse
+ */
+export type UpdateProviderResponse = Message$1<"commsgun.v1.UpdateProviderResponse"> & {
+  /**
+   * @generated from field: commsgun.v1.Provider provider = 1;
+   */
+  provider?: Provider | undefined;
+};
+
+/**
+ * Describes the message commsgun.v1.UpdateProviderResponse.
+ * Use `create(UpdateProviderResponseSchema)` to create a new message.
+ */
+export const UpdateProviderResponseSchema: GenMessage<UpdateProviderResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 35);
+
+/**
+ * @generated from message commsgun.v1.DeleteProviderRequest
+ */
+export type DeleteProviderRequest = Message$1<"commsgun.v1.DeleteProviderRequest"> & {
+  /**
+   * @generated from field: string channel = 1;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message commsgun.v1.DeleteProviderRequest.
+ * Use `create(DeleteProviderRequestSchema)` to create a new message.
+ */
+export const DeleteProviderRequestSchema: GenMessage<DeleteProviderRequest> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 36);
+
+/**
+ * @generated from message commsgun.v1.DeleteProviderResponse
+ */
+export type DeleteProviderResponse = Message$1<"commsgun.v1.DeleteProviderResponse"> & {
+};
+
+/**
+ * Describes the message commsgun.v1.DeleteProviderResponse.
+ * Use `create(DeleteProviderResponseSchema)` to create a new message.
+ */
+export const DeleteProviderResponseSchema: GenMessage<DeleteProviderResponse> = /*@__PURE__*/
+  messageDesc(file_commsgun_v1_commsgun, 37);
 
 /**
  * CommsgunService is commsgun's admin API, the legacy /admin/v1 JSON API on 9201 as RPCs. Every method names who may
@@ -983,6 +1390,47 @@ export const CommsgunService: GenService<{
     methodKind: "unary";
     input: typeof SendProbeRequestSchema;
     output: typeof SendProbeResponseSchema;
+  },
+  /**
+   * The providers messages are sent through, and the types one can be added of. No answer carries a credential.
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.ListProviders
+   */
+  listProviders: {
+    methodKind: "unary";
+    input: typeof ListProvidersRequestSchema;
+    output: typeof ListProvidersResponseSchema;
+  },
+  /**
+   * Adds a provider, enabled. It sends the next message in its turn. Refused as unknown_type, credential_required,
+   * domain_required, region_required, limit_required or label_taken.
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.CreateProvider
+   */
+  createProvider: {
+    methodKind: "unary";
+    input: typeof CreateProviderRequestSchema;
+    output: typeof CreateProviderResponseSchema;
+  },
+  /**
+   * Replaces a provider's settings and ends its pause. Refused as CreateProvider is, or not_found.
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.UpdateProvider
+   */
+  updateProvider: {
+    methodKind: "unary";
+    input: typeof UpdateProviderRequestSchema;
+    output: typeof UpdateProviderResponseSchema;
+  },
+  /**
+   * Erases a provider's credential and stops sending through it. Its messages keep its label.
+   *
+   * @generated from rpc commsgun.v1.CommsgunService.DeleteProvider
+   */
+  deleteProvider: {
+    methodKind: "unary";
+    input: typeof DeleteProviderRequestSchema;
+    output: typeof DeleteProviderResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_commsgun_v1_commsgun, 0);

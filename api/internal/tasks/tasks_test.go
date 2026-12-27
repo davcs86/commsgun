@@ -24,7 +24,6 @@ import (
 	"github.com/davcs86/commsgun/api/internal/service/servicetest"
 	"github.com/davcs86/commsgun/api/internal/store"
 	"github.com/davcs86/commsgun/api/internal/tasks"
-	"github.com/davcs86/commsgun/api/internal/worker"
 )
 
 const (
@@ -37,8 +36,6 @@ const (
 	failedText = "provider-said-unique-9042"
 )
 
-var emailFake = worker.InstanceKey{Channel: model.ChannelEmail, ID: "fake"}
-
 func getenv(k string) string {
 	return map[string]string{
 		"COMMSGUN_CONFIG": `{"apps":[{"id":"web","channels":{"email":{"per_minute":100,"per_day":1000,` +
@@ -46,6 +43,7 @@ func getenv(k string) string {
 			`"providers":{"email":{"name":"fake","per_minute":100,"per_day":1000},"sms":null}}`,
 		"SERVICE_KEYS":        `{"web":{"key":"` + appKey + `","class":"app"}}`,
 		"COMMSGUN_ALLOW_FAKE": "1",
+		"CREDENTIALS_KEY":     strings.Repeat("k", 32),
 	}[k]
 }
 
@@ -108,7 +106,7 @@ func TestBuildIsWorkerPollerSweeper(t *testing.T) {
 // /healthz reports "worker".
 func TestWorkerCheck(t *testing.T) {
 	clk := clock.NewFake(time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC))
-	o := open(t, nil, service.Options{Clock: clk, Providers: map[worker.InstanceKey]provider.Provider{emailFake: provider.NewFake()}})
+	o := open(t, nil, service.Options{Clock: clk, Build: servicetest.Build(provider.NewFake())})
 	rt := o.Service.Runtime()
 	_, checks := tasks.Build(rt, o.Deps.Log)
 	check := func() error { return checks[0].Func(context.Background()) }
@@ -136,11 +134,11 @@ func TestSweeperSweepsAsItStarts(t *testing.T) {
 	clk := clock.NewFake(time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC))
 	out := &lockedBuf{}
 	o := open(t, slog.New(slog.NewJSONHandler(out, nil)), service.Options{Clock: clk,
-		Providers: map[worker.InstanceKey]provider.Provider{emailFake: provider.NewFake()}})
+		Build: servicetest.Build(provider.NewFake())})
 	rt := o.Service.Runtime()
 	a := rt.Config.Apps["web"]
 	body := []byte(`{"channel":"email","to":["` + rcptA + `"],"subject":"` + subject + `","text":"` + textBody + `"}`)
-	if _, f := enqueue.Submit(context.Background(), rt.Config, rt.Store, clk.Now(), &a, "k1", body, "127.0.0.1"); f != nil {
+	if _, f := enqueue.Submit(context.Background(), rt.Store, clk.Now(), &a, "k1", body, "127.0.0.1"); f != nil {
 		t.Fatalf("submit: %+v", f)
 	}
 	clk.Advance(constants.MaxSendWindow)
@@ -171,7 +169,7 @@ func start(t *testing.T, p provider.Provider) *proc {
 	t.Helper()
 	pr := &proc{out: &lockedBuf{}, done: make(chan error, 1)}
 	log := slog.New(slog.NewJSONHandler(pr.out, nil))
-	pr.o = open(t, log, service.Options{Providers: map[worker.InstanceKey]provider.Provider{emailFake: p}})
+	pr.o = open(t, log, service.Options{Build: servicetest.Build(p)})
 	ctx, cancel := context.WithCancel(context.Background())
 	pr.cancel = cancel
 	spec := app.Spec{Args: []string{"serve"}, Stdout: pr.out, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {

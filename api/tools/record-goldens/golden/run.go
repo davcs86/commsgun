@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -286,6 +287,9 @@ type tableRows struct {
 	rows  map[int64]map[string]any
 }
 
+// addedColumns are the kit store's columns the legacy schema lacks, which the goldens do not cover.
+var addedColumns = map[string][]string{"messages": {"pinned_until"}, "attempts": {"provider"}}
+
 // snapshot reads every row of tables through a read-only connection of its own, so it works after close_db.
 func snapshot(path string) (map[string]tableRows, error) {
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
@@ -313,7 +317,9 @@ func snapshot(path string) (map[string]tableRows, error) {
 			}
 			row := map[string]any{}
 			for i, c := range cols[1:] {
-				row[c] = cell(vals[i+1])
+				if !slices.Contains(addedColumns[t], c) {
+					row[c] = cell(vals[i+1])
+				}
 			}
 			id := vals[0].(int64)
 			tr.order = append(tr.order, id)
