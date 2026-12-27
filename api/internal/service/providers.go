@@ -25,6 +25,9 @@ const (
 	errLabelTaken         = "label_taken"
 )
 
+// pauseCredential is the overview's reason for a provider whose stored credential can no longer be read.
+const pauseCredential = "credential"
+
 func (rt *Runtime) provider(p store.Provider) *apiv1.Provider {
 	return &apiv1.Provider{Channel: string(p.Channel), Id: p.ID, Type: p.Type, Label: p.Label, Domain: p.Domain, Region: p.Region,
 		PerMinute: int64(p.Limits.PerMinute), PerDay: int64(p.Limits.PerDay), PerMonth: int64(p.Limits.PerMonth),

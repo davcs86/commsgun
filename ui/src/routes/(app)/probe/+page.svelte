@@ -87,7 +87,9 @@
 
 	function describe(c: ProbeChannel): string {
 		if (!c.enabled) return `Not enabled for app ${probe?.app}`;
-		return c.provider ? `Provider: ${c.provider}` : 'No provider: held, not delivered';
+		const [only, ...more] = c.providerLabels;
+		if (!only) return 'No provider: held, not delivered';
+		return more.length ? `Providers in turn: ${c.providerLabels.join(', ')}` : `Provider: ${only}`;
 	}
 
 	// After a probe that was sent, an edit begins another one, also where it ends with the same words.

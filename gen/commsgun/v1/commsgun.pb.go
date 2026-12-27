@@ -1405,14 +1405,15 @@ type ProviderStatus struct {
 	Name   *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Minute *Usage  `protobuf:"bytes,3,opt,name=minute,proto3" json:"minute,omitempty"`
 	// A limit of 0 is none, here and in month.
-	Day           *DayUsage              `protobuf:"bytes,4,opt,name=day,proto3" json:"day,omitempty"`
-	PausedUntil   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=paused_until,json=pausedUntil,proto3" json:"paused_until,omitempty"`
-	PauseReason   *string                `protobuf:"bytes,6,opt,name=pause_reason,json=pauseReason,proto3,oneof" json:"pause_reason,omitempty"`
-	Held          int64                  `protobuf:"varint,7,opt,name=held,proto3" json:"held,omitempty"`
-	Id            string                 `protobuf:"bytes,8,opt,name=id,proto3" json:"id,omitempty"`
-	Label         string                 `protobuf:"bytes,9,opt,name=label,proto3" json:"label,omitempty"`
-	Enabled       bool                   `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Month         *DayUsage              `protobuf:"bytes,11,opt,name=month,proto3" json:"month,omitempty"`
+	Day         *DayUsage              `protobuf:"bytes,4,opt,name=day,proto3" json:"day,omitempty"`
+	PausedUntil *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=paused_until,json=pausedUntil,proto3" json:"paused_until,omitempty"`
+	// "credential" when the stored one can no longer be read.
+	PauseReason   *string   `protobuf:"bytes,6,opt,name=pause_reason,json=pauseReason,proto3,oneof" json:"pause_reason,omitempty"`
+	Held          int64     `protobuf:"varint,7,opt,name=held,proto3" json:"held,omitempty"`
+	Id            string    `protobuf:"bytes,8,opt,name=id,proto3" json:"id,omitempty"`
+	Label         string    `protobuf:"bytes,9,opt,name=label,proto3" json:"label,omitempty"`
+	Enabled       bool      `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Month         *DayUsage `protobuf:"bytes,11,opt,name=month,proto3" json:"month,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

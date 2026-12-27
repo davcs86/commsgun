@@ -238,6 +238,7 @@ message ProviderStatus {
   // A limit of 0 is none, here and in month.
   DayUsage day = 4;
   google.protobuf.Timestamp paused_until = 5;
+  // "credential" when the stored one can no longer be read.
   optional string pause_reason = 6;
   int64 held = 7;
   string id = 8;

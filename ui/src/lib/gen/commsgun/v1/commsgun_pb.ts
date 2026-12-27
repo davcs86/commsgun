@@ -723,6 +723,8 @@ export type ProviderStatus = Message$1<"commsgun.v1.ProviderStatus"> & {
   pausedUntil?: Timestamp | undefined;
 
   /**
+   * "credential" when the stored one can no longer be read.
+   *
    * @generated from field: optional string pause_reason = 6;
    */
   pauseReason?: string | undefined;

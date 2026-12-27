@@ -294,7 +294,8 @@ queued ──► sending ──► sent ──► delivered        (email, learn
   a 403 whose error name ends in `_api_key`, pauses the provider for `AUTH_PAUSE` = 10 minutes with pause
   reason `auth` and returns the message to the queue unconsumed, so a rotated or mistyped key holds the
   queue instead of failing it; messages still expire at their send deadline. `sender_not_verified`
-  stays permanent.
+  stays permanent. **(Amended 2026-12-27, `2026-12-27-multi-provider-quotas-design.md`:** a provider's refusal of a message
+  sends it to the next provider in turn; it is permanent once every enabled provider refused it.)
 - **Held SMS.** With no SMS provider configured, SMS messages stay `queued` with hold reason
   `no_provider` until one is configured or their send deadline passes (then `expired`).
 - Order: oldest `next_attempt_at` first. No priorities **(call)**.
@@ -308,6 +309,10 @@ error name, and a message truncated to 300 characters with addresses stripped.
 The last three before `unknown` are set on the message itself rather than on an attempt.
 
 ### 6.5 Providers and their limits
+
+> **Amended 2026-12-27** (`2026-12-27-multi-provider-quotas-design.md`): a channel has any number of providers, managed in the
+> dashboard, with a month limit beside the day's; the worker gives them messages in turn. `mailgun` is a second email
+> provider. The rules below hold for each of them.
 
 A provider is an interface: `Send(message) → accepted(provider_id) | retryable | permanent |
 throttled(until)`, plus optional `Status(provider_id) → pending | delivered | bounced | complained |
@@ -398,7 +403,8 @@ Aggregation runs directly on the tables; at this volume (≤ a few thousand rows
 | Env var | Meaning |
 |---|---|
 | `COMMSGUN_CONFIG` | JSON: the app registry (id, key, per channel: enabled, `per_minute`, `per_day`, allowed senders, default sender) and the providers (which provider serves each channel, `per_minute`, `per_day`) |
-| `RESEND_API_KEY` | Full-access Resend key (secret) |
+| `RESEND_API_KEY` | Full-access Resend key (secret). Amended 2026-12-27: imported once, with the config's providers |
+| `CREDENTIALS_KEY` | Seals the providers' API keys in the database (secret, amended 2026-12-27) |
 | `ADMIN_API_TOKEN` | Shared with the dashboard container (secret) |
 | `DATA_DIR` | Defaults to `/data` |
 

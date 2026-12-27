@@ -36,7 +36,15 @@ const OPS = {
 	data: {
 		app: 'ops',
 		available: true,
-		channels: [{ channel: 'email', enabled: true, provider: 'fake', sender: 'probe@commsgun.test' }]
+		channels: [
+			{
+				channel: 'email',
+				enabled: true,
+				provider: 'fake',
+				providerLabels: ['Fake'],
+				sender: 'probe@commsgun.test'
+			}
+		]
 	}
 };
 const page = (options: unknown, form: unknown = null) =>
@@ -62,6 +70,16 @@ describe('the probe page', () => {
 		const body = page(OPS);
 		expect(textOf(body)).not.toContain('is not configured');
 		expect(body).toContain('action="/probe"');
+	});
+
+	it('names the provider, or all of them next in turn first', () => {
+		const through = (providerLabels: string[]) => {
+			const channel = { ...OPS.data.channels[0], providerLabels };
+			return textOf(page({ ok: true, data: { ...OPS.data, channels: [channel] } }));
+		};
+		expect(through(['Fake'])).toContain('Email Provider: Fake');
+		expect(through(['Mailgun EU', 'Resend'])).toContain('Providers in turn: Mailgun EU, Resend');
+		expect(through([])).toContain('No provider: held, not delivered');
 	});
 
 	it('with the choices down says that they are missing, with Try again, and offers no form', () => {

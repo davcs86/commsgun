@@ -202,8 +202,9 @@ KEYS="$(COMMSGUN_CONFIG="$CONFIG_JSON" "${WORK}/soak" service-keys)" || fail "se
 grep -o '"key":"[0-9a-f]*"' <<<"$KEYS" | cut -d'"' -f4 >>"${WORK}/secrets"
 (
   umask 077
-  printf '%s\n' "INTERNAL_API_TOKEN=$(secret)" "AUDIT_KEY=$(secret)" "SERVICE_KEYS=${KEYS}" \
-    "COMMSGUN_CONFIG=${CONFIG_JSON}" COMMSGUN_ALLOW_FAKE=1 ENQUEUE_ADDR=0.0.0.0:9200 ADMIN_ADDR=0.0.0.0:9201 \
+  printf '%s\n' "INTERNAL_API_TOKEN=$(secret)" "AUDIT_KEY=$(secret)" "CREDENTIALS_KEY=$(secret)" \
+    "SERVICE_KEYS=${KEYS}" "COMMSGUN_CONFIG=${CONFIG_JSON}" COMMSGUN_ALLOW_FAKE=1 ENQUEUE_ADDR=0.0.0.0:9200 \
+    ADMIN_ADDR=0.0.0.0:9201 \
     >"${WORK}/serve.env"
 )
 

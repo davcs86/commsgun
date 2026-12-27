@@ -83,6 +83,7 @@ export type Message = {
 	attempts: number;
 	errorType: string | null;
 	provider: string | null;
+	providerLabel: string | null;
 	providerMessageId: string | null;
 	bodyBytes: number;
 	createdAt: string | null;
@@ -102,15 +103,25 @@ export type Attempt = {
 	providerStatus: number | null;
 	providerError: string | null;
 	message: string;
+	/** The name of the provider it went through; null for one older than provider names. */
+	providerLabel: string | null;
 };
 
 export type Facets = { apps: string[]; errorTypes: string[] };
 
+export type WindowUsage = { used: number; limit: number; resetsAt: string | null };
+
+/** One provider's usage; without a provider (name null), what a channel with none enabled holds. */
 export type ProviderStatus = {
 	channel: string;
+	id: string;
 	name: string | null;
+	label: string;
+	enabled: boolean;
 	minute: { used: number; limit: number };
-	day: { used: number; limit: number; resetsAt: string | null };
+	/** A limit of 0 is none, here and in month. */
+	day: WindowUsage;
+	month: WindowUsage;
 	pausedUntil: string | null;
 	pauseReason: string | null;
 	held: number;
@@ -121,10 +132,41 @@ export type Overview = { providers: ProviderStatus[] };
 export type ProbeChannel = {
 	channel: Channel;
 	enabled: boolean;
+	/** The id of the provider next in turn. */
 	provider: string | null;
+	/** Every enabled provider's name, next in turn first. */
+	providerLabels: string[];
 	sender: string | null;
 };
 export type ProbeOptions = { app: string; available: boolean; channels: ProbeChannel[] };
+
+export type Provider = {
+	channel: string;
+	id: string;
+	type: string;
+	label: string;
+	domain: string;
+	region: string;
+	perMinute: number;
+	/** 0 is no limit, here and in perMonth. */
+	perDay: number;
+	perMonth: number;
+	enabled: boolean;
+	/** False when its stored key can no longer be read. */
+	usable: boolean;
+};
+export type ProviderType = {
+	name: string;
+	label: string;
+	channels: string[];
+	needsCredential: boolean;
+	needsDomain: boolean;
+};
+export type Providers = {
+	providers: Provider[];
+	types: ProviderType[];
+	defaultPerMinute: number;
+};
 
 /** Why a section could not load: the API refused the request or this person, has no such record, did not answer, failed. */
 export type FailReason = 'invalid' | 'forbidden' | 'not_found' | 'unavailable' | 'error';

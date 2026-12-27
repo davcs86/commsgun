@@ -19,6 +19,7 @@ const STATUS: Record<string, number> = {
 	failed_precondition: 400,
 	permission_denied: 403,
 	not_found: 404,
+	already_exists: 409,
 	resource_exhausted: 429,
 	internal: 500,
 	unavailable: 503

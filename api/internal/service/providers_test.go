@@ -247,6 +247,36 @@ func TestDeleteProvider(t *testing.T) {
 }
 
 // TestTestTypeNeedsAllowFake: production lists and adds no fake provider.
+func TestOverviewTellsAnUnreadableCredential(t *testing.T) {
+	ctx, e := context.Background(), newEnv(t)
+	_, tk := e.signIn(t, "admin", "admin")
+	res, err := e.client.CreateProvider(ctx, as(tk, createMailgun("Mailgun")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Msg.GetProvider().GetId()
+	reasons := func() map[string]string {
+		ov, err := e.client.GetOverview(ctx, as(tk, &apiv1.GetOverviewRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, p := range ov.Msg.GetProviders() {
+			out[p.GetId()] = p.GetPauseReason()
+		}
+		return out
+	}
+	if got := reasons(); got[id] != "" {
+		t.Fatalf("a readable credential is told as %q", got[id])
+	}
+	if _, err := e.db.Writer().Exec(`UPDATE providers SET credential=x'00' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := reasons(); got[id] != "credential" || got["fake"] != "" {
+		t.Fatalf("reasons %v", got)
+	}
+}
+
 func TestTestTypeNeedsAllowFake(t *testing.T) {
 	ctx, e := context.Background(), newEnv(t)
 	_, tk := e.signIn(t, "admin", "admin")

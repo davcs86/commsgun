@@ -92,18 +92,25 @@ Moving a message to another provider after an unclear answer can deliver it twic
 
 - **A claim pins the message to its provider for 5 minutes**, written before the send, so a crash is covered.
 - **A clear "not accepted" removes that pin**: a refusal, a 429, a 5xx other than 502 and 504, or a connection that
-  never carried the request. The next provider in turn takes the message.
+  never carried the request. The next provider in turn takes the message. An older pin stays: an earlier send of the
+  same message may still have been accepted.
 - **An unclear end keeps it**: a timeout, a connection lost after the request was written, 502, 504, a 2xx without an
-  id, a shutdown mid-send. The same provider retries. Resend answers a repeat from its idempotency key.
+  id, Resend's 409 for a request still running, a shutdown mid-send. The same provider retries. Resend answers a
+  repeat from its idempotency key.
 - **After 5 minutes any provider may take it.** A rare duplicate is better than a lost sign-in code.
 
 Mailgun has no idempotency key. Every message carries a `Message-Id` made from its own id, so a repeat through Mailgun is
 the same message to a mail client that compares ids, but it may arrive twice.
 
-### Refused senders
+A provider whose send failed in a way worth a retry is out for the rest of the tick, so an outage does not use up
+every due message's attempts.
 
-`sender_not_verified` concerns one provider, so it no longer fails the message at once. The attempt is recorded, that
-provider is skipped for that message, and the next takes it. The message fails when every enabled provider refused it.
+### Refused messages
+
+A refusal concerns one provider: a sender it has not verified, or content it does not take. So it no longer fails the
+message at once. The attempt is recorded, that provider is skipped for that message, and the next takes it. The message
+fails when every enabled provider refused it. The exception is `invalid_recipient`, which no provider would accept: it
+fails the message at once.
 
 Mailgun accepts any From address, and one outside the account's domain then fails DMARC. So the adapter itself refuses a
 sender whose organisational domain (public suffix list) differs from that of the Mailgun domain.
@@ -117,10 +124,10 @@ sender whose organisational domain (public suffix list) differs from that of the
 | Answer | Meaning here |
 |---|---|
 | 2xx with an id | accepted |
-| 400 | the message fails: `invalid_recipient` when it names `to`, else `provider_rejected` |
+| 400 | `invalid_recipient` when it names `to`, else a refusal (`provider_rejected`), as is a 413 |
 | 401 | the provider pauses 10 minutes (`auth`) |
-| 402, 403, 404 | the provider pauses 10 minutes (`account`); 403 about a sandbox recipient skips it for that message |
-| 420, 429 | the provider pauses until the time the answer gives, else 1 minute |
+| 402, 403, 404, or a text "is not allowed to send" | the provider pauses 10 minutes (`account`); a text about authorized recipients (an unpaid account's) is a refusal of that message |
+| 420, 429 | the provider pauses until the time the answer gives, at most 1 hour, else 1 minute |
 | 408, 5xx, network | retry |
 
 - Status: `POST /v1/analytics/logs` filtered by message id. The older Events API is deprecated. A domain sending key may
@@ -134,6 +141,9 @@ sender whose organisational domain (public suffix list) differs from that of the
   and an entry without a name for a channel with no enabled provider, which carries `held`.
 - `Message.provider_label`, `Attempt.provider`, `Attempt.provider_label`, `ProbeChannel.provider_labels`.
 - `ExpectedProvider.name` is refused when it is no enabled provider of the channel.
+- `ProviderStatus.pause_reason` can also be `window_month`, `account`, and `credential` for a token that cannot be read.
+- Create has no idempotency key. The name is unique per channel, so a repeat after a lost answer is `label_taken`.
+- Update replaces the whole record except an empty token, which keeps the stored one. Delete erases the token at once.
 - `platform-tenant.yml`: the generated secret `credentials_key` as `CREDENTIALS_KEY`. Nothing is removed.
 
 Saving a provider clears its pause: the owner just changed what it was paused for, and a provider that still refuses
@@ -141,8 +151,12 @@ pauses itself again.
 
 ## Dashboard
 
-`/providers` lists the providers with their limits, usage and state; add, edit and delete are sheets over it. The
-overview shows usage per provider, with the month when it has a limit. A message's attempts name their provider.
+`/providers` lists the providers with their limits; add and edit are sheets over it, delete asks first, and all of it
+works without JavaScript. The overview shows usage per provider, with a bar for each of its limits. A message and its
+attempts name their provider.
+
+The overview's alert says that a channel is paused only when none of its enabled providers can send. While another one
+sends, a limit that was reached is no event; a refused key or account is told, with the provider's name.
 
 ## Non-goals
 
@@ -154,6 +168,7 @@ the import has run in production).
 
 1. The pipelines of `CLAUDE.md`, both smokes, the contract smoke and the rollback tests.
 2. Tests for each success point and for each rule under Sending and Credentials, through the real store.
-3. An end-to-end test that adds a second provider in the browser and sees consecutive probes alternate.
+3. End-to-end tests that add a second provider in the dashboard and see consecutive messages alternate, and one at its
+   limit left out.
 4. The Mailgun adapter is tested against a stand-in made from its documentation. No real Mailgun account was available:
    the first real send is the owner's check.

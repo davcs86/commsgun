@@ -236,6 +236,10 @@ func (s *Service) GetOverview(ctx context.Context, _ *connect.Request[apiv1.GetO
 			Day: window(p.Day), Month: window(p.Month), PausedUntil: tsp(p.PausedUntil), PauseReason: p.PauseReason, Held: int64(p.Held)}
 		if p.Provider != nil {
 			ps.Name, ps.Id, ps.Label, ps.Enabled = &p.Provider.Type, p.Provider.ID, p.Provider.Label, p.Provider.Enabled
+			if !rt.Pool.Usable(*p.Provider) {
+				reason := pauseCredential
+				ps.PausedUntil, ps.PauseReason = nil, &reason
+			}
 		}
 		out.Providers = append(out.Providers, ps)
 	}
