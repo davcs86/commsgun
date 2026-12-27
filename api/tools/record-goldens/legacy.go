@@ -109,7 +109,7 @@ func writeFixture(dst string, fill func(fixtureEnv) error) error {
 
 // Today's store code writes what migration 0002 added, which a legacy file must not hold.
 const (
-	addKitColumns = `CREATE TABLE providers (channel TEXT, id TEXT, turn INTEGER, enabled INTEGER);
+	addKitColumns = `CREATE TABLE providers (channel TEXT, id TEXT, turn INTEGER, enabled INTEGER, updated_at INTEGER);
 		ALTER TABLE messages ADD COLUMN pinned_until INTEGER;
 		ALTER TABLE attempts ADD COLUMN provider TEXT`
 	dropKitColumns = `ALTER TABLE attempts DROP COLUMN provider;
