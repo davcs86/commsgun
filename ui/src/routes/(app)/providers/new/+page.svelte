@@ -2,12 +2,13 @@
 	import { enhance } from '$app/forms';
 	import {
 		Button,
+		Field,
 		FormActions,
 		FormCancel,
 		FormErrorSummary,
 		FormFrame,
+		NativeSelect,
 		PageHeader,
-		RadioGroup,
 		savedAs
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
@@ -46,18 +47,19 @@
 		use:enhance={savedAs('Provider added')}
 	>
 		<FormErrorSummary {errors} />
-		<RadioGroup.Root
-			name="type"
-			legend="Provider"
-			value={chosen.value}
-			onValueChange={(value) => (picked = value)}
-		>
-			{#each choices as c (c.value)}
-				<RadioGroup.Item value={c.value} description={channelLabel(c.channel)}>
-					{c.type.label}
-				</RadioGroup.Item>
-			{/each}
-		</RadioGroup.Root>
+		<Field label="Provider" id="type">
+			{#snippet children(control)}
+				<NativeSelect
+					{...control}
+					name="type"
+					bind:value={() => chosen.value, (value) => (picked = value)}
+				>
+					{#each choices as c (c.value)}
+						<option value={c.value}>{c.type.label} · {channelLabel(c.channel)}</option>
+					{/each}
+				</NativeSelect>
+			{/snippet}
+		</Field>
 		<ProviderFields type={chosen.type} types={data.types} {values} {errors} />
 		<FormActions>
 			<Button type="submit" size="lg">{ADD_PROVIDER}</Button>

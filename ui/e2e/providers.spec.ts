@@ -107,17 +107,17 @@ test('Add provider opens a sheet, refuses what is missing, and adds the provider
 }) => {
 	const name = `Sheet ${tag()}`;
 	const sheet = await openAdd(page);
-	await sheet.getByRole('radio', { name: 'Mailgun' }).check();
+	await sheet.getByRole('combobox', { name: 'Provider' }).selectOption('Mailgun · Email');
 	await expect(sheet.getByLabel('Sending domain')).toBeVisible();
 	await sheet.getByRole('button', { name: TITLE }).click();
 	await expect(sheet.getByRole('alert')).toContainText('Check the fields with a message.');
 	await expect(sheet.getByLabel('Name')).toBeFocused();
 	for (const field of ['Name', 'API key', 'Sending domain', 'Messages a day'])
 		await expect(sheet.getByLabel(field)).toHaveAttribute('aria-invalid', 'true');
-	await expect(sheet.getByRole('radio', { name: 'Mailgun' })).toBeChecked();
+	await expect(sheet.getByRole('combobox', { name: 'Provider' })).toHaveValue('email/mailgun');
 
 	// Only a type that needs a key and a domain asks for them.
-	await sheet.getByRole('radio', { name: 'Fake' }).first().check();
+	await sheet.getByRole('combobox', { name: 'Provider' }).selectOption('Fake · Email');
 	await expect(sheet.getByLabel('Sending domain')).toHaveCount(0);
 	await expect(sheet.getByLabel('API key')).toHaveCount(0);
 	await sheet.getByLabel('Name').fill(name);
@@ -132,7 +132,7 @@ test('Add provider opens a sheet, refuses what is missing, and adds the provider
 
 test('a name that is in use is refused on its field, and the rest is kept', async ({ page }) => {
 	const sheet = await openAdd(page);
-	await sheet.getByRole('radio', { name: 'Fake' }).first().check();
+	await sheet.getByRole('combobox', { name: 'Provider' }).selectOption('Fake · Email');
 	await sheet.getByLabel('Name').fill('Fake');
 	await sheet.getByLabel('Messages a day').fill('10');
 	await sheet.getByRole('button', { name: TITLE }).click();
@@ -143,7 +143,7 @@ test('a name that is in use is refused on its field, and the rest is kept', asyn
 
 test('the API’s own refusal of a value is told on its field', async ({ page }) => {
 	const sheet = await openAdd(page);
-	await sheet.getByRole('radio', { name: 'Mailgun' }).check();
+	await sheet.getByRole('combobox', { name: 'Provider' }).selectOption('Mailgun · Email');
 	await sheet.getByLabel('Name').fill(`Mailgun ${tag()}`);
 	await sheet.getByLabel('API key').fill('not-a-real-key');
 	await sheet.getByLabel('Sending domain').fill('not a domain');
@@ -257,10 +257,10 @@ test.describe('without JavaScript', () => {
 		await page.goto('/providers');
 		await page.getByRole('main').getByRole('link', { name: TITLE }).click();
 		await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
-		await page.getByRole('radio', { name: 'Fake' }).first().check();
+		await page.getByRole('combobox', { name: 'Provider' }).selectOption('Fake · Email');
 		await page.getByRole('button', { name: TITLE }).click();
 		await expect(page.getByRole('alert')).toContainText('Check the fields with a message.');
-		await expect(page.getByRole('radio', { name: 'Fake' }).first()).toBeChecked();
+		await expect(page.getByRole('combobox', { name: 'Provider' })).toHaveValue('email/fake');
 		await page.getByLabel('Name').fill(name);
 		await page.getByLabel('Messages a day').fill('10');
 		await page.getByRole('button', { name: TITLE }).click();

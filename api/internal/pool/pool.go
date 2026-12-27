@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
@@ -26,12 +27,13 @@ type rows interface {
 // Build makes the client of a channel's provider, nil when it cannot.
 type Build func(channel model.Channel, id string, s provider.Spec) provider.Provider
 
-// Instance is an enabled provider. Client is nil while it is unusable.
+// Instance is an enabled provider as of Revision, its row's UpdatedAt. Client is nil while it is unusable.
 type Instance struct {
-	Channel model.Channel
-	ID      string
-	Limits  model.Limits
-	Client  provider.Provider
+	Channel  model.Channel
+	ID       string
+	Revision time.Time
+	Limits   model.Limits
+	Client   provider.Provider
 }
 
 type Pool struct {
@@ -50,19 +52,20 @@ type client struct {
 	p    provider.Provider
 }
 
-// New makes a pool over st. A nil build makes the real clients.
-func New(st rows, key *seal.Key, build Build, log *slog.Logger) *Pool {
-	if build == nil {
-		hc := &http.Client{Timeout: constants.HTTPClientTimeout}
-		build = func(_ model.Channel, _ string, s provider.Spec) provider.Provider {
-			for _, t := range provider.Types() {
-				if t.Name == s.Type {
-					return t.New(s, hc)
-				}
-			}
+// Clients builds the real clients. A test type has none unless allowFake: it would accept mail and deliver nothing.
+func Clients(allowFake bool) Build {
+	hc := &http.Client{Timeout: constants.HTTPClientTimeout}
+	return func(ch model.Channel, _ string, s provider.Spec) provider.Provider {
+		t, ok := provider.LookupType(s.Type, ch)
+		if !ok || t.TestOnly && !allowFake {
 			return nil
 		}
+		return t.New(s, hc)
 	}
+}
+
+// New makes a pool over st whose clients build makes.
+func New(st rows, key *seal.Key, build Build, log *slog.Logger) *Pool {
 	return &Pool{st: st, key: key, build: build, log: log, clients: map[string]client{}}
 }
 
@@ -82,7 +85,7 @@ func (p *Pool) Enabled(ctx context.Context, channel model.Channel) ([]Instance, 
 	}
 	out := make([]Instance, len(rows))
 	for i, r := range rows {
-		out[i] = Instance{Channel: channel, ID: r.ID, Limits: r.Limits, Client: p.client(r)}
+		out[i] = Instance{Channel: channel, ID: r.ID, Revision: r.UpdatedAt, Limits: r.Limits, Client: p.client(r)}
 	}
 	return out, nil
 }
@@ -103,6 +106,13 @@ func (p *Pool) Checker(ctx context.Context, channel model.Channel, id string) (p
 	}
 	sc, _ := c.(provider.StatusChecker)
 	return sc, nil
+}
+
+// Forget drops a deleted provider's client, which holds its credential.
+func (p *Pool) Forget(channel model.Channel, id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.clients, Place(channel, id))
 }
 
 // Usable reports whether r's client can be built.
@@ -126,7 +136,7 @@ func (p *Pool) client(r store.Provider) provider.Provider {
 		c.p = p.build(r.Channel, r.ID, spec)
 	}
 	if c.p == nil {
-		p.log.Error("provider unusable; save its token again", "provider", r.ID, "channel", string(r.Channel))
+		p.log.Error("provider unusable: its credential cannot be opened or its type is not available", "provider", r.ID, "channel", string(r.Channel))
 	}
 	p.clients[place] = c
 	return c.p

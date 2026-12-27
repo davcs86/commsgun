@@ -48,7 +48,7 @@ func TestProviderCRUD(t *testing.T) {
 	addProvider(t, s, "b", model.Limits{PerMinute: 1, PerDay: 1})
 
 	// An update without a credential keeps it, and ends the pause.
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "a", t0.Add(time.Hour), "auth"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "a", t0, t0.Add(time.Hour), "auth"); err != nil {
 		t.Fatal(err)
 	}
 	p.Label, p.Credential, p.Limits, p.Enabled = "Renamed", nil, model.Limits{PerMinute: 5, PerDay: 10}, false
@@ -215,6 +215,74 @@ func TestPin(t *testing.T) {
 			t.Fatalf("a claimed %+v", got)
 		}
 	})
+	t.Run("a crash late in the window restarts it", func(t *testing.T) {
+		s := newStore(t)
+		id := enqueueOne(t, s, "k", t0)
+		claimBy(t, s, t0, "a")
+		if _, err := s.RecordAttempt(ctx, t0, id, retry, t0, time.Second, time.Time{}, true); err != nil {
+			t.Fatal(err)
+		}
+		late := t0.Add(constants.PinWindow - time.Second)
+		if got := claimBy(t, s, late, "a"); len(got) != 1 || !got[0].Pinned {
+			t.Fatalf("a claimed %+v", got)
+		}
+		end := late.Add(constants.PinWindow)
+		if got := claimBy(t, s, end.Add(-time.Millisecond), "b"); len(got) != 0 {
+			t.Fatal("b took a message whose last send by a may have been accepted")
+		}
+		if due, err := s.HasDue(ctx, end, model.ChannelEmail, "b"); err != nil || !due {
+			t.Fatalf("the pin has no end (%v)", err)
+		}
+		again := claimBy(t, s, end, "a")
+		if len(again) != 1 || !again[0].Pinned {
+			t.Fatalf("a claimed %+v, want it pinned: its crashed send may have been accepted", again)
+		}
+		if _, err := s.RecordAttempt(ctx, end, id, retry, end, time.Second, time.Time{}, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := claimBy(t, s, end.Add(constants.PinWindow-time.Millisecond), "b"); len(got) != 0 {
+			t.Fatal("b took it inside the restarted window")
+		}
+	})
+	t.Run("a provider that only times out loses it when the window ends", func(t *testing.T) {
+		s := newStore(t)
+		id := enqueueOne(t, s, "k", t0)
+		for at := t0; at.Before(t0.Add(constants.PinWindow)); at = at.Add(50 * time.Second) {
+			if got := claimBy(t, s, at, "a"); len(got) != 1 {
+				t.Fatalf("a could not retry at %v", at)
+			}
+			if _, err := s.RecordAttempt(ctx, at, id, retry, at, time.Second, time.Time{}, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := claimBy(t, s, t0.Add(constants.PinWindow), "b"); len(got) != 1 {
+			t.Fatal("the retries kept it from b")
+		}
+	})
+	t.Run("a refusal after an unclear send keeps it", func(t *testing.T) {
+		s := newStore(t)
+		l := model.Limits{PerMinute: 60, PerDay: 100}
+		addProvider(t, s, "a", l)
+		addProvider(t, s, "b", l)
+		id := enqueueOne(t, s, "k", t0)
+		claimBy(t, s, t0, "a")
+		if _, err := s.RecordAttempt(ctx, t0, id, retry, t0, time.Second, time.Time{}, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := claimBy(t, s, now, "a"); len(got) != 1 {
+			t.Fatal("a could not retry it")
+		}
+		refusal := provider.SendResult{Outcome: provider.Permanent, ErrorType: model.ErrProviderRejected}
+		if moved, err := s.RecordAttempt(ctx, now, id, refusal, now, time.Second, time.Time{}, true); err != nil || !moved {
+			t.Fatalf("moved %v (%v)", moved, err)
+		}
+		if got := claimBy(t, s, now, "b"); len(got) != 0 {
+			t.Fatal("b took a message a may have sent")
+		}
+		if got := claimBy(t, s, t0.Add(constants.PinWindow), "b"); len(got) != 1 {
+			t.Fatal("b could not take it after the window")
+		}
+	})
 	t.Run("unclaim without a pin frees it", func(t *testing.T) {
 		s := newStore(t)
 		id := enqueueOne(t, s, "k", t0)
@@ -296,7 +364,7 @@ func TestMonthWindow(t *testing.T) {
 	addProvider(t, s, "a", limits)
 	reserve := func(at time.Time) (bool, time.Time, string) {
 		t.Helper()
-		ok, until, reason, err := s.ProviderReserve(ctx, at, model.ChannelEmail, "a", limits)
+		ok, until, reason, err := s.ProviderReserve(ctx, at, model.ChannelEmail, "a", t0, limits)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -338,14 +406,14 @@ func TestMonthWindow(t *testing.T) {
 func TestMonthSurvivesTheSweep(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	limits := model.Limits{PerMinute: 60, PerMonth: 1}
-	if ok, _, _, err := s.ProviderReserve(ctx, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), model.ChannelEmail, "a", limits); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), model.ChannelEmail, "a", t0, limits); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	end := time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)
 	if _, err := s.Sweep(ctx, end); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, reason, err := s.ProviderReserve(ctx, end, model.ChannelEmail, "a", limits); err != nil || ok || reason != "window_month" {
+	if ok, _, reason, err := s.ProviderReserve(ctx, end, model.ChannelEmail, "a", t0, limits); err != nil || ok || reason != "window_month" {
 		t.Fatalf("ok=%v reason=%q err=%v", ok, reason, err)
 	}
 	if _, err := s.Sweep(ctx, end.AddDate(0, 0, 3)); err != nil {
@@ -363,7 +431,7 @@ func TestBacklogAcrossProviders(t *testing.T) {
 	enqueueOne(t, s, "k", t0.Add(-time.Hour))
 	pause := func(id string) {
 		t.Helper()
-		if err := s.PauseProvider(ctx, model.ChannelEmail, id, t0.Add(time.Hour), "auth"); err != nil {
+		if err := s.PauseProvider(ctx, model.ChannelEmail, id, t0, t0.Add(time.Hour), "auth"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -395,5 +463,113 @@ func TestHoldQueued(t *testing.T) {
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM messages WHERE provider='resend' AND hold_reason IS NULL`); n != 1 {
 		t.Fatal("a release renamed the message's provider")
+	}
+}
+
+// TestFailRefused: the provider a refused message waits for can be disabled or deleted; the message then fails.
+func TestFailRefused(t *testing.T) {
+	ctx := context.Background()
+	l := model.Limits{PerMinute: 60, PerDay: 100}
+	refusal := provider.SendResult{Outcome: provider.Permanent, ErrorType: model.ErrSenderNotVerified}
+	setup := func(t *testing.T) (*Store, string) {
+		s := newStore(t)
+		addProvider(t, s, "a", l)
+		addProvider(t, s, "b", l)
+		id := enqueueOne(t, s, "refused", t0)
+		claimBy(t, s, t0, "a")
+		if moved, err := s.RecordAttempt(ctx, t0, id, refusal, t0, time.Second, time.Time{}, false); err != nil || !moved {
+			t.Fatalf("moved %v (%v)", moved, err)
+		}
+		enqueueOne(t, s, "untried", t0)
+		return s, id
+	}
+	fails := func(t *testing.T, s *Store, now time.Time, want int) {
+		t.Helper()
+		if n, err := s.FailRefused(ctx, now, model.ChannelEmail); err != nil || n != want {
+			t.Fatalf("failed %d messages, want %d (%v)", n, want, err)
+		}
+	}
+
+	t.Run("queued", func(t *testing.T) {
+		s, id := setup(t)
+		fails(t, s, t0, 0)
+		if err := s.DeleteProvider(ctx, t0, model.ChannelEmail, "b"); err != nil {
+			t.Fatal(err)
+		}
+		fails(t, s, t0, 1)
+		if n := count(t, s, `SELECT COUNT(*) FROM messages WHERE id=? AND state='failed' AND error_type='sender_not_verified'
+			AND final_at=? AND subject IS NULL AND body_text IS NULL AND attempts=1`, id, t0.UnixMilli()); n != 1 {
+			t.Fatal("the refused message did not fail as it was refused")
+		}
+		if n := count(t, s, `SELECT COUNT(*) FROM messages WHERE state='queued' AND subject IS NOT NULL`); n != 1 {
+			t.Fatal("a message nobody refused did not stay queued")
+		}
+	})
+	t.Run("left by a crashed send", func(t *testing.T) {
+		s, _ := setup(t)
+		if got := claimBy(t, s, t0, "b"); len(got) != 1 {
+			t.Fatal("b could not take it")
+		}
+		if err := s.DeleteProvider(ctx, t0, model.ChannelEmail, "b"); err != nil {
+			t.Fatal(err)
+		}
+		fails(t, s, t0, 0)
+		fails(t, s, t0.Add(constants.LeaseDuration), 1)
+	})
+	t.Run("held messages wait", func(t *testing.T) {
+		s, _ := setup(t)
+		for _, id := range []string{"a", "b"} {
+			if err := s.DeleteProvider(ctx, t0, model.ChannelEmail, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.HoldQueued(ctx, model.ChannelEmail); err != nil {
+			t.Fatal(err)
+		}
+		fails(t, s, t0, 0)
+	})
+}
+
+// TestChangedProvider: what a caller read before a change neither sends nor pauses, however quick the change was.
+func TestChangedProvider(t *testing.T) {
+	ctx := context.Background()
+	change := map[string]func(*Store, Provider) error{
+		"saved":    func(s *Store, p Provider) error { return s.UpdateProvider(ctx, t0, p) },
+		"disabled": func(s *Store, p Provider) error { p.Enabled = false; return s.UpdateProvider(ctx, t0, p) },
+		"deleted":  func(s *Store, p Provider) error { return s.DeleteProvider(ctx, t0, p.Channel, p.ID) },
+	}
+	for name, do := range change {
+		t.Run(name, func(t *testing.T) {
+			s := newStore(t)
+			p := addProvider(t, s, "a", model.Limits{PerMinute: 1, PerDay: 1})
+			for range 2 {
+				if _, _, _, err := s.ProviderReserve(ctx, t0, p.Channel, p.ID, t0, p.Limits); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p.Limits = model.Limits{PerMinute: 100, PerDay: 100}
+			if err := do(s, p); err != nil {
+				t.Fatal(err)
+			}
+			if ok, _, reason, err := s.ProviderReserve(ctx, t0, p.Channel, p.ID, t0, model.Limits{PerMinute: 1, PerDay: 1}); err != nil || ok || reason != "changed" {
+				t.Fatalf("reserved with the old settings: %v %q (%v)", ok, reason, err)
+			}
+			if err := s.PauseProvider(ctx, p.Channel, p.ID, t0, t0.Add(time.Hour), "auth"); err != nil {
+				t.Fatal(err)
+			}
+			if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses`); n != 0 {
+				t.Fatal("an answer to the old settings paused the new ones")
+			}
+			now, err := s.FindProvider(ctx, p.Channel, p.ID)
+			if name == "deleted" {
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok, _, _, err := s.ProviderReserve(ctx, t0, p.Channel, p.ID, now.UpdatedAt, now.Limits); err != nil || !ok {
+				t.Fatalf("the new settings do not send (%v)", err)
+			}
+		})
 	}
 }

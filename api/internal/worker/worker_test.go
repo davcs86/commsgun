@@ -352,7 +352,7 @@ func TestThrottledPauseFor(t *testing.T) {
 func TestExpiry(t *testing.T) {
 	e := newEnv(t, 10, 100)
 	id := e.enqueue(t, "k1", time.Hour)
-	if err := e.st.PauseProvider(context.Background(), model.ChannelEmail, "fake", nextMidnight(t0), provider.PauseDailyQuota); err != nil {
+	if err := e.st.PauseProvider(context.Background(), model.ChannelEmail, "fake", t0, nextMidnight(t0), provider.PauseDailyQuota); err != nil {
 		t.Fatal(err)
 	}
 	w := e.worker()

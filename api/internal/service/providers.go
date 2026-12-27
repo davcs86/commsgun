@@ -161,6 +161,7 @@ func (s *Service) DeleteProvider(ctx context.Context, req *connect.Request[apiv1
 	if err := rt.Store.DeleteProvider(ctx, rt.Clock.Now(), ch, id); err != nil {
 		return nil, s.fail(ctx, "delete provider", err)
 	}
+	rt.Pool.Forget(ch, id)
 	s.log.InfoContext(ctx, "provider deleted", "provider", id, "channel", string(ch))
 	return connect.NewResponse(&apiv1.DeleteProviderResponse{}), nil
 }

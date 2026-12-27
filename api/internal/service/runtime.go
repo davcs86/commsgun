@@ -68,7 +68,11 @@ func (s *Service) Open(ctx context.Context, d app.Deps, o Options) error {
 	if err := st.ClearWindowPauses(ctx); err != nil {
 		return err
 	}
-	clients := pool.New(st, key, o.Build, s.log)
+	build := o.Build
+	if build == nil {
+		build = pool.Clients(cfg.AllowFake)
+	}
+	clients := pool.New(st, key, build, s.log)
 	if err := s.importProviders(ctx, cfg, st, clients, clk.Now()); err != nil {
 		return err
 	}

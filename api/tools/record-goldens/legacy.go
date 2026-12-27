@@ -191,7 +191,7 @@ func (e fixtureEnv) enqueue(app, key string, ch model.Channel, rcpts []string, i
 // claim reserves the provider and claims the one due email message, which must be want.
 func (e fixtureEnv) claim(want string) error {
 	now := e.clk.Now()
-	ok, _, _, err := e.st.ProviderReserve(e.ctx, now, model.ChannelEmail, resendID,
+	ok, _, _, err := e.st.ProviderReserve(e.ctx, now, model.ChannelEmail, resendID, time.Time{},
 		model.Limits{PerMinute: providerPerMinute, PerDay: providerPerDay})
 	if err != nil || !ok {
 		return fmt.Errorf("provider reserve: ok=%v err=%v", ok, err)
@@ -352,7 +352,7 @@ func fillMessages(e fixtureEnv) error {
 	e.tick()
 
 	// a provider pause, as a 429 rate limit would leave
-	return e.st.PauseProvider(e.ctx, model.ChannelEmail, resendID, e.clk.Now().Add(30*time.Second), provider.PauseRateLimit)
+	return e.st.PauseProvider(e.ctx, model.ChannelEmail, resendID, time.Time{}, e.clk.Now().Add(30*time.Second), provider.PauseRateLimit)
 }
 
 const fixtureIssuer = "https://auth.legacy.example"

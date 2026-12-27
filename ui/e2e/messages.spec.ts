@@ -324,7 +324,7 @@ test('a row opens the message with its attempts, timeline and details', async ({
 	await expect(field('App')).toHaveText('app');
 	await expect(field('Sender')).toHaveText(appSender);
 	await expect(field('Source IP')).toHaveText('127.0.0.1');
-	await expect(field('Provider')).toHaveText('fake');
+	await expect(field('Provider')).toHaveText('Fake');
 	await expect(field('Provider message ID')).toHaveText(`fake-${id}`);
 	await expect(field('Attempts')).toHaveText('1');
 	await expect(field('Body size')).toHaveText(/^\d+ B$/);

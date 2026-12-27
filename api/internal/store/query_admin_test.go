@@ -446,7 +446,7 @@ func TestOverviewShowsWindowPause(t *testing.T) {
 	ctx := context.Background()
 	addProvider(t, s, "resend", model.Limits{PerMinute: 1, PerDay: 100})
 	for i, want := range []bool{true, false} {
-		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 100}); err != nil || ok != want {
+		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 100}); err != nil || ok != want {
 			t.Fatalf("reserve %d: ok=%v err=%v", i, ok, err)
 		}
 	}
@@ -471,10 +471,10 @@ func TestOverview(t *testing.T) {
 	if _, err := s.Enqueue(ctx, t0, input("app1", "k1", "b", "a@x.com", "b@x.com")); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 60, PerDay: 100}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 60, PerDay: 100}); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(time.Hour), "monthly_quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t0.Add(time.Hour), "monthly_quota"); err != nil {
 		t.Fatal(err)
 	}
 	insertRow(t, s, row{id: "h1", channel: "sms", hold: "no_provider", created: t0.Add(-2 * time.Hour)})

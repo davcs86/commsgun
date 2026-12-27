@@ -84,10 +84,10 @@ func TestSweepDropsStaleCountersAndPauses(t *testing.T) {
 	ins("minute", t0.Add(-constants.MinuteCounterMaxAge+time.Minute))
 	ins("day", t0.Add(-constants.DayCounterMaxAge-time.Minute))
 	ins("day", t0.Add(-constants.DayCounterMaxAge+time.Minute))
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(-time.Second), "quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t0.Add(-time.Second), "quota"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PauseProvider(ctx, model.ChannelSMS, "twilio", t0.Add(time.Hour), "quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelSMS, "twilio", t0, t0.Add(time.Hour), "quota"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -140,7 +140,7 @@ func TestBacklog(t *testing.T) {
 	t.Run("paused", func(t *testing.T) {
 		s := withProvider(t, 100)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
-		if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(time.Hour), "quota"); err != nil {
+		if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t0.Add(time.Hour), "quota"); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok, _ := s.Backlog(ctx, t0); ok {
@@ -164,7 +164,7 @@ func TestBacklog(t *testing.T) {
 	t.Run("window full", func(t *testing.T) {
 		s := withProvider(t, 1)
 		enqueueOne(t, s, "a", t0.Add(-time.Hour))
-		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 1000}); err != nil || !ok {
+		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 1000}); err != nil || !ok {
 			t.Fatalf("reserve: %v %v", ok, err)
 		}
 		if _, ok, _ := s.Backlog(ctx, t0); ok {

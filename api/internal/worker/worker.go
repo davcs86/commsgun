@@ -19,13 +19,14 @@ import (
 type dispatchStore interface {
 	HasDue(ctx context.Context, now time.Time, channel model.Channel, instance string) (bool, error)
 	ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, instance string) ([]store.ClaimedMessage, error)
-	ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, limits model.Limits) (bool, time.Time, string, error)
+	ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, revision time.Time, limits model.Limits) (bool, time.Time, string, error)
 	ProviderRelease(ctx context.Context, now time.Time, channel model.Channel, instance string) error
-	PauseProvider(ctx context.Context, channel model.Channel, instance string, until time.Time, reason string) error
+	PauseProvider(ctx context.Context, channel model.Channel, instance string, revision, until time.Time, reason string) error
 	RecordAttempt(ctx context.Context, now time.Time, id string, r provider.SendResult, started time.Time, backoff time.Duration, firstPoll time.Time, keepPin bool) (moved bool, err error)
 	Unclaim(ctx context.Context, now time.Time, id string, keepPin bool) error
 	ExpireDue(ctx context.Context, now time.Time) (int, error)
 	ExpireClaimed(ctx context.Context, now time.Time, id string) error
+	FailRefused(ctx context.Context, now time.Time, channel model.Channel) (int, error)
 	ReleaseHeld(ctx context.Context, channel model.Channel, instance string) (int, error)
 	HoldQueued(ctx context.Context, channel model.Channel) (int, error)
 }
@@ -128,6 +129,11 @@ func (w *Worker) channel(ctx context.Context, ch model.Channel) error {
 	if _, err := w.st.ReleaseHeld(ctx, ch, turn[0].ID); err != nil {
 		return err
 	}
+	if n, err := w.st.FailRefused(ctx, w.clk.Now(), ch); err != nil {
+		return err
+	} else if n > 0 {
+		w.log.Warn("messages failed: every enabled provider refused them", "channel", string(ch), "count", n)
+	}
 	for range constants.DispatchBatch {
 		var next []pool.Instance
 		for _, in := range turn {
@@ -158,7 +164,7 @@ func (w *Worker) dispatch(ctx context.Context, in pool.Instance) (done bool, err
 	if due, err := w.st.HasDue(ctx, now, ch, id); err != nil || !due {
 		return true, err
 	}
-	ok, _, _, err := w.st.ProviderReserve(ctx, now, ch, id, in.Limits)
+	ok, _, _, err := w.st.ProviderReserve(ctx, now, ch, id, in.Revision, in.Limits)
 	if err != nil || !ok {
 		return true, err
 	}
@@ -206,7 +212,7 @@ func (w *Worker) send(ctx context.Context, reservedAt time.Time, in pool.Instanc
 		}
 		err := errors.Join(
 			w.st.ProviderRelease(bg, reservedAt, in.Channel, in.ID),
-			w.st.PauseProvider(bg, in.Channel, in.ID, until, res.PauseReason),
+			w.st.PauseProvider(bg, in.Channel, in.ID, in.Revision, until, res.PauseReason),
 			w.st.Unclaim(bg, now, m.ID, keepPin),
 		)
 		w.log.Warn("provider throttled", "message_id", m.ID, "provider", in.ID, "reason", res.PauseReason, "until", until)

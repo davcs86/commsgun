@@ -80,6 +80,10 @@ provider may send one message: it reserves a slot in its windows, claims the old
 A provider with nothing due, no quota or a pause is out for that tick. The turn is written with the claim, so the order
 survives a restart.
 
+A provider that was saved, disabled or deleted since the tick read it is out until the next one, which reads it again.
+The slot's own transaction checks that, and an answer to the old settings no longer pauses the new ones. A send that was
+on its way when its provider was deleted ends normally.
+
 With no enabled provider a channel's queued messages are held (`no_provider`), as today; enabling or adding one
 releases them.
 
@@ -97,7 +101,9 @@ Moving a message to another provider after an unclear answer can deliver it twic
 - **An unclear end keeps it**: a timeout, a connection lost after the request was written, 502, 504, a 2xx without an
   id, Resend's 409 for a request still running, a shutdown mid-send. The same provider retries. Resend answers a
   repeat from its idempotency key.
-- **After 5 minutes any provider may take it.** A rare duplicate is better than a lost sign-in code.
+- **A retry does not extend it**, or a provider that only times out would keep the message through all its attempts. A
+  crash restarts it: the message stays with its provider for 5 minutes from the send that was cut off.
+- **After that any provider may take it.** A rare duplicate is better than a lost sign-in code.
 
 Mailgun has no idempotency key. Every message carries a `Message-Id` made from its own id, so a repeat through Mailgun is
 the same message to a mail client that compares ids, but it may arrive twice.
@@ -109,8 +115,8 @@ every due message's attempts.
 
 A refusal concerns one provider: a sender it has not verified, or content it does not take. So it no longer fails the
 message at once. The attempt is recorded, that provider is skipped for that message, and the next takes it. The message
-fails when every enabled provider refused it. The exception is `invalid_recipient`, which no provider would accept: it
-fails the message at once.
+fails when every enabled provider refused it, also when the one it waited for is disabled or deleted. The exception is
+`invalid_recipient`, which no provider would accept: it fails the message at once.
 
 Mailgun accepts any From address, and one outside the account's domain then fails DMARC. So the adapter itself refuses a
 sender whose organisational domain (public suffix list) differs from that of the Mailgun domain.

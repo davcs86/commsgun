@@ -100,27 +100,27 @@ func TestProviderReserveWindows(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
-		ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3})
+		ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3})
 		if err != nil || !ok {
 			t.Fatalf("reserve %d: ok=%v err=%v", i, ok, err)
 		}
 	}
-	ok, until, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3})
+	ok, until, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3})
 	if err != nil || ok || reason != "window_minute" || !until.Equal(t0.Truncate(time.Minute).Add(time.Minute)) {
 		t.Fatalf("minute full: ok=%v until=%v reason=%q err=%v", ok, until, reason, err)
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND reason='window_minute' AND until=?`, until.UnixMilli()); n != 1 {
 		t.Fatalf("minute pause row = %d, want 1", n)
 	}
-	if ok, _, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3}); err != nil || ok || reason != "pause:window_minute" {
+	if ok, _, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3}); err != nil || ok || reason != "pause:window_minute" {
 		t.Fatalf("while paused: ok=%v reason=%q err=%v", ok, reason, err)
 	}
 	next := t0.Truncate(time.Minute).Add(time.Minute)
-	if ok, _, _, err := s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3}); err != nil || !ok {
 		t.Fatalf("next minute: ok=%v err=%v", ok, err)
 	}
 	midnight := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
-	ok, until, reason, err = s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3})
+	ok, until, reason, err = s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3})
 	if err != nil || ok || reason != "window_day" || !until.Equal(midnight) {
 		t.Fatalf("day full: ok=%v until=%v reason=%q err=%v", ok, until, reason, err)
 	}
@@ -133,7 +133,7 @@ func TestProviderReserveWindows(t *testing.T) {
 	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses`); n != 0 {
 		t.Fatalf("window pause kept after release: %d", n)
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", model.Limits{PerMinute: 2, PerDay: 3}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, next, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 2, PerDay: 3}); err != nil || !ok {
 		t.Fatalf("after release: ok=%v err=%v", ok, err)
 	}
 }
@@ -141,7 +141,7 @@ func TestProviderReserveWindows(t *testing.T) {
 func TestProviderReleaseKeepsProviderPause(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(time.Hour), "auth"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t0.Add(time.Hour), "auth"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ProviderRelease(ctx, t0, model.ChannelEmail, "resend"); err != nil {
@@ -156,11 +156,11 @@ func TestClearWindowPausesKeepsProviderPauses(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	for _, want := range []bool{true, false} {
-		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 10}); err != nil || ok != want {
+		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 10}); err != nil || ok != want {
 			t.Fatalf("reserve: ok=%v err=%v, want %v", ok, err, want)
 		}
 	}
-	if err := s.PauseProvider(ctx, model.ChannelSMS, "fake", t0.Add(time.Hour), "daily_quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelSMS, "fake", t0, t0.Add(time.Hour), "daily_quota"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ClearWindowPauses(ctx); err != nil {
@@ -178,17 +178,17 @@ func TestProviderReservePause(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	until := t0.Add(time.Hour)
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", until, "daily_quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, until, "daily_quota"); err != nil {
 		t.Fatal(err)
 	}
-	ok, got, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", model.Limits{PerMinute: 10, PerDay: 10})
+	ok, got, reason, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 10, PerDay: 10})
 	if err != nil || ok || reason != "pause:daily_quota" || !got.Equal(until) {
 		t.Fatalf("paused: ok=%v until=%v reason=%q err=%v", ok, got, reason, err)
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM rate_counters`); n != 0 {
 		t.Fatalf("counters written while paused: %d", n)
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, until, model.ChannelEmail, "resend", model.Limits{PerMinute: 10, PerDay: 10}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, until, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 10, PerDay: 10}); err != nil || !ok {
 		t.Fatalf("pause over: ok=%v err=%v", ok, err)
 	}
 }
@@ -412,16 +412,16 @@ func TestChannelsDoNotMix(t *testing.T) {
 			t.Fatalf("%s pass claimed %+v err %v", ch, got, err)
 		}
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "fake", model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "fake", t0, model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
 		t.Fatalf("email reserve ok=%v err=%v", ok, err)
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelSMS, "fake", model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelSMS, "fake", t0, model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
 		t.Fatalf("sms reserve blocked by email counters: ok=%v err=%v", ok, err)
 	}
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "fake", t0.Add(time.Hour), "rate_limit"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "fake", t0, t0.Add(time.Hour), "rate_limit"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, reason, err := s.ProviderReserve(ctx, t0.Add(2*time.Minute), model.ChannelSMS, "fake", model.Limits{PerMinute: 1, PerDay: 10}); err != nil || reason != "" {
+	if _, _, reason, err := s.ProviderReserve(ctx, t0.Add(2*time.Minute), model.ChannelSMS, "fake", t0, model.Limits{PerMinute: 1, PerDay: 10}); err != nil || reason != "" {
 		t.Fatalf("sms paused by email pause: reason=%q err=%v", reason, err)
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM rate_counters WHERE scope IN ('provider:email:fake','provider:sms:fake') AND window_kind='day'`); n != 2 {
@@ -487,10 +487,10 @@ func TestPauseUpsertOverwrites(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	t1, t2 := t0.Add(time.Hour), t0.Add(2*time.Hour)
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t1, "auth"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t1, "auth"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t2, "rate_limit"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t2, "rate_limit"); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND until=? AND reason='rate_limit'`, t2.UnixMilli()); n != 1 ||
@@ -498,10 +498,10 @@ func TestPauseUpsertOverwrites(t *testing.T) {
 		t.Fatal("second pause did not overwrite the first")
 	}
 	after := t2.Add(time.Second)
-	if ok, _, _, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 10}); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 10}); err != nil || !ok {
 		t.Fatalf("after pause: ok=%v err=%v", ok, err)
 	}
-	if ok, _, reason, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", model.Limits{PerMinute: 1, PerDay: 10}); err != nil || ok || reason != "window_minute" {
+	if ok, _, reason, err := s.ProviderReserve(ctx, after, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 10}); err != nil || ok || reason != "window_minute" {
 		t.Fatalf("minute full: ok=%v reason=%q err=%v", ok, reason, err)
 	}
 	if n := count(t, s, `SELECT COUNT(*) FROM provider_pauses WHERE provider='provider:email:resend' AND reason='window_minute'`); n != 1 ||

@@ -356,7 +356,7 @@ func (s realStore) submit(t *testing.T, now time.Time, raw []byte) (enqueue.Outc
 func TestSendWindowExpiresBodies(t *testing.T) {
 	s := openStore(t)
 	ctx := context.Background()
-	if err := s.st.PauseProvider(ctx, model.ChannelEmail, "fake", t0.Add(2*time.Hour), "test"); err != nil {
+	if err := s.st.PauseProvider(ctx, model.ChannelEmail, "fake", t0, t0.Add(2*time.Hour), "test"); err != nil {
 		t.Fatal(err)
 	}
 	out, rep := s.submit(t, t0, msg("Your code is 123456", base()...))

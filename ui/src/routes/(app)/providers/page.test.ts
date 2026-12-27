@@ -217,10 +217,12 @@ describe('Add provider', () => {
 	it('without JavaScript shows the fields of every type, and says which are whose', () => {
 		const body = html(AddPage, { data: { types: providerTypes, defaultPerMinute: 60 }, form: null });
 		const inputs = elements(body, 'input');
-		expect(inputs.filter((i) => i.name === 'type').map((i) => i.value)).toEqual(
+		const options = elements(body, 'option');
+		expect(options.map((o) => o.value)).toEqual(
 			['email/resend', 'email/mailgun', 'email/fake', 'sms/fake']
 		);
-		expect(inputs.find((i) => 'checked' in i && i.name === 'type')?.value).toBe('email/resend');
+		expect(options.filter((o) => 'selected' in o).map((o) => o.value)).toEqual(['email/resend']);
+		expect(textOf(body)).toContain('Mailgun · Email');
 		expect(inputs).toContainEqual(expect.objectContaining({ name: 'per_minute', value: '60' }));
 		expect(inputs).toContainEqual(expect.objectContaining({ name: 'credential', type: 'password' }));
 		expect(textOf(body)).toContain('Only for Mailgun');
@@ -231,7 +233,8 @@ describe('Add provider', () => {
 		const { data: form } = await create({ ...FORM, label: '' });
 		const body = html(AddPage, { data: { types: providerTypes, defaultPerMinute: 60 }, form });
 		const inputs = elements(body, 'input');
-		expect(inputs.find((i) => 'checked' in i && i.name === 'type')?.value).toBe('email/mailgun');
+		const picked = elements(body, 'option').filter((o) => 'selected' in o);
+		expect(picked.map((o) => o.value)).toEqual(['email/mailgun']);
 		expect(inputs.find((i) => i.name === 'domain')?.value).toBe('mg.example.com');
 		expect(inputs.find((i) => i.name === 'credential')?.value ?? '').toBe('');
 		expect(textOf(body)).toContain('Check the fields with a message. Enter a name');

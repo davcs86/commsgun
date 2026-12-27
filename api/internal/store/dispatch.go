@@ -27,12 +27,14 @@ type ClaimedMessage struct {
 	Pinned bool
 }
 
-// takeable are the messages a provider may take: neither pinned to another one nor already refused by it.
-const takeable = `channel=? AND (provider=? OR pinned_until IS NULL OR pinned_until<=?)
+// takeable are the messages a provider may take: neither pinned to another one nor already refused by it. A lapsed
+// lease is a send whose end is unknown: it holds the message for PinWindow from that send, whatever its pin says.
+const takeable = `channel=? AND (provider=? OR ((pinned_until IS NULL OR pinned_until<=?) AND (state<>? OR locked_until<=?)))
 	AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.message_id=messages.id AND a.provider=? AND a.outcome=?)`
 
 func takeableArgs(nowMS int64, channel model.Channel, instance string) []any {
-	return []any{channel, instance, nowMS, instance, model.OutcomePermanent}
+	const pastLease = constants.PinWindow - constants.LeaseDuration
+	return []any{channel, instance, nowMS, model.StateSending, nowMS - pastLease.Milliseconds(), instance, model.OutcomePermanent}
 }
 
 const dueWhere = `((state=? AND hold_reason IS NULL AND next_attempt_at<=? AND (locked_until IS NULL OR locked_until<=?))
@@ -51,7 +53,8 @@ func (s *Store) HasDue(ctx context.Context, now time.Time, channel model.Channel
 }
 
 // ClaimDue leases up to limit due messages the provider may take, oldest next_attempt_at first, and gives it the last
-// turn. It pins each to the provider before the send, so a crash cannot hand an unclear send to another provider.
+// turn. It pins each to the provider before the send, so a crash cannot hand an unclear send to another provider. A
+// retry does not extend the pin, or a provider that only times out would keep the message through all its attempts.
 func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel model.Channel, instance string) (out []ClaimedMessage, err error) {
 	if limit <= 0 {
 		return nil, nil
@@ -69,8 +72,8 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel 
 	}()
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, provider IS ? AND COALESCE(pinned_until>?, 0) FROM messages WHERE `+dueWhere+` ORDER BY next_attempt_at, rowid LIMIT ?`,
-		append(append([]any{instance, nowMS}, dueArgs(nowMS, channel, instance)...), limit)...)
+		`SELECT id, provider IS ? AND (state=? OR COALESCE(pinned_until>?, 0)) FROM messages WHERE `+dueWhere+` ORDER BY next_attempt_at, rowid LIMIT ?`,
+		append(append([]any{instance, model.StateSending, nowMS}, dueArgs(nowMS, channel, instance)...), limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -97,8 +100,8 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel 
 		var m ClaimedMessage
 		if m, err = scanClaimed(tx.QueryRowContext(ctx,
 			`UPDATE messages SET state=?, locked_until=?, updated_at=?, provider=?,
-			 pinned_until=CASE WHEN ? THEN pinned_until ELSE ? END WHERE id=? RETURNING `+messageCols,
-			model.StateSending, lease, nowMS, instance, d.pinned, pin, d.id)); err != nil {
+			 pinned_until=CASE WHEN ? AND state=? THEN pinned_until ELSE ? END WHERE id=? RETURNING `+messageCols,
+			model.StateSending, lease, nowMS, instance, d.pinned, model.StateQueued, pin, d.id)); err != nil {
 			return nil, err
 		}
 		m.Pinned = d.pinned
@@ -116,9 +119,13 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int, channel 
 	return out, nil
 }
 
-// ProviderReserve takes one slot in the provider's minute, day and month windows unless paused or full;
-// a full window is recorded as a pause until it turns over.
-func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, limits model.Limits) (ok bool, until time.Time, reason string, err error) {
+// changedSince matches a provider that was saved, disabled or deleted after the caller read it: revision is the
+// UpdatedAt it read, and with it the limits and the credential it holds.
+const changedSince = `EXISTS (SELECT 1 FROM providers WHERE channel=? AND id=? AND updated_at<>?)`
+
+// ProviderReserve takes one slot in the provider's minute, day and month windows unless it is paused, full or changed
+// since revision; a full window is recorded as a pause until it turns over.
+func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel model.Channel, instance string, revision time.Time, limits model.Limits) (ok bool, until time.Time, reason string, err error) {
 	scope := providerScope(channel, instance)
 	now = now.UTC()
 	tx, err := s.w.BeginTx(ctx, nil)
@@ -131,6 +138,14 @@ func (s *Store) ProviderReserve(ctx context.Context, now time.Time, channel mode
 			err = translate(err)
 		}
 	}()
+
+	var changed bool
+	if err = tx.QueryRowContext(ctx, `SELECT `+changedSince, channel, instance, revision.UnixMilli()).Scan(&changed); err != nil {
+		return false, until, "", err
+	}
+	if changed {
+		return false, until, "changed", tx.Commit()
+	}
 
 	var pauseUntil int64
 	var pauseReason string
@@ -200,17 +215,29 @@ func windowPauses() []any {
 	return []any{windowPauseReason(windowMinute), windowPauseReason(windowDay), windowPauseReason(windowMonth)}
 }
 
-func (s *Store) PauseProvider(ctx context.Context, channel model.Channel, instance string, until time.Time, reason string) error {
-	return translate(upsertPause(ctx, s.w, providerScope(channel, instance), until, reason))
+// PauseProvider pauses a provider for what it answered, unless it changed since revision: the answer was to its old
+// settings.
+func (s *Store) PauseProvider(ctx context.Context, channel model.Channel, instance string, revision, until time.Time, reason string) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return translate(err)
+	}
+	defer tx.Rollback()
+	var changed bool
+	if err := tx.QueryRowContext(ctx, `SELECT `+changedSince, channel, instance, revision.UnixMilli()).Scan(&changed); err != nil {
+		return translate(err)
+	}
+	if !changed {
+		if err := upsertPause(ctx, tx, providerScope(channel, instance), until, reason); err != nil {
+			return translate(err)
+		}
+	}
+	return translate(tx.Commit())
 }
 
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// upsertPause writes the one pause row of scope; ex is the caller's tx or the writer.
-func upsertPause(ctx context.Context, ex execer, scope string, until time.Time, reason string) error {
-	_, err := ex.ExecContext(ctx,
+// upsertPause writes the one pause row of scope.
+func upsertPause(ctx context.Context, tx *sql.Tx, scope string, until time.Time, reason string) error {
+	_, err := tx.ExecContext(ctx,
 		`INSERT INTO provider_pauses(provider, until, reason) VALUES (?,?,?)
 		 ON CONFLICT(provider) DO UPDATE SET until=excluded.until, reason=excluded.reason`,
 		scope, until.UnixMilli(), reason)
@@ -218,7 +245,7 @@ func upsertPause(ctx context.Context, ex execer, scope string, until time.Time, 
 }
 
 // RecordAttempt writes r and its transition; the row must be in state sending. keepPin leaves a retry to its provider
-// until the pin ends. moved: its provider refused the message, which is due at once for one that has not.
+// until the pin ends. moved: its provider refused the message, which is due for one that has not, after any older pin.
 func (s *Store) RecordAttempt(ctx context.Context, now time.Time, id string, r provider.SendResult, started time.Time, backoff time.Duration, firstPoll time.Time, keepPin bool) (moved bool, err error) {
 	nowMS := now.UTC().UnixMilli()
 	tx, err := s.w.BeginTx(ctx, nil)
@@ -282,7 +309,7 @@ func (s *Store) RecordAttempt(ctx context.Context, now time.Time, id string, r p
 			}
 		}
 		if moved {
-			err = requeue(now, false)
+			err = requeue(now, keepPin)
 		} else {
 			err = failTx(ctx, tx, id, n, r.ErrorType, nowMS)
 		}
@@ -314,6 +341,26 @@ func anotherProvider(ctx context.Context, tx *sql.Tx, id string, channel model.C
 		AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.message_id=? AND a.provider=p.id AND a.outcome=?))`,
 		channel, instance, id, model.OutcomePermanent).Scan(&ok)
 	return ok, err
+}
+
+// FailRefused fails the waiting messages of channel that every enabled provider has refused, with the last refusal's
+// error type: the provider that had not refused them was disabled or deleted. The channel must have an enabled one.
+func (s *Store) FailRefused(ctx context.Context, now time.Time, channel model.Channel) (int, error) {
+	nowMS := now.UTC().UnixMilli()
+	res, err := s.w.ExecContext(ctx,
+		`UPDATE messages SET state=?, final_at=?, locked_until=NULL, updated_at=?, `+clearBodies+`,
+		 error_type=(SELECT a.error_type FROM attempts a WHERE a.message_id=messages.id AND a.outcome=? ORDER BY a.n DESC LIMIT 1)
+		 WHERE ((state=? AND hold_reason IS NULL) OR (state=? AND locked_until<=?)) AND channel=? AND attempts>0
+		 AND EXISTS (SELECT 1 FROM attempts a WHERE a.message_id=messages.id AND a.outcome=?)
+		 AND NOT EXISTS (SELECT 1 FROM providers p WHERE p.deleted_at IS NULL AND p.enabled=1 AND p.channel=messages.channel
+			AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.message_id=messages.id AND a.provider=p.id AND a.outcome=?))`,
+		model.StateFailed, nowMS, nowMS, model.OutcomePermanent, model.StateQueued, model.StateSending, nowMS, channel,
+		model.OutcomePermanent, model.OutcomePermanent)
+	if err != nil {
+		return 0, translate(err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), translate(err)
 }
 
 func failTx(ctx context.Context, tx *sql.Tx, id string, n int, et model.ErrorType, nowMS int64) error {

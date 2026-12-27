@@ -172,6 +172,15 @@ func TestProviderRefusals(t *testing.T) {
 	}
 }
 
+func (e *env) revision(t *testing.T, id string) time.Time {
+	t.Helper()
+	p, err := e.rt.Store.FindProvider(context.Background(), "email", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.UpdatedAt
+}
+
 func TestUpdateProvider(t *testing.T) {
 	ctx, e := context.Background(), newEnv(t)
 	_, tk := e.signIn(t, "admin", "admin")
@@ -191,7 +200,7 @@ func TestUpdateProvider(t *testing.T) {
 		}
 		return res.Msg.GetProvider()
 	}
-	if err := e.rt.Store.PauseProvider(ctx, "email", id, now.Add(time.Hour), "auth"); err != nil {
+	if err := e.rt.Store.PauseProvider(ctx, "email", id, e.revision(t, id), now.Add(time.Hour), "auth"); err != nil {
 		t.Fatal(err)
 	}
 	if p := update("", false); p.GetLabel() != "Two" || p.GetPerDay() != 0 || p.GetEnabled() || !p.GetUsable() {
@@ -200,7 +209,7 @@ func TestUpdateProvider(t *testing.T) {
 	if string(e.sealed(t, id)) != first {
 		t.Fatal("an empty credential replaced the stored one")
 	}
-	if ok, _, _, err := e.rt.Store.ProviderReserve(ctx, now, "email", id, model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
+	if ok, _, _, err := e.rt.Store.ProviderReserve(ctx, now, "email", id, e.revision(t, id), model.Limits{PerMinute: 1, PerDay: 1}); err != nil || !ok {
 		t.Fatalf("the pause outlived the change (%v)", err)
 	}
 	update(token2, true)

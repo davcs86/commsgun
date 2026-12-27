@@ -231,3 +231,67 @@ func TestShutdownKeepsAnUnsureSendsSlotAndPin(t *testing.T) {
 		t.Fatalf("%d slots, want the one it may have used", n)
 	}
 }
+
+// during is a client whose send runs do first, as a change saved while the tick waits for an answer.
+type during struct {
+	provider.Provider
+	do func()
+}
+
+func (d during) Send(ctx context.Context, m model.Message, b provider.Body) provider.SendResult {
+	d.do()
+	return d.Provider.Send(ctx, m, b)
+}
+
+// TestProviderChangedDuringTheTick: a limit raised while another send is on its way is not met by the old one's pause.
+func TestProviderChangedDuringTheTick(t *testing.T) {
+	ctx := context.Background()
+	e, fa, fb, _ := pair(t, plenty(), model.Limits{PerMinute: 100, PerMonth: 1})
+	e.enqueueN(t, 0, 2)
+	w := e.workerWith(clients{{email, "fake"}: fa, {email, "b"}: fb})
+	e.tick(t, w)
+	if len(fb.Sent()) != 1 {
+		t.Fatal("b did not use its month")
+	}
+	raise := during{fa, func() {
+		p, err := e.st.FindProvider(ctx, email, "b")
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Limits.PerMonth, p.Credential = 10, nil
+		if err := e.st.UpdateProvider(ctx, e.clk.Now(), p); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	w = e.workerWith(clients{{email, "fake"}: raise, {email, "b"}: fb})
+	e.enqueueN(t, 2, 2)
+	e.tick(t, w)
+	if n := e.count(t, `SELECT COUNT(*) FROM provider_pauses`); n != 0 {
+		t.Fatal("b is paused for a limit it no longer has")
+	}
+	before := len(fb.Sent())
+	e.enqueueN(t, 4, 2)
+	e.tick(t, e.workerWith(clients{{email, "fake"}: fa, {email, "b"}: fb}))
+	if len(fb.Sent()) != before+1 {
+		t.Fatal("b does not send with its new limit")
+	}
+}
+
+// TestRefusedMessageFailsOnceNobodyIsLeft: it would otherwise wait for its deadline unseen.
+func TestRefusedMessageFailsOnceNobodyIsLeft(t *testing.T) {
+	e, a, _, w := pair(t, plenty(), plenty())
+	if err := e.st.PauseProvider(context.Background(), email, "b", t0, e.clk.Now().Add(time.Hour), provider.PauseAuth); err != nil {
+		t.Fatal(err)
+	}
+	a.Script(provider.SendResult{Outcome: provider.Permanent, ErrorType: model.ErrSenderNotVerified})
+	id := e.enqueueN(t, 0, 1)[0]
+	e.tick(t, w)
+	if n := e.count(t, `SELECT COUNT(*) FROM messages WHERE id=? AND state='queued'`, id); n != 1 {
+		t.Fatal("the message does not wait for b")
+	}
+	e.remove(t, email, "b")
+	e.tick(t, w)
+	if n := e.count(t, `SELECT COUNT(*) FROM messages WHERE id=? AND state='failed' AND error_type='sender_not_verified'`, id); n != 1 {
+		t.Fatal("the message still waits")
+	}
+}

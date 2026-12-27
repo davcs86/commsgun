@@ -114,25 +114,25 @@ func (s *Store) CreateProvider(ctx context.Context, now time.Time, p Provider) e
 // any pause: a provider that still refuses is paused again by its next answer.
 func (s *Store) UpdateProvider(ctx context.Context, now time.Time, p Provider) error {
 	return s.changeProvider(ctx, p.Channel, p.ID, `label=?, domain=?, region=?, credential=COALESCE(?, credential),
-		per_minute=?, per_day=?, per_month=?, enabled=?, updated_at=?`,
+		per_minute=?, per_day=?, per_month=?, enabled=?`, now,
 		p.Label, p.Domain, p.Region, nullIfNone(p.Credential), p.Limits.PerMinute, nullIfZero(p.Limits.PerDay),
-		nullIfZero(p.Limits.PerMonth), p.Enabled, now.UTC().UnixMilli())
+		nullIfZero(p.Limits.PerMonth), p.Enabled)
 }
 
 // DeleteProvider erases the credential and keeps the row, so old messages keep the label and the id is not used again.
 func (s *Store) DeleteProvider(ctx context.Context, now time.Time, channel model.Channel, id string) error {
-	ms := now.UTC().UnixMilli()
-	return s.changeProvider(ctx, channel, id, `credential=NULL, enabled=0, updated_at=?, deleted_at=?`, ms, ms)
+	return s.changeProvider(ctx, channel, id, `credential=NULL, enabled=0, deleted_at=?`, now, now.UTC().UnixMilli())
 }
 
-func (s *Store) changeProvider(ctx context.Context, channel model.Channel, id, set string, args ...any) error {
+// changeProvider always moves updated_at on, also twice in a millisecond: it is the row's revision (changedSince).
+func (s *Store) changeProvider(ctx context.Context, channel model.Channel, id, set string, now time.Time, args ...any) error {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return translate(err)
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE providers SET `+set+` WHERE deleted_at IS NULL AND channel=? AND id=?`,
-		append(args, channel, id)...)
+	res, err := tx.ExecContext(ctx, `UPDATE providers SET `+set+`, updated_at=MAX(?, updated_at+1)
+		WHERE deleted_at IS NULL AND channel=? AND id=?`, append(args, now.UTC().UnixMilli(), channel, id)...)
 	if err != nil {
 		return labelTaken(err)
 	}

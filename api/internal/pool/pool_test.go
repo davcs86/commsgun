@@ -98,7 +98,7 @@ func TestEnabledBuildsEachClientOnce(t *testing.T) {
 
 func TestSameIDOnTwoChannels(t *testing.T) {
 	e := newEnv(t)
-	p := e.pool(t, secret, nil)
+	p := e.pool(t, secret, Clients(true))
 	for _, ch := range model.Channels() {
 		e.add(t, p, ch, "fake", "fake", "")
 	}
@@ -110,7 +110,7 @@ func TestSameIDOnTwoChannels(t *testing.T) {
 
 func TestRealClients(t *testing.T) {
 	e := newEnv(t)
-	p := e.pool(t, secret, nil)
+	p := e.pool(t, secret, Clients(false))
 	e.add(t, p, model.ChannelEmail, "a", "resend", "k")
 	e.add(t, p, model.ChannelEmail, "b", "mailgun", "k")
 	in := e.enabled(t, p, model.ChannelEmail)
@@ -124,10 +124,10 @@ func TestRealClients(t *testing.T) {
 
 func TestUnusable(t *testing.T) {
 	ctx, e := context.Background(), newEnv(t)
-	p := e.pool(t, secret, nil)
+	p := e.pool(t, secret, Clients(false))
 	e.add(t, p, model.ChannelEmail, "a", "resend", "token-secret")
 	e.add(t, p, model.ChannelEmail, "b", "gone", "")
-	other := e.pool(t, secret+"x", nil)
+	other := e.pool(t, secret+"x", Clients(false))
 	for range 3 {
 		in := e.enabled(t, other, model.ChannelEmail)
 		if len(in) != 2 || in[0].Client != nil || in[1].Client != nil {
@@ -161,5 +161,33 @@ func TestCheckerNone(t *testing.T) {
 		if c, err := p.Checker(ctx, model.ChannelEmail, id); c != nil || err != nil {
 			t.Fatalf("%s: checker %v (%v)", id, c, err)
 		}
+	}
+}
+
+// TestFakeLeftInTheDatabase: a test provider's row sends nothing, silently or not, where test providers are off.
+func TestFakeLeftInTheDatabase(t *testing.T) {
+	for allowed, name := range map[bool]string{false: "production", true: "tests"} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			p := e.pool(t, secret, Clients(allowed))
+			row := e.add(t, p, model.ChannelEmail, "fake", "fake", "")
+			if in := e.enabled(t, p, model.ChannelEmail); len(in) != 1 || (in[0].Client != nil) != allowed || p.Usable(row) != allowed {
+				t.Fatalf("%+v", in)
+			}
+		})
+	}
+}
+
+func TestForgetDropsTheClient(t *testing.T) {
+	e := newEnv(t)
+	p := e.pool(t, secret, Clients(false))
+	e.add(t, p, model.ChannelEmail, "a", "resend", "k")
+	e.enabled(t, p, model.ChannelEmail)
+	if len(p.clients) != 1 {
+		t.Fatalf("%d clients, want 1", len(p.clients))
+	}
+	p.Forget(model.ChannelEmail, "a")
+	if len(p.clients) != 0 {
+		t.Fatal("the deleted provider's client, and its token, stayed")
 	}
 }
