@@ -18,6 +18,7 @@ import (
 	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/store"
+	"github.com/davcs86/commsgun/api/internal/store/storetest"
 )
 
 const (
@@ -34,14 +35,6 @@ func testApp() *config.App {
 		Channels: map[model.Channel]config.ChannelCfg{
 			model.ChannelEmail: {PerMinute: 100, PerDay: 1000, Senders: []config.Sender{snd}, DefaultSender: &snd},
 		}}
-}
-
-func testConfig() *config.Config {
-	a := testApp()
-	return &config.Config{
-		Apps:      map[string]config.App{a.ID: *a},
-		Providers: map[model.Channel]*config.ProviderCfg{model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 10, PerDay: 100}},
-	}
 }
 
 // msg joins header lines and a body with CRLF.
@@ -326,11 +319,11 @@ type realStore struct {
 func openStore(t *testing.T) realStore {
 	t.Helper()
 	dir := t.TempDir()
-	st, err := store.Open(dir)
-	if err != nil {
+	st := store.New(storetest.DBAt(t, dir))
+	if err := st.CreateProvider(context.Background(), t0, store.Provider{Channel: model.ChannelEmail, ID: "fake", Type: "fake",
+		Label: "Fake", Limits: model.Limits{PerMinute: 100, PerDay: 1000}, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
 	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "commsgun.db")+"?mode=ro")
 	if err != nil {
 		t.Fatal(err)
@@ -355,7 +348,7 @@ func (s realStore) submit(t *testing.T, now time.Time, raw []byte) (enqueue.Outc
 	if rej != nil {
 		t.Fatalf("refused: %+v", *rej)
 	}
-	out, f := enqueue.SubmitWindowed(context.Background(), testConfig(), s.st, now, app, Namespace, key, body, "10.0.0.2", app.SendWindow)
+	out, f := enqueue.SubmitWindowed(context.Background(), s.st, now, app, Namespace, key, body, "10.0.0.2", app.SendWindow)
 	return out, ReplyFor(f)
 }
 
@@ -363,7 +356,7 @@ func (s realStore) submit(t *testing.T, now time.Time, raw []byte) (enqueue.Outc
 func TestSendWindowExpiresBodies(t *testing.T) {
 	s := openStore(t)
 	ctx := context.Background()
-	if err := s.st.PauseProvider(ctx, model.ChannelEmail, "fake", t0.Add(2*time.Hour), "test"); err != nil {
+	if err := s.st.PauseProvider(ctx, model.ChannelEmail, "fake", t0, t0.Add(2*time.Hour), "test"); err != nil {
 		t.Fatal(err)
 	}
 	out, rep := s.submit(t, t0, msg("Your code is 123456", base()...))
@@ -438,7 +431,7 @@ func TestReplyForCodesAreProducedByEnqueue(t *testing.T) {
 			s := openStore(t)
 			var f *enqueue.Failure
 			for _, b := range bodies {
-				_, f = enqueue.SubmitWindowed(context.Background(), testConfig(), s.st, t0, testApp(), Namespace, "k1", []byte(b), "10.0.0.2", time.Hour)
+				_, f = enqueue.SubmitWindowed(context.Background(), s.st, t0, testApp(), Namespace, "k1", []byte(b), "10.0.0.2", time.Hour)
 			}
 			if f == nil || f.Code != code {
 				t.Fatalf("%s: enqueue returned %+v", code, f)

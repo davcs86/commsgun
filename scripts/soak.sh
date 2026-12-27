@@ -106,7 +106,7 @@ TOKEN="$(secret)"
 (
   umask 077
   printf '%s\n' "INTERNAL_API_TOKEN=${TOKEN}" "AUDIT_KEY=$(secret)" "SERVICE_KEYS=${KEYS}" "RESEND_API_KEY=re_$(secret)" \
-    "LDAP_BIND_PASSWORD=$(secret)" >"${WORK}/secrets.env"
+    "CREDENTIALS_KEY=$(secret)" "LDAP_BIND_PASSWORD=$(secret)" >"${WORK}/secrets.env"
   printf '%s\n' "INTERNAL_API_TOKEN=${TOKEN}" "SERVICE_KEYS=${KEYS}" "COMMSGUN_CONFIG=${CONFIG_JSON}" \
     "OIDC_ISSUER=${ISSUER}" >"${WORK}/client.env"
 )

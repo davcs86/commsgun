@@ -15,6 +15,7 @@ import (
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
+	"github.com/davcs86/commsgun/api/internal/model"
 	"github.com/davcs86/commsgun/api/internal/store"
 )
 
@@ -50,6 +51,8 @@ var keyPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
 type Enqueuer interface {
 	Enqueue(ctx context.Context, now time.Time, in store.EnqueueInput) (store.EnqueueResult, error)
 	LookupRequest(ctx context.Context, app, idempotencyKey string) (hash [32]byte, res store.EnqueueResult, found bool, err error)
+	// NextProvider is "" when channel has no enabled provider.
+	NextProvider(ctx context.Context, channel model.Channel) (string, error)
 }
 
 type handler struct {
@@ -121,7 +124,7 @@ func (h *handler) serve(w *statusWriter, r *http.Request, now time.Time, info *l
 	}
 	info.app = app.ID
 
-	out, fail := Submit(r.Context(), h.cfg, h.st, now, app, r.Header.Get(HeaderIdempotencyKey), body, SourceIP(r))
+	out, fail := Submit(r.Context(), h.st, now, app, r.Header.Get(HeaderIdempotencyKey), body, SourceIP(r))
 	info.channel, info.recipients, info.requestID = string(out.Channel), out.Recipients, out.Result.RequestID
 	if fail != nil {
 		if fail.Status == http.StatusInternalServerError {

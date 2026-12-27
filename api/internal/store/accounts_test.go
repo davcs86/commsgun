@@ -15,6 +15,17 @@ import (
 
 const testHash = "$argon2id$v=19$m=64,t=1,p=1$c2FsdA$a2V5"
 
+// newLegacyStore has the schema before the kit's, whose account tables only the importer's tests still fill.
+func newLegacyStore(t *testing.T) *Store {
+	t.Helper()
+	s, err := OpenMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
 func tok(s string) [32]byte { return sha256.Sum256([]byte(s)) }
 
 func addUser(t *testing.T, s *Store, name string) User {
@@ -46,7 +57,7 @@ func TestValidUsername(t *testing.T) {
 }
 
 func TestCreateFirstUserOnlyWhileEmpty(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	u, err := s.CreateFirstUser(ctx, t0, "admin", testHash)
 	if err != nil {
@@ -71,7 +82,7 @@ func TestCreateFirstUserOnlyWhileEmpty(t *testing.T) {
 }
 
 func TestCreateFirstUserRace(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	const n = 8
 	var wg sync.WaitGroup
 	errs := make([]error, n)
@@ -103,7 +114,7 @@ func TestCreateFirstUserRace(t *testing.T) {
 }
 
 func TestAddUserNamesArePermanent(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	addUser(t, s, "alice")
 	if _, err := s.AddUser(ctx, t0, "alice", testHash); !errors.Is(err, ErrUserExists) {
@@ -130,7 +141,7 @@ func TestAddUserNamesArePermanent(t *testing.T) {
 }
 
 func TestSessionLifetime(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	u := addUser(t, s, "alice")
 	exp, err := s.CreateSession(ctx, t0, u.ID, model.KindOIDC, tok("a"))
@@ -173,7 +184,7 @@ func TestEndingAccessDeletesSessions(t *testing.T) {
 	}
 	for name, step := range steps {
 		t.Run(name, func(t *testing.T) {
-			s := newStore(t)
+			s := newLegacyStore(t)
 			a, b := addUser(t, s, "alice"), addUser(t, s, "bob")
 			newSession(t, s, a.ID, "a1")
 			newSession(t, s, a.ID, "a2")
@@ -192,7 +203,7 @@ func TestEndingAccessDeletesSessions(t *testing.T) {
 }
 
 func TestDisabledUserSessionRefused(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	u := addUser(t, s, "alice")
 	newSession(t, s, u.ID, "a")
@@ -205,7 +216,7 @@ func TestDisabledUserSessionRefused(t *testing.T) {
 }
 
 func TestLinkUniqueness(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	a, b := addUser(t, s, "alice"), addUser(t, s, "bob")
 	const iss, iss2 = "https://idp.example", "https://other.example"
@@ -244,7 +255,7 @@ func TestLinkUniqueness(t *testing.T) {
 }
 
 func TestLinked(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	a, b := addUser(t, s, "alice"), addUser(t, s, "bob")
 	if err := s.Link(ctx, t0, a.ID, "https://idp.example", "sub-a"); err != nil {
@@ -267,7 +278,7 @@ func TestLinked(t *testing.T) {
 }
 
 func TestReauthFailures(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	u := addUser(t, s, "alice")
 	newSession(t, s, u.ID, "a")
@@ -297,7 +308,7 @@ func TestReauthFailures(t *testing.T) {
 }
 
 func TestMarkReauth(t *testing.T) {
-	s := newStore(t)
+	s := newLegacyStore(t)
 	ctx := context.Background()
 	u := addUser(t, s, "alice")
 	newSession(t, s, u.ID, "a")

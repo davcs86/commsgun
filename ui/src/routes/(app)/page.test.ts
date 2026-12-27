@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseFilters } from '../../lib/filters.js';
 import { elements, textOf, withoutComments } from '../../lib/testing/html.js';
 import { fakeApi, fakeEvent, refuse } from '../../lib/testing/api.js';
-import type { Section } from '../../lib/types.js';
+import { providerStatus } from '../../lib/testing/fixtures.js';
 
 // The overview with its API sections down (legacy overview.spec.ts's setScenario('normal', [...]) cases): a failed
 // section is data the page renders (UI-03), never a thrown error page.
@@ -24,9 +24,13 @@ const OVERVIEW = {
 	providers: [
 		{
 			channel: 'email',
+			id: 'resend',
 			name: 'resend',
+			label: 'Resend',
+			enabled: true,
 			minute: { used: '3', limit: '10' },
 			day: { used: '47', limit: '100', resetsAt: '2026-11-14T00:00:00Z' },
+			month: { used: '412', limit: '0', resetsAt: '2026-12-01T00:00:00Z' },
 			held: '0'
 		}
 	]
@@ -65,7 +69,7 @@ describe('the overview load', () => {
 			GetFacets: () => ({ apps: ['homelab'] })
 		});
 		expect(data.stats).toEqual(down);
-		expect((data.overview as Section<unknown>).ok).toBe(true);
+		expect(data.overview).toEqual({ ok: true, data: { providers: [providerStatus()] } });
 		expect(data.facets).toEqual({ ok: true, data: { apps: ['homelab'], errorTypes: [] } });
 	});
 
@@ -98,15 +102,7 @@ describe('the overview load', () => {
 describe('the overview page', () => {
 	const filters = (qs: string) => parseFilters(new URLSearchParams(qs), NOW);
 	const facets = { ok: true, data: { apps: ['homelab'], errorTypes: ['timeout'] } } as const;
-	const provider = {
-		channel: 'email',
-		name: 'resend',
-		minute: { used: 3, limit: 10 },
-		day: { used: 47, limit: 100, resetsAt: '2026-11-14T00:00:00.000Z' },
-		pausedUntil: null as string | null,
-		pauseReason: null as string | null,
-		held: 0
-	};
+	const provider = providerStatus();
 	const up = { ok: true, data: { providers: [provider] } };
 	const tries = (body: string) => elements(body, 'a').filter((a) => a.class?.includes('underline'));
 
@@ -200,7 +196,7 @@ describe('the overview page', () => {
 		const noStats = page('/?range=1h', { ...base, stats: down, overview: up });
 		expect(textOf(noStats)).toContain('Couldn’t load the totals. Try again in a moment.');
 		expect(count(textOf(noStats), 'Couldn’t load')).toBe(1);
-		expect(textOf(noStats)).toContain('Provider usage Email resend 47 / 100 today');
+		expect(textOf(noStats)).toContain('Provider usage Email Resend 47 / 100 today');
 		expect(noStats).not.toContain('data-testid="stat-tiles"');
 
 		const stats = { ok: true, data: emptyStats() };

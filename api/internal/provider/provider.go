@@ -24,6 +24,7 @@ const (
 	PauseDailyQuota   = "daily_quota"
 	PauseMonthlyQuota = "monthly_quota"
 	PauseAuth         = "auth"
+	PauseAccount      = "account"
 )
 
 type SendResult struct {
@@ -36,6 +37,8 @@ type SendResult struct {
 	PauseFor              time.Duration
 	PauseUntilUTCMidnight bool
 	PauseReason           string
+	// Unsure: the provider may have accepted the message although Outcome is not Accepted.
+	Unsure bool
 }
 
 type DeliveryStatus int

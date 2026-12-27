@@ -51,7 +51,8 @@ API (`ghcr.io/davcs86/commsgun-api`):
 | Env var | Meaning |
 |---|---|
 | `COMMSGUN_CONFIG` | JSON: `apps` (id, key of at least 32 characters, per-channel `per_minute`, `per_day`, `senders`, `default_sender`; optional `smtp_submission` (default `false`; `true` makes the key SMTP-only) and `send_window_seconds` (SMTP `expires_at`, 1 to 86400, default 86400)) and `providers` (per channel: `{"name","per_minute","per_day"}` or `null` to hold messages) |
-| `RESEND_API_KEY` | Resend key; required when the email provider is `resend` |
+| `CREDENTIALS_KEY` | At least 32 characters; seals the providers' API keys in the database. With another value the stored ones are unreadable and must be entered again |
+| `RESEND_API_KEY` | Resend key; required when the email provider is `resend`. Read only by the first start's import (below) |
 | `ADMIN_API_TOKEN` | At least 32 characters; shared with the dashboard |
 | `DATA_DIR` | SQLite directory, default `/data` (the only writable path) |
 | `COMMSGUN_ALLOW_FAKE` | `1` permits the `fake` provider (tests and smoke only) |
@@ -62,6 +63,20 @@ API (`ghcr.io/davcs86/commsgun-api`):
 
 The process refuses to start on an invalid config, including an app key or `ADMIN_API_TOKEN` shorter than 32
 characters.
+
+### Providers
+
+Email goes through the providers of the dashboard's **Providers** page (Resend, Mailgun), one message each in turn. Each
+has its API key and its limits: a minute, and a day, a month or both. One that has reached a limit, is paused or is
+disabled is left out until it can send again. A change applies to the next message, without a restart.
+
+- `COMMSGUN_CONFIG.providers` and `RESEND_API_KEY` are imported once, on the first start. After that the dashboard owns
+  the provider, and changing either has no effect.
+- Limits count what commsgun sent, in UTC days and calendar months. An app's own limits still apply first.
+- Every sender's domain must be verified with every provider. Mailgun is given only senders of its own domain's
+  organisational domain, and a message that one provider refuses goes to the next.
+- To report deliveries, a Resend key needs full access and a Mailgun key must read logs; a sending key only sends.
+- Mailgun has no idempotency key, so a send whose answer was lost can arrive twice.
 
 Dashboard (`ghcr.io/davcs86/commsgun-ui`):
 

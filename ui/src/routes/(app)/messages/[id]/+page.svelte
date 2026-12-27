@@ -51,6 +51,7 @@
 
 	const detail = (a: Attempt) =>
 		[
+			a.providerLabel,
 			a.outcome,
 			a.errorType,
 			a.providerStatus === null ? null : `HTTP ${a.providerStatus}`,
@@ -63,7 +64,7 @@
 		[
 			{ label: 'App', text: m.app },
 			{ label: 'Sender', text: m.sender },
-			{ label: 'Provider', text: m.provider },
+			{ label: 'Provider', text: m.providerLabel ?? m.provider },
 			{ label: 'Attempts', text: String(m.attempts) },
 			{ label: 'Error type', text: m.errorType && errorLabel(m.errorType) },
 			{ label: 'Source IP', text: m.sourceIp },

@@ -6,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/app"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 	kitstore "github.com/davcs86/homelab-tenant-kit/go/store"
 
 	aclfiles "github.com/davcs86/commsgun/api/acl"
@@ -22,20 +23,23 @@ import (
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/enqueue"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/pool"
 	"github.com/davcs86/commsgun/api/internal/provider"
+	"github.com/davcs86/commsgun/api/internal/seal"
 	"github.com/davcs86/commsgun/api/internal/store"
 	"github.com/davcs86/commsgun/api/internal/store/migrations"
 	"github.com/davcs86/commsgun/api/internal/worker"
 )
 
-// Ported from the legacy api/cmd/commsgun-api (e6fd09d main_test.go and instance_test.go): buildProviders and the
-// checkers moved here from main.go.
+// Ported from the legacy api/cmd/commsgun-api (e6fd09d instance_test.go).
 
 const (
 	sender   = "Alerts <alerts-unique@sender.example>"
 	subject  = "subject-unique-7731"
 	textBody = "text-body-unique-5519"
 	rcptA    = "alice-unique@rcpt.example"
+
+	credentialsKey = "credentials-key-0123456789abcdef0123"
 )
 
 // testEnv is a COMMSGUN_CONFIG with one app, web, on the fake email provider; its key is SERVICE_KEYS', not here.
@@ -45,6 +49,7 @@ func testEnv(k string) string {
 			`"senders":["` + sender + `"],"default_sender":"` + sender + `"}}}],` +
 			`"providers":{"email":{"name":"fake","per_minute":100,"per_day":1000},"sms":null}}`,
 		"COMMSGUN_ALLOW_FAKE": "1",
+		"CREDENTIALS_KEY":     credentialsKey,
 	}[k]
 }
 
@@ -89,66 +94,12 @@ func (a *armedFake) Send(ctx context.Context, m model.Message, b provider.Body) 
 	return res
 }
 
-func TestBuildProvidersOneCheckerPerChannel(t *testing.T) {
-	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {ID: "fake", Name: "fake", PerMinute: 1, PerDay: 1},
-		model.ChannelSMS:   {ID: "fake", Name: "fake", PerMinute: 1, PerDay: 1},
-	}}
-	providers, err := buildProviders(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkers := statusCheckers(providers)
-	if len(checkers) != len(providers) {
-		t.Fatalf("%d checkers for %d channels sharing a provider name", len(checkers), len(providers))
-	}
-	if len(providers) != 2 {
-		t.Fatalf("%d providers, want one per channel", len(providers))
-	}
-	for _, ch := range model.Channels() {
-		k := worker.InstanceKey{Channel: ch, ID: "fake"}
-		if p, c := providers[k], checkers[k]; p == nil || c != p.(provider.StatusChecker) {
-			t.Fatalf("%s checker is not that channel's provider instance", ch)
-		}
-	}
-}
-
-func TestBuildProvidersUnknownType(t *testing.T) {
-	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "smtp", PerMinute: 1, PerDay: 1},
-	}}
-	if _, err := buildProviders(cfg); err == nil || err.Error() != `providers.email: unknown provider "smtp"` {
-		t.Fatalf("err %v", err)
-	}
-	cfg.Providers[model.ChannelEmail].Name = "resend"
-	cfg.Providers[model.ChannelEmail].ID = "resend"
-	providers, err := buildProviders(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range providers {
-		if _, ok := p.(*provider.Resend); !ok {
-			t.Fatalf("got %T, want *provider.Resend", p)
-		}
-	}
-}
-
-func TestBuildProvidersRefusesEmptyInstanceID(t *testing.T) {
-	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {Name: "fake", PerMinute: 1, PerDay: 1},
-	}}
-	if _, err := buildProviders(cfg); err == nil || err.Error() != `providers.email: empty provider instance id` {
-		t.Fatalf("err %v", err)
-	}
-}
-
 func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	ctx := context.Background()
 	cfg, err := config.Load(testEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Providers[model.ChannelEmail] = &config.ProviderCfg{ID: "primary", Name: "fake", PerMinute: 1, PerDay: 100}
 	app := cfg.Apps["web"]
 	kdb := openKitDB(t)
 	st := store.New(kdb)
@@ -179,40 +130,48 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	var logs bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&logs, nil))
 
-	armed := &armedFake{}
-	providers, err := buildProviders(cfg)
+	armed := &armedFake{Fake: provider.NewFake()}
+	primary := store.Provider{Channel: model.ChannelEmail, ID: "primary", Type: "fake", Label: "Primary", Enabled: true,
+		Limits: model.Limits{PerMinute: 1, PerDay: 100}}
+	if err := st.CreateProvider(ctx, t0, primary); err != nil {
+		t.Fatal(err)
+	}
+	enable := func(on bool) {
+		t.Helper()
+		primary.Enabled = on
+		if err := st.UpdateProvider(ctx, clk.Now(), primary); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key, err := seal.New(credentialsKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := worker.InstanceKey{Channel: model.ChannelEmail, ID: "primary"}
-	fake, ok := providers[key].(*provider.Fake)
-	if !ok {
-		t.Fatalf("buildProviders key (runtime.go): %v is %T, want *provider.Fake", key, providers[key])
-	}
-	armed.Fake = fake
-	providers[key] = armed
-	checkers := statusCheckers(providers)
-	if len(providers) != 1 || providers[key] == nil || len(checkers) != 1 || checkers[key] == nil {
-		t.Fatalf("buildProviders key (runtime.go): providers %v checkers %v, want only %v",
-			slices.Collect(maps.Keys(providers)), slices.Collect(maps.Keys(checkers)), key)
-	}
-	w, err := worker.New(st, providers, cfg, clk, log, func() float64 { return 0.5 })
-	if err != nil {
-		t.Fatalf("worker map check (worker.go newWorker): %v", err)
-	}
+	clients := pool.New(st, key, func(_ model.Channel, id string, _ provider.Spec) provider.Provider {
+		if id != "primary" {
+			t.Errorf("a client was built for %q", id)
+		}
+		return armed
+	}, log)
+	w := worker.New(st, clients, clk, log, func() float64 { return 0.5 })
 
 	body := []byte(`{"channel":"email","to":["` + rcptA + `"],"subject":"` + subject + `","text":"` + textBody + `"}`)
-	if _, f := enqueue.Submit(ctx, cfg, st, clk.Now(), &app, "k1", body, "127.0.0.1"); f != nil {
+	if _, f := enqueue.Submit(ctx, st, clk.Now(), &app, "k1", body, "127.0.0.1"); f != nil {
 		t.Fatalf("submit: %+v", f)
 	}
 	if got := fmt.Sprint(col(`SELECT provider FROM messages`)); got != "[primary]" {
 		t.Fatalf("enqueue (submit.go messages.provider): %s, want [primary]", got)
 	}
-	out, f := enqueue.Submit(ctx, &config.Config{}, st, clk.Now(), &app, "k2", body, "127.0.0.1")
+	enable(false)
+	out, f := enqueue.Submit(ctx, st, clk.Now(), &app, "k2", body, "127.0.0.1")
 	if f != nil {
 		t.Fatalf("held submit: %+v", f)
 	}
 	heldID := out.Result.MessageIDs[0]
+	if !out.Held {
+		t.Fatal("submit with no enabled provider not held")
+	}
+	enable(true)
 
 	tctx, cancel := context.WithCancel(ctx)
 	armed.cancel = cancel
@@ -249,14 +208,14 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	if fmt.Sprint(logged) != "[primary]" {
 		t.Fatalf("throttle log (worker.go send provider attr): %v, want [primary]", logged)
 	}
-	ov, err := st.Overview(ctx, clk.Now(), cfg)
+	ov, err := st.Overview(ctx, clk.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ps := ov.Providers[0]; ps.Channel != "email" || ps.PausedUntil == nil {
 		t.Fatalf("Overview pause (query_admin.go Overview provider_pauses): %s paused_until %v, want email paused", ps.Channel, ps.PausedUntil)
 	}
-	if _, ok, err := st.Backlog(ctx, clk.Now(), cfg.Providers); err != nil || ok {
+	if _, ok, err := st.Backlog(ctx, clk.Now()); err != nil || ok {
 		t.Fatalf("Backlog scope (query.go Backlog providerScope): ok=%v err=%v while paused, want false", ok, err)
 	}
 
@@ -268,7 +227,7 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("send after pause: sent %v, want one", sent)
 	}
-	if ov, err = st.Overview(ctx, clk.Now(), cfg); err != nil {
+	if ov, err = st.Overview(ctx, clk.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if used := ov.Providers[0].Minute.Used; used != 1 {
@@ -276,7 +235,7 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	}
 
 	clk.Set(t0.Add(12 * time.Minute))
-	if oldest, ok, err := st.Backlog(ctx, clk.Now(), cfg.Providers); err != nil || !ok || !oldest.Equal(t0) {
+	if oldest, ok, err := st.Backlog(ctx, clk.Now()); err != nil || !ok || !oldest.Equal(t0) {
 		t.Fatalf("Backlog due (query.go Backlog messages.provider): oldest=%v ok=%v err=%v, want %v true", oldest, ok, err, t0)
 	}
 	if err := w.Tick(ctx); err != nil {
@@ -289,15 +248,15 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	id := sent[0]
 	armed.SetStatus("fake-"+id, provider.Delivered)
 	clk.Set(t0.Add(13 * time.Minute))
-	if err := worker.NewPoller(st, checkers, clk, log).Tick(ctx); err != nil {
+	if err := worker.NewPoller(st, clients, clk, log).Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got := fmt.Sprint(col(`SELECT state FROM messages WHERE id=?`, id)); got != "[delivered]" {
-		t.Fatalf("poller checker key (runtime.go statusCheckers): state %s, want [delivered]", got)
+		t.Fatalf("poller checker (pool.go Checker): state %s, want [delivered]", got)
 	}
 
 	for _, idem := range []string{"k3", "k4"} {
-		if out, f = enqueue.Submit(ctx, cfg, st, clk.Now(), &app, idem, body, "127.0.0.1"); f != nil {
+		if out, f = enqueue.Submit(ctx, st, clk.Now(), &app, idem, body, "127.0.0.1"); f != nil {
 			t.Fatalf("submit %s: %+v", idem, f)
 		}
 	}
@@ -312,5 +271,84 @@ func TestInstanceIDDiffersFromTypeName(t *testing.T) {
 	counts := fmt.Sprint(col(`SELECT COALESCE(SUM(count),0) FROM rate_counters WHERE scope='provider:email:primary' AND window_start>=?`, day.UnixMilli()))
 	if state != "[expired]" || counts != "[0]" {
 		t.Fatalf("expire release (worker.go dispatch release): %s, provider:email:primary counts %s after the deadline, want [expired] [0]", state, counts)
+	}
+}
+
+// TestProvidersAreImportedOnce: after the first start the database owns them, so neither a changed configuration nor a
+// restart brings back what the dashboard changed or deleted.
+func TestProvidersAreImportedOnce(t *testing.T) {
+	ctx := context.Background()
+	kdb := openKitDB(t)
+	conf := func(perDay int, resendKey string) func(string) string {
+		return func(k string) string {
+			return map[string]string{
+				"COMMSGUN_CONFIG": fmt.Sprintf(`{"apps":[{"id":"web","channels":{"email":{"per_minute":1,"per_day":1,"senders":["a@b.co"]}}}],`+
+					`"providers":{"email":{"name":"resend","per_minute":60,"per_day":%d},"sms":null}}`, perDay),
+				"RESEND_API_KEY":  resendKey,
+				"CREDENTIALS_KEY": credentialsKey,
+			}[k]
+		}
+	}
+	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := rpc.ParseServiceKeys(`{"web":{"key":"web-key-0123456789abcdef0123456789abcdef","class":"app"}}`, roles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built []provider.Spec
+	start := func(getenv func(string) string) *Runtime {
+		t.Helper()
+		built = nil
+		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+		s := New(kdb, log)
+		if err := s.Open(ctx, app.Deps{DB: kdb, Log: log, Getenv: getenv, ServiceKeys: keys}, Options{
+			Build: func(_ model.Channel, _ string, s provider.Spec) provider.Provider {
+				built = append(built, s)
+				return provider.NewFake()
+			}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Runtime().Pool.Enabled(ctx, model.ChannelEmail); err != nil {
+			t.Fatal(err)
+		}
+		return s.Runtime()
+	}
+	only := func(rt *Runtime) store.Provider {
+		t.Helper()
+		ps, err := rt.Store.Providers(ctx)
+		if err != nil || len(ps) != 1 {
+			t.Fatalf("providers %+v (%v), want one", ps, err)
+		}
+		return ps[0]
+	}
+
+	rt := start(conf(100, "re_first"))
+	p := only(rt)
+	if p.ID != "resend" || p.Label != "Resend" || !p.Enabled || p.Limits != (model.Limits{PerMinute: 60, PerDay: 100}) {
+		t.Fatalf("imported %+v", p)
+	}
+	if len(built) != 1 || built[0].Credential != "re_first" {
+		t.Fatalf("built %+v", built)
+	}
+	if bytes.Contains(p.Credential, []byte("re_first")) {
+		t.Fatal("the token is stored in plain text")
+	}
+
+	p.Limits, p.Credential = model.Limits{PerMinute: 5, PerMonth: 500}, nil
+	if err := rt.Store.UpdateProvider(ctx, rt.Clock.Now(), p); err != nil {
+		t.Fatal(err)
+	}
+	rt = start(conf(9, "re_second"))
+	if p = only(rt); p.Limits != (model.Limits{PerMinute: 5, PerMonth: 500}) || len(built) != 1 || built[0].Credential != "re_first" {
+		t.Fatalf("a restart changed the provider: %+v", p)
+	}
+
+	if err := rt.Store.DeleteProvider(ctx, rt.Clock.Now(), model.ChannelEmail, "resend"); err != nil {
+		t.Fatal(err)
+	}
+	if ps, err := start(conf(100, "re_first")).Store.Providers(ctx); err != nil || len(ps) != 0 {
+		t.Fatalf("a restart brought back %+v (%v)", ps, err)
 	}
 }

@@ -55,6 +55,27 @@ service CommsgunService {
     // The probe's key is the method's own Idempotency-Key (namespace probe in the store), never the kit's replay.
     option (tenantkit.auth.v1.own_idempotency_key) = {};
   }
+
+  // The providers messages are sent through, and the types one can be added of. No answer carries a credential.
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "provider:read"};
+  }
+
+  // Adds a provider, enabled. It sends the next message in its turn. Refused as unknown_type, credential_required,
+  // domain_required, region_required, limit_required or label_taken.
+  rpc CreateProvider(CreateProviderRequest) returns (CreateProviderResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "provider:manage"};
+  }
+
+  // Replaces a provider's settings and ends its pause. Refused as CreateProvider is, or not_found.
+  rpc UpdateProvider(UpdateProviderRequest) returns (UpdateProviderResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "provider:manage"};
+  }
+
+  // Erases a provider's credential and stops sending through it. Its messages keep its label.
+  rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "provider:manage"};
+  }
 }
 
 message GetStatusRequest {}
@@ -142,6 +163,8 @@ message Message {
   google.protobuf.Timestamp expires_at = 17;
   google.protobuf.Timestamp next_attempt_at = 18;
   string source_ip = 19;
+  // Unset for a provider the database never had.
+  optional string provider_label = 20;
 }
 
 message Attempt {
@@ -153,6 +176,9 @@ message Attempt {
   optional int64 provider_status = 6;
   optional string provider_error = 7;
   string message = 8;
+  // The id and label of the provider it went through; unset for an attempt made before 2027.
+  optional string provider = 9;
+  optional string provider_label = 10;
 }
 
 message ListMessagesRequest {
@@ -202,14 +228,23 @@ message DayUsage {
   google.protobuf.Timestamp resets_at = 3;
 }
 
+// ProviderStatus is one provider. A channel with no enabled provider also has an entry without a name, which counts
+// the messages held for one.
 message ProviderStatus {
   string channel = 1;
+  // The provider's type.
   optional string name = 2;
   Usage minute = 3;
+  // A limit of 0 is none, here and in month.
   DayUsage day = 4;
   google.protobuf.Timestamp paused_until = 5;
+  // "credential" when the stored one can no longer be read.
   optional string pause_reason = 6;
   int64 held = 7;
+  string id = 8;
+  string label = 9;
+  bool enabled = 10;
+  DayUsage month = 11;
 }
 
 message GetOverviewResponse {
@@ -223,8 +258,11 @@ message ListProbesRequest {}
 message ProbeChannel {
   string channel = 1;
   bool enabled = 2;
+  // The id of the enabled provider next in turn; unset when the channel has none.
   optional string provider = 3;
   optional string sender = 4;
+  // Every enabled provider's label, next in turn first.
+  repeated string provider_labels = 5;
 }
 
 message ListProbesResponse {
@@ -233,8 +271,8 @@ message ListProbesResponse {
   repeated ProbeChannel channels = 3;
 }
 
-// ExpectedProvider is the provider the caller saw in ListProbes; a different one refuses the probe. name unset
-// expects the channel to have none.
+// ExpectedProvider is the provider the caller saw in ListProbes: one no longer enabled refuses the probe. name unset
+// expects the channel to have none. Another enabled provider may still send it.
 message ExpectedProvider {
   optional string name = 1 [(buf.validate.field).string.max_len = 200];
 }
@@ -252,3 +290,117 @@ message SendProbeResponse {
   bool duplicate = 3;
   bool held = 4;
 }
+
+message Provider {
+  string channel = 1;
+  string id = 2;
+  string type = 3;
+  string label = 4;
+  // Empty for a type that takes none.
+  string domain = 5;
+  string region = 6;
+  int64 per_minute = 7;
+  // 0 is no limit, here and in per_month. A month is a UTC calendar month.
+  int64 per_day = 8;
+  int64 per_month = 9;
+  bool enabled = 10;
+  // False when its credential can no longer be read: save it again.
+  bool usable = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message ProviderType {
+  string name = 1;
+  string label = 2;
+  repeated string channels = 3;
+  bool needs_credential = 4;
+  // Such a type also needs a region.
+  bool needs_domain = 5;
+}
+
+message ListProvidersRequest {}
+
+message ListProvidersResponse {
+  // By channel, oldest first.
+  repeated Provider providers = 1;
+  repeated ProviderType types = 2;
+  // The minute limit to suggest for a new provider.
+  int64 default_per_minute = 3;
+}
+
+// ProviderSettings are what the owner chooses. A type's domain and region are ignored where it takes none.
+message ProviderSettings {
+  string label = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 60
+    pattern: "^\\S(.*\\S)?$"
+  }];
+  string domain = 2 [(buf.validate.field).string = {
+    max_len: 253
+    pattern: "^(([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)?$"
+  }];
+  string region = 3 [(buf.validate.field).string = {
+    in: [
+      "",
+      "us",
+      "eu"
+    ]
+  }];
+  int64 per_minute = 4 [(buf.validate.field).int64 = {
+    gte: 1
+    lte: 1000000
+  }];
+  // 0 is no limit; one of per_day and per_month must have one.
+  int64 per_day = 5 [(buf.validate.field).int64 = {
+    gte: 0
+    lte: 100000000
+  }];
+  int64 per_month = 6 [(buf.validate.field).int64 = {
+    gte: 0
+    lte: 100000000
+  }];
+}
+
+message CreateProviderRequest {
+  string channel = 1 [(buf.validate.field).string.max_len = 200];
+  string type = 2 [(buf.validate.field).string.max_len = 200];
+  ProviderSettings settings = 3 [(buf.validate.field).required = true];
+  string credential = 4 [(buf.validate.field).string = {
+    max_len: 512
+    pattern: "^[!-~]*$"
+  }];
+}
+
+message CreateProviderResponse {
+  Provider provider = 1;
+}
+
+message UpdateProviderRequest {
+  string channel = 1 [(buf.validate.field).string.max_len = 200];
+  string id = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  ProviderSettings settings = 3 [(buf.validate.field).required = true];
+  // Empty keeps the stored one.
+  string credential = 4 [(buf.validate.field).string = {
+    max_len: 512
+    pattern: "^[!-~]*$"
+  }];
+  bool enabled = 5;
+}
+
+message UpdateProviderResponse {
+  Provider provider = 1;
+}
+
+message DeleteProviderRequest {
+  string channel = 1 [(buf.validate.field).string.max_len = 200];
+  string id = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+}
+
+message DeleteProviderResponse {}

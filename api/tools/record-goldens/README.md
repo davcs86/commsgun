@@ -23,7 +23,7 @@ Recording again now records the kit listeners, so a re-recorded golden must equa
 
 Since Phase 5b Task 6, each case runs as `serve` builds commsgun on the kit, from nothing
 (`internal/service/servicetest`):
-- the kit's sqlite store in a temp dir, migrated (`migrations/0001_commsgun.sql`, schema version 2's tables);
+- the kit's sqlite store in a temp dir, migrated (`api/internal/store/migrations/`);
 - `clock.Fake` at `T0` = `2026-12-12T10:20:30.250Z`, through `service.Options`;
 - `COMMSGUN_CONFIG` and `SERVICE_KEYS` from `golden/config.go`, read by `service.Open` (each app's key, class `smtp` for
   an `smtp_submission` app);

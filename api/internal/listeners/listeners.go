@@ -55,7 +55,7 @@ func NotFound(w http.ResponseWriter, _ *http.Request) {
 
 // EnqueueHandler is 9200's routes: the enqueue endpoint, the two health answers, and NotFound for the rest.
 func EnqueueHandler(rt *service.Runtime, log *slog.Logger) http.Handler {
-	hh := health.Handler(rt.Store, rt.Worker.LastTick, rt.Clock, rt.Config.Providers)
+	hh := health.Handler(rt.Store, rt.Worker.LastTick, rt.Clock)
 	mux := http.NewServeMux()
 	mux.Handle("/v1/messages", enqueue.NewHandler(rt.Config, rt.Store, rt.Clock, log))
 	mux.Handle("/healthz", hh)

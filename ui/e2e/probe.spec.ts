@@ -92,7 +92,7 @@ test.describe('with app ops', () => {
 		await expect(page).toHaveURL('/probe');
 		await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeAttached();
 		await expect(sheet(page).getByRole('radio', { name: 'Email' })).toBeChecked();
-		await expect(sheet(page).getByText('Provider: fake')).toBeVisible();
+		await expect(sheet(page).getByText('Provider: Fake')).toBeVisible();
 		await expect(sheet(page).getByLabel('Destination email')).toHaveValue('');
 		if (sender) await expect(sheet(page).getByText(`From: ${sender}`)).toBeVisible();
 		await sheet(page).getByRole('button', { name: 'Close' }).first().click();
@@ -690,7 +690,7 @@ test.describe('with app ops', () => {
 		await send(page).click();
 		await expect(status(page)).toContainText('Probe accepted and held.');
 		await status(page).getByRole('link', { name: 'View message' }).click();
-		await expect(page.getByTestId('held')).toContainText('Held: no SMS provider configured');
+		await expect(page.getByTestId('held')).toContainText('Held: no SMS provider enabled');
 	});
 
 	test.describe('without JavaScript', () => {

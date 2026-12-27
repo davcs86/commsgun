@@ -63,7 +63,7 @@
 {#if m.holdReason === 'no_provider'}
 	<Alert.Root data-testid="held">
 		<Alert.Title>
-			Held: no {m.channel === 'email' ? 'email' : channelLabel(m.channel)} provider configured
+			Held: no {m.channel === 'email' ? 'email' : channelLabel(m.channel)} provider enabled
 		</Alert.Title>
 		{#if m.expiresAt}
 			<Alert.Description>Expires{at(m.expiresAt)}</Alert.Description>

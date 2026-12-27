@@ -169,7 +169,7 @@ func (s *session) Data(r io.Reader) error {
 	if rej != nil {
 		return s.reply(*rej)
 	}
-	_, f := enqueue.SubmitWindowed(context.Background(), s.b.cfg, s.b.st, s.b.clk.Now(), s.app, Namespace, key, body,
+	_, f := enqueue.SubmitWindowed(context.Background(), s.b.st, s.b.clk.Now(), s.app, Namespace, key, body,
 		s.peer, s.app.SendWindow)
 	rep := ReplyFor(f)
 	if f == nil {

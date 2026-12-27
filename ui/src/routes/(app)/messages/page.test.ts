@@ -78,6 +78,7 @@ const attempt = (n: number, over: Partial<Attempt> = {}): Attempt => ({
 	providerStatus: 503,
 	providerError: 'server_error',
 	message: 'try later',
+	providerLabel: 'Resend',
 	...over
 });
 const ACCEPTED: Partial<Attempt> = {
@@ -241,7 +242,7 @@ describe('the message detail', () => {
 	});
 
 	it('leads with the state, the channel and the recipient, and leaves out what has no value', () => {
-		const body = shown(message({ provider: null }));
+		const body = shown(message({ provider: null, providerLabel: null }));
 		expect(textOf(body)).toMatch(/^‹ Messages Message Failed Email user5@example.com /);
 		const fields = textOf(from(body, 'data-testid="metadata"'));
 		expect(fields).toBe(
@@ -251,7 +252,7 @@ describe('the message detail', () => {
 
 	it('of a held email names the email channel', () => {
 		const text = textOf(shown(message({ state: 'queued', holdReason: 'no_provider' })));
-		expect(text).toContain('Held: no email provider configured');
+		expect(text).toContain('Held: no email provider enabled');
 	});
 
 	it('of a held SMS says why and when it expires, with no attempts yet', () => {
@@ -261,7 +262,7 @@ describe('the message detail', () => {
 		);
 		const held = from(body, 'data-testid="held"');
 		expect(textOf(held)).toMatch(
-			/^Held: no SMS provider configured Expires 14 Nov, 10:00 /
+			/^Held: no SMS provider enabled Expires 14 Nov, 10:00 /
 		);
 		expect(textOf(body)).toContain('No attempts yet');
 	});
@@ -274,8 +275,21 @@ describe('the message detail', () => {
 		]);
 		const text = textOf(from(body, 'reversed'));
 		expect(text).toMatch(
-			/^Attempt 3 · Accepted 10:02:00 · 1 s accepted · HTTP 200 Attempt 2 · Provider unavailable 10:01:00 · 10 s retryable · provider_unavailable · HTTP 503 · server_error try later Attempt 1 · Provider unavailable Yesterday 10:00:01 · 180 ms /
+			/^Attempt 3 · Accepted 10:02:00 · 1 s Resend · accepted · HTTP 200 Attempt 2 · Provider unavailable 10:01:00 · 10 s Resend · retryable · provider_unavailable · HTTP 503 · server_error try later Attempt 1 · Provider unavailable Yesterday 10:00:01 · 180 ms /
 		);
+	});
+
+	it('names the provider each attempt went through', () => {
+		const body = shown(message({ state: 'sent', provider: 'mailgun-0a1b2c3d', providerLabel: 'Mailgun EU' }), [
+			attempt(1, { outcome: 'permanent', errorType: 'provider_rejected', providerLabel: 'Resend' }),
+			attempt(2, { ...ACCEPTED, providerLabel: 'Mailgun EU' }),
+			attempt(3, { providerLabel: null })
+		]);
+		const text = textOf(from(body, 'reversed'));
+		expect(text).toContain('Mailgun EU · accepted · HTTP 200');
+		expect(text).toContain('Resend · permanent · provider_rejected');
+		expect(text).toMatch(/Attempt 3 [^·]*· Provider unavailable 10:00:01 · 1 s retryable/);
+		expect(textOf(from(body, 'data-testid="metadata"'))).toContain('Provider Mailgun EU');
 	});
 
 	it('leads back to the list it was opened from, and to no other place', () => {
@@ -305,7 +319,8 @@ describe('the message detail', () => {
 					errorType: 'timeout',
 					providerStatus: 503,
 					providerError: '<iframe src=//x>',
-					message: '<svg onload=alert(1)>'
+					message: '<svg onload=alert(1)>',
+					providerLabel: null
 				}
 			]
 		);

@@ -35,7 +35,8 @@ const (
 
 // env is a serve environment with both apps keyed; with adds or overrides variables.
 func env(with map[string]string) func(string) string {
-	e := map[string]string{"COMMSGUN_CONFIG": config, "SERVICE_KEYS": keys, "COMMSGUN_ALLOW_FAKE": "1"}
+	e := map[string]string{"COMMSGUN_CONFIG": config, "SERVICE_KEYS": keys, "COMMSGUN_ALLOW_FAKE": "1",
+		"CREDENTIALS_KEY": strings.Repeat("k", 32)}
 	for k, v := range with {
 		e[k] = v
 	}

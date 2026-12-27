@@ -6,14 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
@@ -72,43 +68,28 @@ func (r *Resend) Send(ctx context.Context, m model.Message, body Body) SendResul
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", m.ID)
 
-	resp, err := r.hc.Do(req)
-	if err != nil {
-		if isTimeout(ctx, err) {
-			return SendResult{Outcome: Retryable, ErrorType: model.ErrTimeout, Message: "request timed out"}
-		}
-		return SendResult{Outcome: Retryable, ErrorType: model.ErrNetwork, Message: "network error"}
+	ans, failed := exchange(ctx, r.hc, req)
+	if failed != nil {
+		return *failed
 	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, constants.ProviderResponseMaxBytes+1))
-	if err != nil {
-		if isTimeout(ctx, err) {
-			return SendResult{Outcome: Retryable, ErrorType: model.ErrTimeout, Status: resp.StatusCode, Message: "response timed out"}
-		}
-		return SendResult{Outcome: Retryable, ErrorType: model.ErrNetwork, Status: resp.StatusCode, Message: "network error reading response"}
-	}
-	if len(raw) > constants.ProviderResponseMaxBytes {
-		raw = nil
-	}
-
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+	if ans.ok() {
 		var ok struct {
 			ID string `json:"id"`
 		}
-		if json.Unmarshal(raw, &ok) != nil || ok.ID == "" {
-			return SendResult{Outcome: Retryable, ErrorType: model.ErrProviderUnavailable, Status: resp.StatusCode, Message: "2xx response without an id"}
+		if json.Unmarshal(ans.body, &ok) != nil || ok.ID == "" {
+			return noID(ans.status)
 		}
-		return SendResult{Outcome: Accepted, ProviderID: ok.ID, Status: resp.StatusCode}
+		return SendResult{Outcome: Accepted, ProviderID: ok.ID, Status: ans.status}
 	}
 
 	var ae apiError
-	_ = json.Unmarshal(raw, &ae)
-	res := classify(resp.StatusCode, ae)
-	res.Status = resp.StatusCode
+	_ = json.Unmarshal(ans.body, &ae)
+	res := classify(ans.status, ae)
+	res.Status = ans.status
 	res.ProviderError = safeErrorName(ae.Name)
 	res.Message = safeMessage(ae.Message)
 	if res.Outcome == Throttled && res.PauseReason == PauseRateLimit {
-		res.PauseFor = parseRetryAfter(resp.Header.Get("Retry-After"))
+		res.PauseFor = parseRetryAfter(ans.header.Get("Retry-After"))
 	}
 	return res
 }
@@ -117,7 +98,6 @@ func (r *Resend) Send(ctx context.Context, m model.Message, body Body) SendResul
 var authPause = SendResult{Outcome: Throttled, ErrorType: model.ErrAuth, PauseFor: constants.AuthPause, PauseReason: PauseAuth}
 
 func classify(status int, ae apiError) SendResult {
-	retry := SendResult{Outcome: Retryable, ErrorType: model.ErrProviderUnavailable}
 	perm := func(t model.ErrorType) SendResult { return SendResult{Outcome: Permanent, ErrorType: t} }
 	switch {
 	case status == http.StatusTooManyRequests:
@@ -129,11 +109,11 @@ func classify(status int, ae apiError) SendResult {
 		}
 		return SendResult{Outcome: Throttled, PauseReason: PauseRateLimit}
 	case status == http.StatusRequestTimeout, status >= 500:
-		return retry
+		return unavailable(status)
 	case status == http.StatusConflict:
 		switch ae.Name {
 		case "concurrent_idempotent_requests":
-			return retry
+			return SendResult{Outcome: Retryable, ErrorType: model.ErrProviderUnavailable, Unsure: true}
 		case "invalid_idempotent_request":
 			return perm(model.ErrProviderRejected)
 		}
@@ -165,55 +145,28 @@ func namesToField(msg string) bool {
 	return false
 }
 
-func parseRetryAfter(v string) time.Duration {
-	n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
-	if err != nil || n <= 0 {
-		return constants.RateLimitDefaultPause
-	}
-	if n > int64(constants.RateLimitMaxPause/time.Second) {
-		return constants.RateLimitMaxPause
-	}
-	return time.Duration(n) * time.Second
-}
-
-func isTimeout(ctx context.Context, err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return true
-	}
-	var ne net.Error
-	return errors.As(err, &ne) && ne.Timeout()
-}
-
 func (r *Resend) Status(ctx context.Context, providerID string) (DeliveryStatus, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.baseURL+"/emails/"+url.PathEscape(providerID), nil)
 	if err != nil {
 		return Pending, errors.New("could not build status request")
 	}
 	req.Header.Set("Authorization", "Bearer "+r.apiKey)
-	resp, err := r.hc.Do(req)
-	if err != nil {
-		return Pending, errors.New("status request failed")
+	ans, failed := exchange(ctx, r.hc, req)
+	if failed != nil {
+		return Pending, errStatus(*failed)
 	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, constants.ProviderResponseMaxBytes+1))
-	if err != nil {
-		return Pending, errors.New("status response unreadable")
-	}
-	if len(raw) > constants.ProviderResponseMaxBytes {
-		raw = nil
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if !ans.ok() {
 		var ae apiError
-		_ = json.Unmarshal(raw, &ae)
+		_ = json.Unmarshal(ans.body, &ae)
 		if name := safeErrorName(ae.Name); name != "" {
-			return Pending, fmt.Errorf("status http %d %s", resp.StatusCode, name)
+			return Pending, fmt.Errorf("status http %d %s", ans.status, name)
 		}
-		return Pending, fmt.Errorf("status http %d", resp.StatusCode)
+		return Pending, fmt.Errorf("status http %d", ans.status)
 	}
 	var out struct {
 		LastEvent string `json:"last_event"`
 	}
-	if json.Unmarshal(raw, &out) != nil {
+	if json.Unmarshal(ans.body, &out) != nil {
 		return Pending, errors.New("status response not json")
 	}
 	return mapLastEvent(out.LastEvent), nil

@@ -15,6 +15,9 @@ secrets:
   # Keys the hash a refused sign-in's audit line holds instead of the username (tenantkit.yaml's audit).
   audit_key: {source: generated, kind: token, length: 48, min_length: 32}
   session_seal_key: {source: generated, kind: token, length: 48, min_length: 32}
+  # Seals the providers' API keys in the database: another value makes the stored ones unreadable (enter them again).
+  credentials_key: {source: generated, kind: token, length: 48, min_length: 32}
+  # Imported once, with the config's provider, into a database without providers; the dashboard manages them after that.
   resend_api_key: {source: owner, min_length: 1}
   smtp_tls: {source: generated, kind: tls_set, server_name: smtp.commsgun.invalid}
   # Per app id: single-line "address" or "Name <address>" senders and a default; the app checks the default is a sender.
@@ -134,6 +137,7 @@ services:
       AUTH_MODE: "${setting.auth_mode}"
       SERVICE_KEYS: {json: "${setting.service_keys}"}
       COMMSGUN_CONFIG: {json: "${setting.config}"}
+      CREDENTIALS_KEY: "${secret.credentials_key}"
       RESEND_API_KEY: "${secret.resend_api_key}"
       ENQUEUE_ADDR: "${service.api.address.default}:9200"
       ADMIN_ADDR: "${service.api.address.default}:9201"

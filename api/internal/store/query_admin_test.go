@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/model"
 )
 
@@ -445,15 +444,13 @@ func newStoreFacets(t *testing.T) ([]byte, error) {
 func TestOverviewShowsWindowPause(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
-	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 1, PerDay: 100},
-	}}
+	addProvider(t, s, "resend", model.Limits{PerMinute: 1, PerDay: 100})
 	for i, want := range []bool{true, false} {
-		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", 1, 100); err != nil || ok != want {
+		if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 1, PerDay: 100}); err != nil || ok != want {
 			t.Fatalf("reserve %d: ok=%v err=%v", i, ok, err)
 		}
 	}
-	ov, err := s.Overview(ctx, t0, cfg)
+	ov, err := s.Overview(ctx, t0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +459,7 @@ func TestOverviewShowsWindowPause(t *testing.T) {
 	if e.PausedUntil == nil || !e.PausedUntil.Equal(reset) || e.PauseReason == nil || *e.PauseReason != "window_minute" {
 		t.Fatalf("email %+v", e)
 	}
-	if ov, err = s.Overview(ctx, reset, cfg); err != nil || ov.Providers[0].PausedUntil != nil {
+	if ov, err = s.Overview(ctx, reset); err != nil || ov.Providers[0].PausedUntil != nil {
 		t.Fatalf("after reset: %+v %v", ov.Providers[0], err)
 	}
 }
@@ -470,16 +467,14 @@ func TestOverviewShowsWindowPause(t *testing.T) {
 func TestOverview(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
-	cfg := &config.Config{Providers: map[model.Channel]*config.ProviderCfg{
-		model.ChannelEmail: {ID: "resend", Name: "resend", PerMinute: 60, PerDay: 100},
-	}}
+	addProvider(t, s, "resend", model.Limits{PerMinute: 60, PerDay: 100})
 	if _, err := s.Enqueue(ctx, t0, input("app1", "k1", "b", "a@x.com", "b@x.com")); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", 60, 100); err != nil || !ok {
+	if ok, _, _, err := s.ProviderReserve(ctx, t0, model.ChannelEmail, "resend", t0, model.Limits{PerMinute: 60, PerDay: 100}); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0.Add(time.Hour), "monthly_quota"); err != nil {
+	if err := s.PauseProvider(ctx, model.ChannelEmail, "resend", t0, t0.Add(time.Hour), "monthly_quota"); err != nil {
 		t.Fatal(err)
 	}
 	insertRow(t, s, row{id: "h1", channel: "sms", hold: "no_provider", created: t0.Add(-2 * time.Hour)})
@@ -487,7 +482,7 @@ func TestOverview(t *testing.T) {
 	insertRow(t, s, row{id: "done", state: "delivered", created: t0.Add(-5 * time.Hour), final: t0})
 	insertRow(t, s, row{id: "q", created: t0.Add(-30 * time.Minute)})
 
-	ov, err := s.Overview(ctx, t0, cfg)
+	ov, err := s.Overview(ctx, t0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +496,7 @@ func TestOverview(t *testing.T) {
 		t.Fatalf("providers %+v", ov.Providers)
 	}
 	e, sm := ov.Providers[0], ov.Providers[1]
-	if e.Name == nil || *e.Name != "resend" || e.Minute.Used != 1 || e.Minute.Limit != 60 || e.Day.Used != 1 || e.Day.Limit != 100 {
+	if e.Provider == nil || e.Provider.ID != "resend" || e.Minute.Used != 1 || e.Minute.Limit != 60 || e.Day.Used != 1 || e.Day.Limit != 100 {
 		t.Fatalf("email %+v", e)
 	}
 	if !e.Day.ResetsAt.Equal(time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)) {
@@ -513,20 +508,16 @@ func TestOverview(t *testing.T) {
 	if e.Held != 0 || sm.Held != 2 {
 		t.Fatalf("held email %d sms %d", e.Held, sm.Held)
 	}
-	if sm.Name != nil || sm.Minute.Limit != 0 || sm.Day.Limit != 0 || sm.Day.Used != 0 || sm.PausedUntil != nil || sm.PauseReason != nil {
+	if sm.Provider != nil || sm.Minute.Limit != 0 || sm.Day.Limit != 0 || sm.Day.Used != 0 || sm.PausedUntil != nil || sm.PauseReason != nil {
 		t.Fatalf("sms %+v", sm)
 	}
-	j, _ := json.Marshal(sm)
-	if !strings.Contains(string(j), `"name":null`) || !strings.Contains(string(j), `"paused_until":null`) {
-		t.Fatalf("sms json %s", j)
-	}
 
-	ov, err = s.Overview(ctx, t0.Add(2*time.Hour), cfg)
+	ov, err = s.Overview(ctx, t0.Add(2*time.Hour))
 	if err != nil || ov.Providers[0].PausedUntil != nil || ov.Providers[0].Minute.Used != 0 {
 		t.Fatalf("after pause: %+v %v", ov.Providers[0], err)
 	}
 
-	empty, err := newStore(t).Overview(ctx, t0, cfg)
+	empty, err := newStore(t).Overview(ctx, t0)
 	if err != nil || empty.QueueDepth != 0 || empty.OldestWaitingAt != nil {
 		t.Fatalf("empty %+v %v", empty, err)
 	}

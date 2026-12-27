@@ -155,8 +155,9 @@ ADMIN_TOKEN="$(secret)"
 NEW_PASSWORD="$(secret)"
 (
   umask 077
-  printf '%s\n' "INTERNAL_API_TOKEN=$(secret)" "AUDIT_KEY=$(secret)" "SERVICE_KEYS=${KEYS}" \
-    "COMMSGUN_CONFIG=${KIT_CONFIG}" COMMSGUN_ALLOW_FAKE=1 ENQUEUE_ADDR=0.0.0.0:9200 ADMIN_ADDR=0.0.0.0:9201 \
+  printf '%s\n' "INTERNAL_API_TOKEN=$(secret)" "AUDIT_KEY=$(secret)" "CREDENTIALS_KEY=$(secret)" \
+    "SERVICE_KEYS=${KEYS}" "COMMSGUN_CONFIG=${KIT_CONFIG}" COMMSGUN_ALLOW_FAKE=1 ENQUEUE_ADDR=0.0.0.0:9200 \
+    ADMIN_ADDR=0.0.0.0:9201 \
     >"${WORK}/kit.env"
   printf '%s\n' "ADMIN_API_TOKEN=${ADMIN_TOKEN}" "COMMSGUN_CONFIG=${LEGACY_CONFIG}" COMMSGUN_ALLOW_FAKE=1 AUTH_MODE=both \
     ENQUEUE_ADDR=0.0.0.0:9200 ADMIN_ADDR=0.0.0.0:9201 >"${WORK}/legacy.env"
@@ -268,7 +269,8 @@ now_ms="$(date +%s%3N)"
 as_app "$kitdata" "$scratch" -bail "$M/a/commsgun.db" "
   UPDATE messages SET state = 'sending', locked_until = ${now_ms} + 30000 WHERE id = '${MSG[LEASED]}' AND state = 'queued';
   UPDATE messages SET attempts = 1, next_attempt_at = ${now_ms} + 60000 WHERE id = '${MSG[RETRY]}' AND state = 'queued';
-  INSERT INTO attempts VALUES ('${MSG[RETRY]}', 1, ${now_ms}, 5, 'retryable', 'provider_unavailable', 503, 'unavailable', '');" \
+  INSERT INTO attempts (message_id, n, started_at, duration_ms, outcome, error_type, provider_status, provider_error, message)
+    VALUES ('${MSG[RETRY]}', 1, ${now_ms}, 5, 'retryable', 'provider_unavailable', 503, 'unavailable', '');" \
   >/dev/null || fail "kit states" "the lease and the retry could not be written"
 pass "admin CLI: disable, revoke, unlink, relink, reset-password; one message left sending and one queued after an attempt"
 

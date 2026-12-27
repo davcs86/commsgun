@@ -20,9 +20,10 @@ SMOKE_MCP_TOOL_ARGS='{}'
 # unset: all interfaces, with its port. For example: SMOKE_ENV=(REGION=eu "GREETING=hello there")
 # commsgun's: COMMSGUN_CONFIG with one app per service class, named as the throwaway SERVICE_KEYS name their keys (app
 # enqueues, smtp submits), the probe's app ops (keyed by SMOKE_SERVICES below; sms with no provider, so its probes are
-# held, and 3 a minute, which the probe's rate-limit spec reaches), and the fake provider, so nothing leaves the host. The Go serve tests read this list too
-# (api/cmd/commsgun-api/settings_test.go).
+# held, and 3 a minute, which the probe's rate-limit spec reaches), and the fake provider, so nothing leaves the host;
+# CREDENTIALS_KEY is a test value. The Go serve tests read this list too (api/cmd/commsgun-api/settings_test.go).
 SMOKE_ENV=(
+  CREDENTIALS_KEY=smoke-test-credentials-key-not-a-secret
   ENQUEUE_ADDR=0.0.0.0:9200
   COMMSGUN_ALLOW_FAKE=1
   'COMMSGUN_CONFIG={"apps":[{"id":"app","channels":{"email":{"per_minute":60,"per_day":1000,"senders":["smoke@commsgun.test"],"default_sender":"smoke@commsgun.test"}}},{"id":"smtp","smtp_submission":true,"channels":{"email":{"per_minute":60,"per_day":1000,"senders":["smoke@commsgun.test"],"default_sender":"smoke@commsgun.test"}}},{"id":"ops","channels":{"email":{"per_minute":60,"per_day":1000,"senders":["probe@commsgun.test"],"default_sender":"probe@commsgun.test"},"sms":{"per_minute":3,"per_day":100}}}],"providers":{"email":{"name":"fake","per_minute":60,"per_day":1000},"sms":null}}'

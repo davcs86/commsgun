@@ -37,8 +37,9 @@ No exceptions for small or obvious tasks — honoring the letter while dodging t
 <!-- context-forge:behavioral-contract:end -->
 Two containers built from one repo. `api/` (Go): enqueue listener 9200, admin listener 9201, SQLite under
 `DATA_DIR` (`/data`), one worker. `ui/` (SvelteKit, Node adapter): admin dashboard on 9202 that
-calls the admin API server-side; read-only except the hello-world probe (`POST /admin/v1/probes`, sent as app
-`ops`). Design: `docs/superpowers/specs/2026-11-13-commsgun-design.md`.
+calls the admin API server-side; it changes only the providers, with their API keys and limits, and sends the
+hello-world probe as app `ops`. Design: `docs/superpowers/specs/2026-11-13-commsgun-design.md`; providers and their
+quotas: `docs/superpowers/specs/2026-12-27-multi-provider-quotas-design.md`.
 
 <!-- context-forge:constitution-pointer:start -->
 > **Constitutions:** cross-module and edge seams (`CG-*`: the three-copy admin JSON, mirrored limits, the
@@ -71,7 +72,8 @@ From the repository root (one Go module, `go.mod`):
 4. No secret, message body, subject or address in a log or an error string. Logs carry ids (message, request)
    and enumerated facts (app, channel, counts, status, outcome, durations); provider text only once sanitised.
 5. Secrets (`ADMIN_PASSWORD`, `SESSION_SECRET`, `ADMIN_API_TOKEN`, app keys) are read only in server-only
-   code, compared in constant time, and never appear in a fixture.
+   code, compared in constant time, and never appear in a fixture. A provider's API key is stored only sealed
+   (`api/internal/seal`) and no response, log or error carries it.
 6. Keep base-image digest and `ci.yml` action SHA pins; bump them deliberately.
 7. Comments state constraints only, at most 2 lines. How and why belong in the PR or the spec.
 

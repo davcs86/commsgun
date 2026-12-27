@@ -14,7 +14,7 @@ func TestDuePollsReadsCommittedAttemptFromReadPool(t *testing.T) {
 	id := enqueueOne(t, s, "k1", t0)
 	claimOne(t, s, t0)
 	firstPoll := t0.Add(time.Minute)
-	if err := s.RecordAttempt(ctx, t0, id, provider.SendResult{Outcome: provider.Accepted, ProviderID: "re_1"}, t0, time.Minute, firstPoll); err != nil {
+	if _, err := s.RecordAttempt(ctx, t0, id, provider.SendResult{Outcome: provider.Accepted, ProviderID: "re_1"}, t0, time.Minute, firstPoll, false); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s.DuePolls(ctx, firstPoll.Add(-time.Millisecond), 10); err != nil || len(got) != 0 {

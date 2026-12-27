@@ -41,9 +41,10 @@ func (s *Store) Sweep(ctx context.Context, now time.Time) (res SweepResult, err 
 	}
 	res.Requests = affected(r)
 	r, err = tx.ExecContext(ctx,
-		`DELETE FROM rate_counters WHERE (window_kind=? AND window_start<?) OR (window_kind=? AND window_start<?)`,
-		windowMinute, now.Add(-constants.MinuteCounterMaxAge).UnixMilli(),
-		windowDay, now.Add(-constants.DayCounterMaxAge).UnixMilli())
+		`DELETE FROM rate_counters WHERE (window_kind=? AND window_start<?)
+		 OR (window_kind=? AND window_start < CASE WHEN scope GLOB 'provider:*' THEN ? ELSE ? END)`,
+		windowMinute, now.Add(-constants.MinuteCounterMaxAge).UnixMilli(), windowDay,
+		now.Add(-constants.ProviderDayCounterMaxAge).UnixMilli(), now.Add(-constants.DayCounterMaxAge).UnixMilli())
 	if err != nil {
 		return res, translate(err)
 	}

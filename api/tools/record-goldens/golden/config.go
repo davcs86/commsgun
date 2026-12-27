@@ -19,6 +19,8 @@ const SMTPServerName = "smtp.commsgun.test"
 const (
 	ResendAPIKey = "re_test_golden_not_a_real_key_0000000000"
 	wrongKey     = "golden-test-wrong-key-not-a-secret-000000"
+
+	credentialsKey = "golden-test-credentials-key-not-a-secret"
 )
 
 // app is one COMMSGUN_CONFIG app, and its SERVICE_KEYS entry (Key, class smtp when SMTP); each exists for the cases its
@@ -106,11 +108,12 @@ func env(k string) string {
 		"COMMSGUN_CONFIG": ConfigJSON(),
 		"SERVICE_KEYS":    ServiceKeysJSON(),
 		"RESEND_API_KEY":  ResendAPIKey,
+		"CREDENTIALS_KEY": credentialsKey,
 	}[k]
 }
 
 func secrets() []string {
-	out := []string{ResendAPIKey, wrongKey}
+	out := []string{ResendAPIKey, credentialsKey, wrongKey}
 	for _, a := range apps {
 		out = append(out, a.Key)
 	}

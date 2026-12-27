@@ -416,7 +416,7 @@ test('provider usage shows the day and minute limits, the reset time and held me
 	await page.goto('/');
 	const usage = page.getByRole('region', { name: 'Provider usage' });
 	const email = usage.getByRole('listitem').filter({ hasText: 'Email' });
-	await expect(email).toContainText('fake');
+	await expect(email).toContainText('Fake');
 	await expect(email).toContainText(/\d+ \/ 1000 today/);
 	await expect(email).toContainText(/\d+ \/ 60 this minute/);
 	await expect(email.getByText(/^resets/)).toBeVisible();

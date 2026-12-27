@@ -57,8 +57,8 @@ kit() {
     INSERT INTO tenantkit_import VALUES ('schema_version', '2', '/legacy/commsgun.db', 0, '', 0, '', '{}', ${NOW_S} - 3600);
     INSERT INTO roles VALUES ('admin');
     ATTACH '$2' AS l;
-    INSERT INTO requests SELECT * FROM l.requests; INSERT INTO messages SELECT * FROM l.messages;
-    INSERT INTO attempts SELECT * FROM l.attempts;
+    INSERT INTO requests SELECT * FROM l.requests; INSERT INTO messages SELECT *, NULL FROM l.messages;
+    INSERT INTO attempts SELECT *, NULL FROM l.attempts;
     INSERT INTO users (id, username, disabled, created_at, updated_at)
       SELECT id, CASE id WHEN '${ALICE2}' THEN 'alice-a05f92' ELSE ltrim(username, '_.-') END, disabled,
         created_at / 1000, updated_at / 1000 FROM l.users;
@@ -94,9 +94,9 @@ changes() {
         NULL, 1, ${t}, ${t}, ${t}, ${t}, ${t} + 3600000, NULL, NULL, NULL, 1),
       ('m5b', 'k5', 'authelia', 'email', 'e@x.invalid', 'a@x.invalid', 'queued', 0, 'resend', NULL, 's', 't', NULL, NULL, 1,
         ${t}, ${t}, NULL, NULL, ${t} + 3600000, ${t}, NULL, NULL, 0);
-    INSERT INTO attempts VALUES ('m2', 1, ${t}, 10, 'accepted', NULL, 200, NULL, ''),
-      ('m3', 1, ${t}, 10, 'retryable', 'provider_unavailable', 503, 'internal_server_error', ''),
-      ('m5a', 1, ${t}, 10, 'accepted', NULL, 200, NULL, '');
+    INSERT INTO attempts VALUES ('m2', 1, ${t}, 10, 'accepted', NULL, 200, NULL, '', 'resend'),
+      ('m3', 1, ${t}, 10, 'retryable', 'provider_unavailable', 503, 'internal_server_error', '', 'resend'),
+      ('m5a', 1, ${t}, 10, 'accepted', NULL, 200, NULL, '', NULL);
     -- disabled; no_role (a local user revoked); unverified (the last check two days ago); a relink; an unlink; an
     -- ambiguous issuer; a link made in the kit (with the role the sign-in records); a reset; enabled in the kit only;
     -- a user created in the kit.

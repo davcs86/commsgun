@@ -2,7 +2,6 @@ package config
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +17,8 @@ import (
 const (
 	key1 = "k1-0123456789abcdef0123456789abcdef"
 	key2 = "k2-0123456789abcdef0123456789abcdef"
+
+	credentialsKey = "ck-0123456789abcdef0123456789abcdef"
 )
 
 // useKitKeys gives c serve's KeyAuth over SERVICE_KEYS (name to {key, class}) and commsgun's roles.yaml.
@@ -67,7 +68,7 @@ func prov(d doc, ch string) doc {
 type env map[string]string
 
 func baseEnv() env {
-	return env{"RESEND_API_KEY": "re_secret_value_123"}
+	return env{"RESEND_API_KEY": "re_secret_value_123", "CREDENTIALS_KEY": credentialsKey}
 }
 
 func load(t *testing.T, d any, e env) (*Config, error) {
@@ -132,6 +133,9 @@ func TestLoadRejects(t *testing.T) {
 			e["COMMSGUN_ALLOW_FAKE"] = "true"
 		}, "", "COMMSGUN_ALLOW_FAKE"},
 		{"no apps", func(d doc, e env) { d["apps"] = []any{} }, "", "apps"},
+		{"mailgun, which only the dashboard adds", func(d doc, e env) { prov(d, "email")["name"] = "mailgun" }, "", "providers.email.name"},
+		{"no CREDENTIALS_KEY", func(d doc, e env) { delete(e, "CREDENTIALS_KEY") }, "", "CREDENTIALS_KEY"},
+		{"short CREDENTIALS_KEY", func(d doc, e env) { e["CREDENTIALS_KEY"] = key1[:31] }, "", "CREDENTIALS_KEY"},
 		{"invalid JSON", nil, `{"apps": [`, "COMMSGUN_CONFIG"},
 		{"empty config", nil, ``, "COMMSGUN_CONFIG"},
 		{"unknown field", func(d doc, e env) { app0(d)["secret_extra"] = 1 }, "", "COMMSGUN_CONFIG"},
@@ -155,7 +159,7 @@ func TestLoadRejects(t *testing.T) {
 			if !strings.Contains(msg, tc.field) {
 				t.Errorf("error %q does not name %q", msg, tc.field)
 			}
-			for _, secret := range []string{key1, key2, "re_secret_value_123", key1[:31]} {
+			for _, secret := range []string{key1, key2, "re_secret_value_123", credentialsKey, key1[:31]} {
 				if strings.Contains(msg, secret) {
 					t.Errorf("error leaks a secret value: %q", msg)
 				}
@@ -172,7 +176,7 @@ func TestLoadValid(t *testing.T) {
 	if c.Providers[model.ChannelSMS] != nil {
 		t.Errorf("sms provider = %+v, want nil", c.Providers[model.ChannelSMS])
 	}
-	if p := c.Providers[model.ChannelEmail]; p == nil || p.Name != "resend" || p.PerMinute != 60 || p.PerDay != 100 {
+	if p := c.Providers[model.ChannelEmail]; p == nil || p.Type != "resend" || p.PerMinute != 60 || p.PerDay != 100 {
 		t.Errorf("email provider = %+v", p)
 	}
 	if c.ResendAPIKey != "re_secret_value_123" || c.AllowFake {
@@ -199,12 +203,12 @@ func TestLoadFake(t *testing.T) {
 	d := validDoc()
 	prov(d, "email")["name"] = "fake"
 	d["providers"].(doc)["sms"] = doc{"name": "fake", "per_minute": 1, "per_day": 1}
-	e := env{"COMMSGUN_ALLOW_FAKE": "1"}
+	e := env{"COMMSGUN_ALLOW_FAKE": "1", "CREDENTIALS_KEY": credentialsKey}
 	c, err := load(t, d, e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.AllowFake || c.Providers[model.ChannelSMS].Name != "fake" {
+	if !c.AllowFake || c.Providers[model.ChannelSMS].Type != "fake" {
 		t.Errorf("config = %+v", c)
 	}
 }
@@ -402,19 +406,5 @@ func TestProviderErrorTextPinned(t *testing.T) {
 				t.Fatalf("got %v, want %s", err, tc.want)
 			}
 		})
-	}
-}
-
-func TestProviderTypes(t *testing.T) {
-	r, ok := LookupProviderType("resend")
-	if !ok || fmt.Sprint(r.Channels) != "[email]" {
-		t.Fatalf("resend %v %v", ok, r.Channels)
-	}
-	f, ok := LookupProviderType("fake")
-	if !ok || fmt.Sprint(f.Channels) != "[email sms]" {
-		t.Fatalf("fake %v %v", ok, f.Channels)
-	}
-	if _, ok := LookupProviderType("smtp"); ok {
-		t.Fatal("smtp found")
 	}
 }

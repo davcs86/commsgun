@@ -35,6 +35,12 @@ const (
 	PingTimeout          = 2 * time.Second
 	MinuteCounterMaxAge  = time.Hour
 	DayCounterMaxAge     = 48 * time.Hour
+	// ProviderDayCounterMaxAge outlives every calendar month: a provider's month usage is the sum of its days.
+	ProviderDayCounterMaxAge = 32 * 24 * time.Hour
+	// PinWindow is how long only the provider that may have accepted a message can send it again.
+	PinWindow                = 5 * time.Minute
+	ProviderDefaultPerMinute = 60
+	ProviderIDBytes          = 4
 
 	ReadHeaderTimeout = 5 * time.Second
 	ReadTimeout       = 15 * time.Second
@@ -45,6 +51,11 @@ const (
 	ProviderResponseMaxBytes = 64 << 10
 	RateLimitDefaultPause    = time.Second
 	RateLimitMaxPause        = time.Hour
+	// MailgunRatePause is the pause after a Mailgun 420 or 429 that gives no time.
+	MailgunRatePause = time.Minute
+	// MailgunLogsWindow covers the last poll in PollSchedule.
+	MailgunLogsWindow = 3 * 24 * time.Hour
+	MailgunLogsLimit  = 50
 
 	AdminDefaultRange   = time.Hour
 	AdminMaxRange       = 31 * 24 * time.Hour

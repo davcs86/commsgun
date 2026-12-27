@@ -71,6 +71,9 @@ const (
 	OutcomePermanent Outcome = "permanent"
 )
 
+// Limits are a provider's caps per UTC minute, day and calendar month; 0 means none.
+type Limits struct{ PerMinute, PerDay, PerMonth int }
+
 // Message is the admin API shape; bodies are never part of it. Nil pointers serialise as null.
 type Message struct {
 	ID                string     `json:"id"`
@@ -92,6 +95,7 @@ type Message struct {
 	ExpiresAt         time.Time  `json:"expires_at"`
 	NextAttemptAt     *time.Time `json:"next_attempt_at"`
 	SourceIP          string     `json:"source_ip"`
+	ProviderLabel     *string    `json:"provider_label"`
 }
 
 type Attempt struct {
@@ -103,4 +107,6 @@ type Attempt struct {
 	ProviderStatus *int       `json:"provider_status"`
 	ProviderError  *string    `json:"provider_error"`
 	Message        string     `json:"message"`
+	Provider       *string    `json:"provider"`
+	ProviderLabel  *string    `json:"provider_label"`
 }

@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/davcs86/commsgun/api/internal/clock"
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/listeners"
 	"github.com/davcs86/commsgun/api/internal/model"
@@ -79,17 +78,12 @@ func start(Options) (h *harness, err error) {
 	}
 	h.resend = newResendStub()
 	hc := &http.Client{Timeout: constants.HTTPClientTimeout}
-	cfg, err := config.Load(env)
-	if err != nil {
-		return h, err
-	}
-	email := cfg.Providers[model.ChannelEmail]
 	opts := service.Options{
 		Clock: h.clk,
 		// Backoff's jitter draws from Rand; a fixed 0.5 is no jitter.
 		Rand: func() float64 { return 0.5 },
-		Providers: map[worker.InstanceKey]provider.Provider{
-			{Channel: model.ChannelEmail, ID: email.ID}: provider.NewResend(cfg.ResendAPIKey, hc, h.resend.srv.URL),
+		Build: func(_ model.Channel, _ string, s provider.Spec) provider.Provider {
+			return provider.NewResend(s.Credential, hc, h.resend.srv.URL)
 		},
 	}
 	getenv := func(k string) string {

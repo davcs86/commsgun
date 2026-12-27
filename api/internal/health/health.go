@@ -8,17 +8,15 @@ import (
 	"time"
 
 	"github.com/davcs86/commsgun/api/internal/clock"
-	"github.com/davcs86/commsgun/api/internal/config"
 	"github.com/davcs86/commsgun/api/internal/constants"
-	"github.com/davcs86/commsgun/api/internal/model"
 )
 
 type Pinger interface {
 	Ping(ctx context.Context) error
-	Backlog(ctx context.Context, now time.Time, providers map[model.Channel]*config.ProviderCfg) (time.Time, bool, error)
+	Backlog(ctx context.Context, now time.Time) (time.Time, bool, error)
 }
 
-func Handler(st Pinger, lastTick func() time.Time, clk clock.Clock, providers map[model.Channel]*config.ProviderCfg) http.Handler {
+func Handler(st Pinger, lastTick func() time.Time, clk clock.Clock) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if !getOnly(w, r) {
@@ -38,7 +36,7 @@ func Handler(st Pinger, lastTick func() time.Time, clk clock.Clock, providers ma
 			return
 		}
 		now := clk.Now()
-		oldest, ok, err := st.Backlog(r.Context(), now, providers)
+		oldest, ok, err := st.Backlog(r.Context(), now)
 		switch {
 		case err != nil:
 			write(w, http.StatusServiceUnavailable, map[string]any{"status": "unavailable", "reason": "db"})

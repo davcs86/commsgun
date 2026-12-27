@@ -104,6 +104,22 @@ func TestAdminMethodsNeedASessionAndTheirPermission(t *testing.T) {
 			_, err := e.client.SendProbe(ctx, as(tk, &apiv1.SendProbeRequest{Channel: "email", To: "me@example.com"}))
 			return err
 		},
+		"ListProviders": func(tk string) error {
+			_, err := e.client.ListProviders(ctx, as(tk, &apiv1.ListProvidersRequest{}))
+			return err
+		},
+		"CreateProvider": func(tk string) error {
+			_, err := e.client.CreateProvider(ctx, as(tk, createMailgun("x")))
+			return err
+		},
+		"UpdateProvider": func(tk string) error {
+			_, err := e.client.UpdateProvider(ctx, as(tk, &apiv1.UpdateProviderRequest{Channel: "email", Id: "fake", Settings: mailgunSettings("x")}))
+			return err
+		},
+		"DeleteProvider": func(tk string) error {
+			_, err := e.client.DeleteProvider(ctx, as(tk, &apiv1.DeleteProviderRequest{Channel: "email", Id: "fake"}))
+			return err
+		},
 	}
 	for name, call := range calls {
 		if code := connect.CodeOf(call("")); code != connect.CodeUnauthenticated {
@@ -266,9 +282,9 @@ func TestListProbes(t *testing.T) {
 		want      string
 	}{
 		{"ops with sms", true, true, true,
-			`{"app":"ops","available":true,"channels":[{"channel":"email","enabled":true,"provider":"fake","sender":"Ops <ops@example.com>"},{"channel":"sms","enabled":true}]}`},
+			`{"app":"ops","available":true,"channels":[{"channel":"email","enabled":true,"provider":"fake","sender":"Ops <ops@example.com>","providerLabels":["Fake"]},{"channel":"sms","enabled":true}]}`},
 		{"ops without sms", true, false, true,
-			`{"app":"ops","available":true,"channels":[{"channel":"email","enabled":true,"provider":"fake","sender":"Ops <ops@example.com>"},{"channel":"sms"}]}`},
+			`{"app":"ops","available":true,"channels":[{"channel":"email","enabled":true,"provider":"fake","sender":"Ops <ops@example.com>","providerLabels":["Fake"]},{"channel":"sms"}]}`},
 		{"no ops app", false, false, false, `{"app":"ops"}`},
 	} {
 		e := newEnvWith(t, testConfig(tc.ops, tc.sms), testKeys(tc.ops))
@@ -387,7 +403,7 @@ func TestSendProbeKeyCannotCollideWithAnOpsKey(t *testing.T) {
 	app := e.rt.Config.Apps["ops"]
 	other := []byte(`{"channel":"email","to":["x@example.com"],"subject":"s","text":"t"}`)
 	for _, key := range []string{"k1", "probe:k1", "probe.k1"} {
-		if _, fail := enqueue.Submit(context.Background(), e.rt.Config, e.rt.Store, now, &app, key, other, ""); fail != nil {
+		if _, fail := enqueue.Submit(context.Background(), e.rt.Store, now, &app, key, other, ""); fail != nil {
 			t.Fatalf("ops enqueue %q: %+v", key, fail)
 		}
 	}

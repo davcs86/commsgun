@@ -7,7 +7,9 @@ import {
 	type GetFacetsResponse,
 	type GetOverviewResponse,
 	type GetStatsResponse,
+	type DayUsage,
 	type ListProbesResponse,
+	type ListProvidersResponse,
 	type Message as MessageMsg,
 	type Totals as TotalsMsg
 } from '../gen/commsgun/v1/commsgun_pb.js';
@@ -21,9 +23,11 @@ import {
 	type Message,
 	type Overview,
 	type ProbeOptions,
+	type Providers,
 	type Section,
 	type Stats,
-	type Totals
+	type Totals,
+	type WindowUsage
 } from '../types.js';
 import { server } from './api.js';
 
@@ -129,6 +133,7 @@ export function message(m: MessageMsg): Message {
 		attempts: num(m.attempts),
 		errorType: m.errorType ?? null,
 		provider: m.provider ?? null,
+		providerLabel: m.providerLabel ?? null,
 		providerMessageId: m.providerMessageId ?? null,
 		bodyBytes: num(m.bodyBytes),
 		createdAt: iso(m.createdAt),
@@ -148,7 +153,8 @@ export const attempt = (a: AttemptMsg): Attempt => ({
 	errorType: a.errorType ?? null,
 	providerStatus: a.providerStatus === undefined ? null : Number(a.providerStatus),
 	providerError: a.providerError ?? null,
-	message: a.message
+	message: a.message,
+	providerLabel: a.providerLabel ?? null
 });
 
 export const facets = (res: GetFacetsResponse): Facets => ({
@@ -156,12 +162,22 @@ export const facets = (res: GetFacetsResponse): Facets => ({
 	errorTypes: res.errorTypes
 });
 
+const windowUsage = (w: DayUsage | undefined): WindowUsage => ({
+	used: num(w?.used),
+	limit: num(w?.limit),
+	resetsAt: iso(w?.resetsAt)
+});
+
 export const overview = (res: GetOverviewResponse): Overview => ({
 	providers: res.providers.map((p) => ({
 		channel: p.channel,
+		id: p.id,
 		name: p.name ?? null,
+		label: p.label,
+		enabled: p.enabled,
 		minute: { used: num(p.minute?.used), limit: num(p.minute?.limit) },
-		day: { used: num(p.day?.used), limit: num(p.day?.limit), resetsAt: iso(p.day?.resetsAt) },
+		day: windowUsage(p.day),
+		month: windowUsage(p.month),
 		pausedUntil: iso(p.pausedUntil),
 		pauseReason: p.pauseReason ?? null,
 		held: num(p.held)
@@ -173,8 +189,34 @@ export const probeOptions = (res: ListProbesResponse): ProbeOptions => ({
 	available: res.available,
 	channels: res.channels.flatMap((c) => {
 		const channel = CHANNELS.find((k) => k === c.channel);
-		return channel
-			? [{ channel, enabled: c.enabled, provider: c.provider ?? null, sender: c.sender ?? null }]
-			: [];
+		if (!channel) return [];
+		const { enabled, providerLabels } = c;
+		return [
+			{ channel, enabled, provider: c.provider ?? null, providerLabels, sender: c.sender ?? null }
+		];
 	})
+});
+
+export const providers = (res: ListProvidersResponse): Providers => ({
+	providers: res.providers.map((p) => ({
+		channel: p.channel,
+		id: p.id,
+		type: p.type,
+		label: p.label,
+		domain: p.domain,
+		region: p.region,
+		perMinute: num(p.perMinute),
+		perDay: num(p.perDay),
+		perMonth: num(p.perMonth),
+		enabled: p.enabled,
+		usable: p.usable
+	})),
+	types: res.types.map(({ name, label, channels, needsCredential, needsDomain }) => ({
+		name,
+		label,
+		channels,
+		needsCredential,
+		needsDomain
+	})),
+	defaultPerMinute: num(res.defaultPerMinute)
 });

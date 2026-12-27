@@ -6,32 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-tenant-kit/go/acl"
-	kitstore "github.com/davcs86/homelab-tenant-kit/go/store"
-
-	aclfiles "github.com/davcs86/commsgun/api/acl"
 	"github.com/davcs86/commsgun/api/internal/store"
-	"github.com/davcs86/commsgun/api/internal/store/migrations"
+	"github.com/davcs86/commsgun/api/internal/store/storetest"
 )
-
-// openKit opens and migrates the kit's sqlite store under a temp dir, as serve does.
-func openKit(t *testing.T) *kitstore.DB {
-	t.Helper()
-	ctx := context.Background()
-	db, err := kitstore.Open(ctx, kitstore.Config{Driver: "sqlite", DataDir: t.TempDir(), Name: "commsgun", SecureDelete: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := migrations.Run(ctx, db, roles); err != nil {
-		t.Fatal(err)
-	}
-	return db
-}
 
 // tenantSchema is the DDL sqlite keeps for commsgun's five tables and their indexes.
 func tenantSchema(t *testing.T, db *sql.DB) map[string]string {
@@ -53,8 +30,11 @@ func tenantSchema(t *testing.T, db *sql.DB) map[string]string {
 	return out
 }
 
-// TestKitMigrationEqualsLegacySchema: migration 0001_commsgun keeps schema version 2's tables and indexes verbatim, so
-// the importer can copy every row as it is.
+// addedColumns are the nullable columns 0002 adds to schema version 2's tables; the importer leaves them null.
+var addedColumns = map[string]string{"messages": "pinned_until INTEGER", "attempts": "provider TEXT"}
+
+// TestKitMigrationEqualsLegacySchema: the migrations keep schema version 2's tables and indexes verbatim but for
+// addedColumns, so the importer can copy every row as it is.
 func TestKitMigrationEqualsLegacySchema(t *testing.T) {
 	legacy, err := sql.Open("sqlite", "file:"+t.TempDir()+"/legacy.db")
 	if err != nil {
@@ -65,11 +45,18 @@ func TestKitMigrationEqualsLegacySchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := tenantSchema(t, legacy)
-	got := tenantSchema(t, openKit(t).Writer())
+	got := tenantSchema(t, storetest.DB(t).Writer())
 	if len(want) != 8 {
 		t.Fatalf("legacy schema has %d tables and indexes, want 8 (5 tables, 3 indexes)", len(want))
 	}
 	for name, ddl := range want {
+		if add := addedColumns[name]; add != "" {
+			if !strings.Contains(got[name], add) {
+				t.Errorf("%s lacks %s", name, add)
+			}
+			got[name] = strings.Replace(got[name], add+", ", "", 1)
+			got[name] = strings.Replace(got[name], ", "+add, "", 1)
+		}
 		if got[name] != ddl {
 			t.Errorf("%s differs:\n kit: %s\nwant: %s", name, oneLine(got[name]), oneLine(ddl))
 		}
@@ -83,7 +70,7 @@ func TestKitMigrationEqualsLegacySchema(t *testing.T) {
 
 // TestNewServesTheKitStore: the store over the kit's database answers, and Close leaves the kit's pools open.
 func TestNewServesTheKitStore(t *testing.T) {
-	db := openKit(t)
+	db := storetest.DB(t)
 	st := store.New(db)
 	if err := st.Ping(context.Background()); err != nil {
 		t.Fatal(err)

@@ -14,7 +14,7 @@ import (
 
 func submit(cfg *config.Config, st Enqueuer, appID, key, body string) (Outcome, *Failure) {
 	app := cfg.Apps[appID]
-	return Submit(context.Background(), cfg, st, testNow, &app, key, []byte(body), "192.0.2.9")
+	return Submit(context.Background(), st, testNow, &app, key, []byte(body), "192.0.2.9")
 }
 
 func TestSubmitQueues(t *testing.T) {

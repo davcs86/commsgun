@@ -9,6 +9,7 @@ import (
 	"github.com/davcs86/commsgun/api/internal/clock"
 	"github.com/davcs86/commsgun/api/internal/constants"
 	"github.com/davcs86/commsgun/api/internal/model"
+	"github.com/davcs86/commsgun/api/internal/pool"
 	"github.com/davcs86/commsgun/api/internal/provider"
 	"github.com/davcs86/commsgun/api/internal/store"
 )
@@ -20,16 +21,21 @@ type pollStore interface {
 	ClearPoll(ctx context.Context, now time.Time, id string) error
 }
 
-// Poller learns the final delivery state of sent emails from their provider.
-type Poller struct {
-	st       pollStore
-	checkers map[InstanceKey]provider.StatusChecker
-	clk      clock.Clock
-	log      *slog.Logger
+// checkers finds the client that answers a provider's delivery status, nil when there is none.
+type checkers interface {
+	Checker(ctx context.Context, channel model.Channel, id string) (provider.StatusChecker, error)
 }
 
-func NewPoller(st *store.Store, checkers map[InstanceKey]provider.StatusChecker, clk clock.Clock, log *slog.Logger) *Poller {
-	return &Poller{st: st, checkers: checkers, clk: clk, log: log}
+// Poller learns the final delivery state of sent emails from their provider.
+type Poller struct {
+	st  pollStore
+	in  checkers
+	clk clock.Clock
+	log *slog.Logger
+}
+
+func NewPoller(st *store.Store, in checkers, clk clock.Clock, log *slog.Logger) *Poller {
+	return &Poller{st: st, in: in, clk: clk, log: log}
 }
 
 func (p *Poller) Run(ctx context.Context) {
@@ -69,7 +75,12 @@ func (p *Poller) poll(ctx context.Context, m model.Message) error {
 	bg := context.WithoutCancel(ctx)
 	var checker provider.StatusChecker
 	if m.Provider != nil {
-		checker = p.checkers[InstanceKey{m.Channel, *m.Provider}]
+		var err error
+		if checker, err = p.in.Checker(ctx, m.Channel, *m.Provider); errors.Is(err, pool.ErrUnusable) {
+			return p.st.RecordPollError(bg, p.clk.Now(), m.ID)
+		} else if err != nil {
+			return err
+		}
 	}
 	if checker == nil || m.ProviderMessageID == nil {
 		p.log.Warn("message cannot be polled; polling stopped", "message_id", m.ID)
