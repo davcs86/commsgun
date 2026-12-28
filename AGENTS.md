@@ -43,7 +43,7 @@ quotas: `docs/superpowers/specs/2026-12-27-multi-provider-quotas-design.md`.
 
 <!-- context-forge:constitution-pointer:start -->
 > **Constitutions:** cross-module and edge seams (`CG-*`: the three-copy admin JSON, mirrored limits, the
-> proxy-header quartet, the exact adapter pin, probe error names, image publication) live in
+> client-address headers, the exact adapter pin, probe error names, image publication) live in
 > [`docs/context-constitution.md`](docs/context-constitution.md); module invariants in
 > [`api/docs/context-constitution.md`](api/docs/context-constitution.md) (`API-*`) and
 > [`docs/ui-context-constitution.md`](docs/ui-context-constitution.md) (`UI-*`; kept out of `ui/`, which is the UI
@@ -71,7 +71,7 @@ From the repository root (one Go module, `go.mod`):
 3. The enqueue port (9200) is tailnet-only; the admin port (9201) is never published to the host.
 4. No secret, message body, subject or address in a log or an error string. Logs carry ids (message, request)
    and enumerated facts (app, channel, counts, status, outcome, durations); provider text only once sanitised.
-5. Secrets (`ADMIN_PASSWORD`, `SESSION_SECRET`, `ADMIN_API_TOKEN`, app keys) are read only in server-only
+5. Secrets (`INTERNAL_API_TOKEN`, `SESSION_SEAL_KEY`, `AUDIT_KEY`, `CREDENTIALS_KEY`, the app keys in `SERVICE_KEYS`) are read only in server-only
    code, compared in constant time, and never appear in a fixture. A provider's API key is stored only sealed
    (`api/internal/seal`) and no response, log or error carries it.
 6. Keep base-image digest and `ci.yml` action SHA pins; bump them deliberately.
