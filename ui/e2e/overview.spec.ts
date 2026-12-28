@@ -786,7 +786,8 @@ test('at 360 px and 200 % text the days under the chart stay in its card', async
 	const chart = page.getByTestId('outcome-chart');
 	const days = chart.locator('[aria-hidden="true"] span', { hasText: /\d{2}:\d{2}$/ });
 	const [first, middle, last] = [days.nth(0), days.nth(1), days.nth(2)];
-	await expect(first).toHaveText(/^Yesterday /);
+	// In the last hour of a UTC day the 24 hours start at this day's 00:00.
+	await expect(first).toHaveText(/^(Yesterday|Today) /);
 	await expect(middle).toBeVisible();
 	await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 	const right = async (of: Locator) => {
