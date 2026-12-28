@@ -102,7 +102,7 @@ func SMTP(svc *service.Service, getenv func(string) string, log *slog.Logger) (f
 }
 
 // serveUntil runs serve until ctx ends, then shuts it down within constants.ShutdownTimeout, closing what is still
-// open after that. A return of serve before then is the listener's failure.
+// open after that; a return of serve before then is its failure. go-smtp's Close does nothing after its Shutdown.
 func serveUntil(ctx context.Context, serve func() error, shutdown func(context.Context) error, closeNow func() error, log *slog.Logger, kind string) error {
 	done := make(chan error, 1)
 	go func() { done <- serve() }()
@@ -115,7 +115,7 @@ func serveUntil(ctx context.Context, serve func() error, shutdown func(context.C
 	defer cancel()
 	err := shutdown(sctx)
 	if err != nil {
-		log.Warn(kind+" shutdown timed out; closing open connections", "timeout_ms", constants.ShutdownTimeout.Milliseconds())
+		log.Warn(kind+" shutdown timed out", "timeout_ms", constants.ShutdownTimeout.Milliseconds())
 		err = errors.Join(err, closeNow())
 	}
 	<-done

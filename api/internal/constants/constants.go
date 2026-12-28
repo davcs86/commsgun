@@ -45,7 +45,8 @@ const (
 	ReadHeaderTimeout = 5 * time.Second
 	ReadTimeout       = 15 * time.Second
 	WriteTimeout      = 30 * time.Second
-	ShutdownTimeout   = 10 * time.Second
+	// ShutdownTimeout ends, with time to close what is left, within the 8 s the kit gives all that serve runs (CG-06).
+	ShutdownTimeout   = 6 * time.Second
 	HTTPClientTimeout = 20 * time.Second
 
 	ProviderResponseMaxBytes = 64 << 10

@@ -10,6 +10,9 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"io"
+	"log/slog"
 	"math/big"
 	"net"
 	"os"
@@ -17,6 +20,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/davcs86/homelab-tenant-kit/go/app"
 
 	"github.com/davcs86/commsgun/api/internal/listeners"
 	"github.com/davcs86/commsgun/api/internal/service"
@@ -175,6 +180,69 @@ func TestSMTPRefusesBelowTLS12(t *testing.T) {
 	}
 	if err := starttls(tls.VersionTLS10, tls.VersionTLS11); err == nil {
 		t.Fatal("TLS 1.1 handshake succeeded")
+	}
+}
+
+// TestListenersStopWithinTheKitsBudget: with a client that stalls on each listener, both Serves return before the kit's
+// serve gives up on them, and the enqueue client's connection is closed.
+func TestListenersStopWithinTheKitsBudget(t *testing.T) {
+	certFile, keyFile, _ := writePKI(t, t.TempDir())
+	o := open(t, env(map[string]string{"SMTP_ADDR": "127.0.0.1:9203", "SMTP_TLS_CERT_FILE": certFile, "SMTP_TLS_KEY_FILE": keyFile}))
+	ls, err := listeners.List(o.Service, o.Deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addrs, returned := map[string]chan string{}, map[string]chan struct{}{}
+	for i, l := range ls {
+		addr, done := make(chan string, 1), make(chan struct{})
+		addrs[l.Name], returned[l.Name] = addr, done
+		ls[i].Host, ls[i].Port = "127.0.0.1", 0
+		ls[i].Serve = func(ctx context.Context, ln net.Listener) error {
+			defer close(done)
+			addr <- ln.Addr().String()
+			return l.Serve(ctx, ln)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_ = app.Run(ctx, app.Spec{Args: []string{"serve"}, Stdout: io.Discard,
+			Start: func(context.Context, *slog.Logger) (app.Runtime, error) { return app.Runtime{Listeners: ls}, nil }})
+	}()
+
+	// Each stalls once the server has it in hand: a request whose body never comes, and a session that says nothing.
+	stall := func(name, send, answer string) net.Conn {
+		c, err := net.DialTimeout("tcp", <-addrs[name], 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		_ = c.SetDeadline(time.Now().Add(30 * time.Second))
+		if _, err := io.WriteString(c, send); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := bufio.NewReader(c).ReadString('\n'); err != nil || !strings.HasPrefix(got, answer) {
+			t.Fatalf("%s answered %q, %v; want %q", name, got, err, answer)
+		}
+		return c
+	}
+	enqueue := stall("enqueue", "POST /v1/messages HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\nExpect: 100-continue\r\n\r\n", "HTTP/1.1 100 ")
+	stall("smtp", "", "220 ")
+
+	cancel()
+	<-stopped
+	for name, done := range returned {
+		select {
+		case <-done:
+		default:
+			t.Errorf("listener %s was still stopping when the kit's serve gave up on it", name)
+		}
+	}
+	_ = enqueue.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := io.Copy(io.Discard, enqueue); errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Error("the enqueue client's connection is still open after serve stopped")
 	}
 }
 

@@ -63,10 +63,12 @@ From the repository root (one Go module, `go.mod`):
 
 ## Rules
 
-1. **Ports, paths, env var names, response codes, the admin JSON and the image names are a contract** with
+1. **Ports, paths, env var names, response codes and the image names are a contract** with
    the edge (`davcs86/homelab-platform`, deploying from the owner's private config repo) and the subscribers. The
-   "Frozen contracts" tables in `docs/superpowers/plans/` are that contract; `platform-tenant.yml` is its machine form, and a
-   change to one changes the other in the same PR (`scripts/platform-manifest-test.sh`).
+   "Frozen contracts" tables in `docs/superpowers/plans/` are that contract, as the move to the tenant kit left them
+   (`docs/test-map.md`, "Bases for replacements and drops"); `platform-tenant.yml` is its machine form, and a
+   change to one changes the other in the same PR (`scripts/platform-manifest-test.sh`). The admin API is not part of it:
+   only this repo's UI calls it, and its contract is `proto/commsgun/v1/commsgun.proto` (**CG-01**).
 2. **API limits, caps and durations live only in `api/internal/constants/constants.go`.**
 3. The enqueue port (9200) is tailnet-only; the admin port (9201) is never published to the host.
 4. No secret, message body, subject or address in a log or an error string. Logs carry ids (message, request)
