@@ -27,8 +27,8 @@ context you load per task.
 4. **Define success up front, then loop until verified.** State the pass condition before you
    start; claim done only with the check's output from this session in hand.
    *Red flag:* "should work", "looks right", "probably passes".
-   *(Enforced by the `Commands` pipelines and `scripts/smoke.sh`; **CG-01** — the stub keeps UI tests green on
-   a broken contract, so smoke is the real check.)*
+   *(Enforced by the `Commands` pipelines and `scripts/smoke.sh`; **CG-01** — the UI's unit tests run on
+   fakes, so e2e and the contract smoke are the real check.)*
 
 No exceptions for small or obvious tasks — honoring the letter while dodging the intent is a violation.
 
@@ -42,8 +42,8 @@ hello-world probe as app `ops`. Design: `docs/superpowers/specs/2026-11-13-comms
 quotas: `docs/superpowers/specs/2026-12-27-multi-provider-quotas-design.md`.
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitutions:** cross-module and edge seams (`CG-*`: the three-copy admin JSON, mirrored limits, the
-> client-address headers, the exact adapter pin, probe error names, image publication) live in
+> **Constitutions:** cross-module and edge seams (`CG-*`: the admin contract's hand-written mappings,
+> mirrored limits, the client-address headers, the exact adapter pin, probe error names, budgets and settings) live in
 > [`docs/context-constitution.md`](docs/context-constitution.md); module invariants in
 > [`api/docs/context-constitution.md`](api/docs/context-constitution.md) (`API-*`) and
 > [`docs/ui-context-constitution.md`](docs/ui-context-constitution.md) (`UI-*`; kept out of `ui/`, which is the UI
