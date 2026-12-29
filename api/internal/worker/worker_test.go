@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -465,6 +466,52 @@ func (f *failOnceStore) RecordAttempt(ctx context.Context, now time.Time, id str
 		return false, errors.New("injected crash")
 	}
 	return f.Store.RecordAttempt(ctx, now, id, r, started, backoff, firstPoll, keepPin)
+}
+
+// cancelOn cancels once a line with text is written, so that Run returns after the pass that logged it.
+type cancelOn struct {
+	io.Writer
+	text   string
+	cancel context.CancelFunc
+}
+
+func (c cancelOn) Write(b []byte) (int, error) {
+	if strings.Contains(string(b), c.text) {
+		c.cancel()
+	}
+	return c.Writer.Write(b)
+}
+
+// errScan is database/sql's error for a text value in a number's column, which quotes the value.
+var errScan = fmt.Errorf(`sql: Scan error on column index 1, name "attempts": %w`,
+	errors.New(`converting driver.Value type string ("`+rcpt+`") to a int: invalid syntax`))
+
+type unrecordable struct{ *store.Store }
+
+func (unrecordable) RecordAttempt(context.Context, time.Time, string, provider.SendResult, time.Time, time.Duration, time.Time, bool) (bool, error) {
+	return false, errScan
+}
+
+func TestWorkerFailuresLogCauseWithoutText(t *testing.T) {
+	e := newEnv(t, 10, 100)
+	id := e.enqueue(t, "k1", time.Hour)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := slog.New(slog.NewJSONHandler(cancelOn{e.logs, "worker tick failed", cancel}, nil))
+	newWorker(unrecordable{e.st}, e.pool(clients{{model.ChannelEmail, "fake"}: e.fake}), e.clk, log, half).Run(ctx)
+
+	out := e.logs.String()
+	for _, want := range []string{"recording attempt failed", id, "worker tick failed"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %q: %s", want, out)
+		}
+	}
+	if n := strings.Count(out, `"cause":"*errors.errorString"`); n != 2 {
+		t.Errorf("%d lines name the cause's class, want 2: %s", n, out)
+	}
+	if strings.Contains(out, rcpt) {
+		t.Errorf("log carries a recipient: %s", out)
+	}
 }
 
 func TestCrashBetweenSendAndRecord(t *testing.T) {

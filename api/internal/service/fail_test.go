@@ -17,7 +17,7 @@ import (
 )
 
 // TestAdminFailBusyAndInternal (legacy admin/handler_test.go): a busy store answers unavailable with a one-second
-// retry; any other store error is logged with its cause and answered opaquely.
+// retry; any other store error is logged by its cause's class and answered opaquely.
 func TestAdminFailBusyAndInternal(t *testing.T) {
 	var logs strings.Builder
 	s := &Service{log: slog.New(slog.NewJSONHandler(&logs, nil))}
@@ -48,7 +48,8 @@ func TestAdminFailBusyAndInternal(t *testing.T) {
 	if jerr := json.Unmarshal([]byte(logs.String()), &line); jerr != nil {
 		t.Fatalf("log %q: %v", logs.String(), jerr)
 	}
-	if connect.CodeOf(err) != connect.CodeInternal || strings.Contains(err.Error(), "boom") || line["error"] != "boom" {
+	if connect.CodeOf(err) != connect.CodeInternal || strings.Contains(err.Error(), "boom") || line["cause"] != "*errors.errorString" ||
+		strings.Contains(logs.String(), "boom") {
 		t.Fatalf("internal = %v, log %v", err, line)
 	}
 }

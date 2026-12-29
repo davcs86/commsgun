@@ -3,7 +3,6 @@ package enqueue
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -125,22 +124,8 @@ func storeFailure(err error) *Failure {
 	case errors.Is(err, store.ErrQueueFull), errors.Is(err, store.ErrBusy):
 		return &Failure{Status: http.StatusServiceUnavailable, Code: errUnavailable, RetryAfter: constants.RetryAfterBusy}
 	default:
-		return &Failure{Status: http.StatusInternalServerError, Code: errInternal, Cause: causeClass(err)}
+		return &Failure{Status: http.StatusInternalServerError, Code: errInternal, Cause: store.CauseClass(err)}
 	}
-}
-
-// causeClass names err without its text: a context error, else the Go type of the innermost wrapped error.
-func causeClass(err error) string {
-	switch {
-	case errors.Is(err, context.Canceled):
-		return "context_canceled"
-	case errors.Is(err, context.DeadlineExceeded):
-		return "context_deadline_exceeded"
-	}
-	for u := errors.Unwrap(err); u != nil; u = errors.Unwrap(err) {
-		err = u
-	}
-	return fmt.Sprintf("%T", err)
 }
 
 // SourceIP prefers the first X-Forwarded-For address, which the reverse proxy sets.

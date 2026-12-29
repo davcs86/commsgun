@@ -169,7 +169,7 @@ for f in files:
 | `TestModeSwitchEndsRefusedSessions` | replaced | replaced (§4.2) | U4: the kit's sessions. No kit counterpart: a kit session is not tied to `AUTH_MODE`, so a session made before a switch keeps working until it expires or is revoked. Listed under [Gaps](#gaps) for the owner. |
 | `TestReauth` | replaced | replaced (§4.2) | U4: the kit's sessions. The kit links without a password re-check: the provider is asked for a fresh sign-in (`ui/e2e/sso.spec.ts::linking asks the provider for a fresh sign-in and attaches it to the signed-in user`). Repeated wrong current passwords are limited: `kit/go/identity/sessionsvc/service_test.go::TestWrongCurrentPasswordsAreRateLimited`. |
 | `TestSessionGetDelete` | replaced | replaced (§4.2) | U4: the kit's sessions. `kit/go/identity/sessionsvc/service_test.go::TestWhoAmIListsRolesAndPermissions`, `kit/go/identity/sessionsvc/service_test.go::TestSignOutRevokesTheSession`, `kit/go/session/session_test.go::TestSessionExpiresAndRevokes`. |
-| `TestSessionStoreFault` | replaced | replaced (§4.2) | U4: the kit's sessions. Session lookup is the kit's. commsgun's own store faults are opaque `internal` with the cause logged: `api/internal/service/service_test.go::TestStoreFailureIsLoggedNotLeaked`, `api/internal/service/fail_test.go::TestAdminFailBusyAndInternal`. |
+| `TestSessionStoreFault` | replaced | replaced (§4.2) | U4: the kit's sessions. Session lookup is the kit's. commsgun's own store faults are opaque `internal` with the cause's class logged: `api/internal/service/service_test.go::TestStoreFailureIsLoggedNotLeaked`, `api/internal/service/fail_test.go::TestAdminFailBusyAndInternal`. |
 | `TestSessionsLocal` | replaced | replaced (§4.2) | U4: the kit's sessions. `kit/go/identity/sessionsvc/service_test.go::TestSignInReturnsASessionThatWorks`, `kit/go/identity/sessionsvc/service_test.go::TestWrongPasswordUnknownUserAndDisabledUserLookTheSame`, `kit/go/identity/sessionsvc/service_test.go::TestSignInRefusedInOIDCMode`; through serve: `api/cmd/commsgun-api/main_test.go::TestSignInGivesASessionForTheAPI`. |
 | `TestSessionsOIDC` | replaced | replaced (§4.2) | U4: the kit's sessions. `kit/go/identity/sessionsvc/oidc_test.go::TestCreateOIDCSessionRefusals`, `kit/go/identity/sessionsvc/oidc_test.go::TestExistingAccountsAdmitOnlyLinkedPeople`, `kit/go/identity/sessionsvc/oidc_test.go::TestDisabledUserIsRefusedWhateverTheGroups`. |
 | `TestUnknownUsernameUsesDummyHash` | replaced | replaced (§4.2) | U4: the kit's sessions. `kit/go/identity/local/local_test.go::TestWrongPasswordUnknownUserAndDisabledLookAlike`, `kit/go/identity/local/dummy_test.go::TestDummyHashIsBuiltWithTheSource`. |
@@ -181,7 +181,7 @@ for f in files:
 | `TestAdminAuth` | rewritten | `api/internal/service/admin_test.go::TestAdminMethodsNeedASessionAndTheirPermission` | Every admin RPC refuses an anonymous caller (unauthenticated) and a user without the permission (permission_denied). The `ADMIN_API_TOKEN` bearer shapes are replaced (§4.2 K2/K3): the UI's token is `INTERNAL_API_TOKEN`, `kit/go/session/session_test.go::TestAuthenticateNeedsTheInternalToken`. |
 | `TestAdminBadParams` | rewritten | `api/internal/service/admin_test.go::TestAdminBadFilters` | Every refusal by name and field, for `GetStats` and `ListMessages`, including the first of several too-long fields and exactly 31 days. `invalid_instant` is dropped: times are typed `Timestamp`s (PR #23, Task 8). |
 | `TestAdminEndpointsShape` | rewritten | `api/internal/service/admin_test.go::TestAdminAnswers` | Each read RPC over one seeded message: the default range, totals, `source_ip`, the detail, `not_found`, facets and overview, never the body. |
-| `TestAdminFailBusyAndInternal` | rewritten | `api/internal/service/fail_test.go::TestAdminFailBusyAndInternal` | Busy is `unavailable` with a 1 s `RetryInfo` and not logged; anything else is opaque `internal` with the cause logged. |
+| `TestAdminFailBusyAndInternal` | rewritten | `api/internal/service/fail_test.go::TestAdminFailBusyAndInternal` | Busy is `unavailable` with a 1 s `RetryInfo` and not logged; anything else is opaque `internal` with the cause's class logged. |
 | `TestAdminOnlyServesAdminPaths` | dropped | dropped | K2: the Connect codec and the kit chain own methods, routes and decoding. 9201 serves the Connect handlers and the kit's `/healthz`; 9200 keeps the JSON 404 (`goldens/enqueue/not_found_unknown_path.json`). |
 | `TestAdminRejectsNonGET` | dropped | dropped | K2: the Connect codec and the kit chain own methods, routes and decoding. A unary Connect RPC is a POST by protocol. |
 
@@ -265,7 +265,7 @@ for f in files:
 
 | Legacy test | Kind | New home | Note |
 |---|---|---|---|
-| `TestCauseClass` | kept | `api/internal/enqueue/submit_test.go::TestCauseClass` |  |
+| `TestCauseClass` | moved | `api/internal/store/cause_test.go::TestCauseClass` |  |
 | `TestSubmitFailures` | kept | `api/internal/enqueue/submit_test.go::TestSubmitFailures` |  |
 | `TestSubmitQueues` | kept | `api/internal/enqueue/submit_test.go::TestSubmitQueues` |  |
 | `TestSubmitRepeatReportsHeld` | kept | `api/internal/enqueue/submit_test.go::TestSubmitRepeatReportsHeld` |  |

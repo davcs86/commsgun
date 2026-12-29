@@ -77,7 +77,7 @@ func (w *Worker) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := w.Tick(ctx); err != nil && ctx.Err() == nil {
-			w.log.Error("worker tick failed", "error", err)
+			w.log.Error("worker tick failed", "cause", store.CauseClass(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -226,7 +226,7 @@ func (w *Worker) send(ctx context.Context, reservedAt time.Time, in pool.Instanc
 	moved, err := w.st.RecordAttempt(bg, now, m.ID, res, started, Backoff(m.Attempts+1, w.rnd), firstPoll, keepPin)
 	if err != nil {
 		w.log.Error("recording attempt failed; its lease will end and the same provider send it again",
-			"message_id", m.ID, "error", err)
+			"message_id", m.ID, "cause", store.CauseClass(err))
 		return true, err
 	}
 	if moved {
