@@ -6,6 +6,22 @@
 > **Static & recommendation-only (RS-N4): this report maps the surface; it does not measure live
 > traffic. Every metric below is a recommendation with a read point, not an observed value.**
 
+## Status on 2026-12-29
+
+Checked against `49f87ec`. The findings below are unchanged and cite the code at `b1cf467`. The admin API is now the
+Connect service in `proto/commsgun/v1/commsgun.proto`, and the account, sign-in and sign-out pages are the kit's.
+
+- **Still open:**
+  - no `request_id` filter, so a request's sibling messages can't be listed (`MessageFilter`), and no link from the detail page
+  - an enqueue answer does not say a message was held (`api/internal/enqueue/handler.go#writeAccepted`)
+  - `queue_depth`, `oldest_waiting_at`, `by_channel` and three facets reach the UI and are never shown, so the backlog-age tile is still worth building
+  - `error_type` accepts any text up to the length limit, and the UI's sender filter is free text
+  - an unreadable enqueue body answers 422 without `field`, and the two 405 bodies differ (`handler.go`, `health.go`)
+- **Gone with the admin JSON API:** the 400 and 422 split, its 405 body, its bearer rule, and its undocumented 400 codes.
+- **Answered:** the list has a "Newest" link once it is paged, and the manifest probes `/healthz/backlog` on the enqueue
+  route, the listener that serves it.
+- **Not checked:** the metrics, which are recommendations.
+
 ## Surface inventory (what was mapped)
 
 - **UI routes: 11**

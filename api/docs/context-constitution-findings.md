@@ -11,9 +11,7 @@ _None open._ See `## Resolved`.
 
 ## Latent bugs (looks broken, not merely non-obvious)
 
-| Issue | Impact | Evidence |
-|---|---|---|
-| `admin.fail` still logs the raw `err.Error()` of an unexpected store error (key fixed to `"error"`, 2026-11-15). `database/sql` Scan conversion errors quote the source value, so a type mismatch on a text column could put stored text in a log. The worker and poller log store errors the same way | Unlikely (fixed schema types), but outside Rule 4's intent if it fires | `api/internal/admin/handler.go#fail`, `api/internal/worker/worker.go#send` ("recording attempt failed") |
+_None open._ See `## Resolved`.
 
 ## Dead / orphaned code
 
@@ -24,7 +22,7 @@ _None open._ See `## Resolved`.
 
 - `store.go#translate` also matches the substring `"database is locked"` on top of the `sqlite.Error` code check.
   Which driver path produces that without a code? Status: **open**.
-- The probe enqueues as `ops` without that app's key; the admin token is the only check (`admin/probe.go#probeSend`).
+- The probe enqueues as `ops` without that app's key; a session with the `probe:send` permission is the only check (`api/internal/service/admin.go#SendProbe`).
   Confirm this is intended. Status: **open**.
 
 ## Dismissed (won't fix)
@@ -33,15 +31,18 @@ _None._
 
 ## Resolved
 
+_Rows are as of their date. The move to the tenant kit on 2026-12-12 removed `api/internal/admin/`, so what they say of `admin.*` is history._
+
 | Was | Resolved | How confirmed |
 |---|---|---|
+| The admin API, the worker and the poller logged the raw text of an unexpected store error, and `database/sql` quotes the stored value it cannot convert, so a recipient could reach the log | 2026-12-29, `fix(api)` | `service.go#internal`, `worker.go#Run`, `worker.go#send` and `poller.go#Run` log `store.CauseClass`. With text in `messages.attempts`, `TestUnexpectedStoreErrorLogsCauseWithoutText` found the recipient in the log before the fix; `TestWorkerFailuresLogCauseWithoutText` and `TestPollerFailureLogsCauseWithoutText` cover the other two. `poller.go#poll` still logs a provider's status error: its texts are fixed, and a provider's error name passes `safeErrorName` |
 | Spec §11 left the SQLite migration mechanism to the builder, but none was built (`initSchema` had only an exact version check) | 2026-11-27, `feat(store)` (`310d42c`) | `store/migrate.go#migrate` applies `migrations/NNNN_<name>.sql` forward only above `schema_version`; `initSchema` wraps it. `TestMigratesTodaysSchema`, `TestNewerDatabaseRefused` and `TestMigrationGapRefused` pass; API-02 is rewritten |
 | ⚠ `resend.go#Send` stored `ae.Name` raw into `attempts.provider_error` | 2026-11-15, `fix(provider)` | `Send` and `Status` share `safeErrorName` (`errorNamePattern` + `ProviderErrorNameMaxLen`); a failing name is stored as NULL. `TestResendSendSanitisesProviderErrorName` fails without the fix and passes with it |
 | Admin filter errors returned prose in `error` | 2026-11-15, `fix(admin)` | Snake codes `invalid_instant`, `invalid_range`, `range_too_long`, `invalid_channel`, `invalid_state`, `filter_too_long`, `invalid_cursor`; `TestAdminBadParams` asserts each code and the exact two-key body. The UI maps admin GET failures by status only (`ui/src/lib/server/api.ts#call`), and the e2e stub already sent `invalid_cursor` |
 | The `"range must not exceed 31 days"` literal duplicated `constants.AdminMaxRange` | 2026-11-15, `fix(admin)` | The prose is gone; the code is `range_too_long` |
 | `DuePolls` read from the writer `s.w` (owner: accidental) | 2026-11-15, `fix(store)` | Reads `s.r`. `TestDuePollsReadsCommittedAttemptFromReadPool` shows a committed `RecordAttempt` on `s.w` is visible to the next `DuePolls` (WAL snapshot at read start) |
 | Duplicated literals: `unknownFieldPrefix`, `"Idempotency-Key"` (`headerKey`/`headerIdemKey`), inline Retry-After math in `admin.fail` | 2026-11-15, `refactor(api)` | `enqueue.UnknownField`, `enqueue.HeaderIdempotencyKey` and `enqueue.RetryAfterSeconds` are the only copies; `TestAdminFailBusyAndInternal` pins `Retry-After: 1`. `provider/resend.go` keeps Resend's own outbound header (API-10) |
-| `admin.fail` logged under `"err"` | 2026-11-15, `refactor(api)` | Logs under `"error"`; asserted in `TestAdminFailBusyAndInternal`. The raw-text half stays open above |
+| `admin.fail` logged under `"err"` | 2026-11-15, `refactor(api)` | Logs under `"error"`; asserted in `TestAdminFailBusyAndInternal`. The raw-text half is the 2026-12-29 row |
 | `Overview` and `Backlog` ran several queries without one snapshot | 2026-11-15, `fix(store)` | Each runs inside one read-only `s.r` transaction, as `Stats` does; existing Overview/Backlog/health tests pass under `-race` |
 | Exported `enqueue.Validate` used only by tests | 2026-11-15, `refactor(enqueue)` | Removed; `validate_test.go` keeps an unexported helper running the same `parse` + `validateRequest` path as `SubmitNamespaced` |
 | Spec §6.5 doc-lie: a full provider window wrote no `provider_pauses` row | 2026-11-15, `feat(store)` (owner: implement) | `ProviderReserve` upserts `window_minute`/`window_day` until the window resets, in its writer transaction; `ProviderRelease` and startup (`ClearWindowPauses`) clear only `window_*` rows. Covered by `TestProviderReserveWindows`, `TestProviderReleaseKeepsProviderPause`, `TestClearWindowPausesKeepsProviderPauses`, `TestOverviewShowsWindowPause`; §6.5 names the reasons |

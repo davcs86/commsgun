@@ -27,6 +27,8 @@ _None._
 
 ## Resolved
 
+_Rows are as of their date. The move to the tenant kit on 2026-12-12 removed the UI's own session, settings and sign-in code, its filter sheet and the e2e stub, so most paths here no longer exist._
+
 | What the docs say / issue | Evidence (was) | Resolved | How confirmed |
 |---|---|---|---|
 | ⚠ Unverified whether SvelteKit's server-only guard fires for imports through the `#lib/server` subpath alias | `ui/src/lib/components/FilterSheet.svelte` (type import from `#lib/server/api.js`), `ui/package.json` (`imports`) | 2026-11-15 | Not a bug: the guard fires. Kit 3.1.1 `plugins/guard.js` tests the *resolved* path for `/server/`, not the specifier. Temporarily made `FilterSheet.svelte` import and use `createApi` from `#lib/server/api.js`: `pnpm build` failed with `server_only_import` (chain `src/routes/+page.svelte` → `FilterSheet.svelte` → `#lib/server/api.ts`), and `vite dev` answered 500 with the same error for `/src/lib/server/api.ts`. Type-only imports are erased (baseline build passes). Reverted; no code change, UI-08 stands |
