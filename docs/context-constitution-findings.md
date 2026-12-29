@@ -9,13 +9,11 @@ every open row and retires the rows that no longer reproduce to `## Resolved`.
 
 | What the docs say | What the code does | Evidence | Suggested action |
 |---|---|---|---|
-| `docs/superpowers/plans/2026-11-13-commsgun-api.md#Tech Stack`: "go directive `1.24`" | `api/go.mod` declares `go 1.27` (`toolchain go1.27.4`) | `api/go.mod` | Historical plan; annotate or leave (owner) |
+| `docs/superpowers/plans/2026-11-13-commsgun-api.md` ("**Tech Stack:**"): "go directive `1.24`" | `go.mod` declares `go 1.27.5` | `go.mod` | Historical plan; annotate or leave (owner) |
 
 ## Latent bugs (looks broken, not merely non-obvious)
 
-| What the docs say / issue | Evidence (was) | Resolved | How confirmed |
-|---|---|---|---|
-| ⚠ "The enqueue log line records the caller-supplied `X-Commsgun-App` header even on a 401" | `api/internal/enqueue/handler.go#logInfo` | 2026-11-15 | False positive from the forge: re-checking `api/internal/enqueue/handler.go#ServeHTTP` shows `info.app = app.ID` (the config id) is set only after `Authenticate` succeeds; a 401 returns first and logs `app=""` (context-scrubber audit) |
+_None open._
 
 ## Dead / orphaned code
 
@@ -33,6 +31,7 @@ _None._
 
 | What the docs say / issue | Evidence (was) | Resolved | How confirmed |
 |---|---|---|---|
+| ⚠ "The enqueue log line records the caller-supplied `X-Commsgun-App` header even on a 401" | `api/internal/enqueue/handler.go#logInfo` | 2026-11-15 | False positive from the forge: re-checking `api/internal/enqueue/handler.go#ServeHTTP` shows `info.app = app.ID` (the config id) is set only after `Authenticate` succeeds; a 401 returns first and logs `app=""` (context-scrubber audit) |
 | `README.md` (Run locally) used `pnpm install` without `--frozen-lockfile` | `README.md`, `.github/workflows/ci.yml` | 2026-11-15 | README now says `pnpm install --frozen-lockfile`, matching `CLAUDE.md`, the Dockerfile and CI |
 | `CLAUDE.md` Rule 4 said "logs carry message ids only" | `api/internal/enqueue/handler.go#logInfo`, `api/internal/worker/poller.go#poll` | 2026-11-15 | Reworded to its intent (no secret, body, subject or address; ids and enumerated facts; provider text only once sanitised). Every `log.*` call in `api/` was checked against the new text. The poller's `err.Error()` comes from `resend.go#Status`, whose errors are fixed strings plus a pattern-checked name, so no address can reach it |
 

@@ -533,6 +533,30 @@ func TestSendProbeLogHasNoDestination(t *testing.T) {
 	}
 }
 
+// A column that holds text where a number belongs makes database/sql quote that text in its error.
+func TestUnexpectedStoreErrorLogsCauseWithoutText(t *testing.T) {
+	e := newEnv(t)
+	_, token := e.signIn(t, "admin", "admin")
+	if _, err := e.client.SendProbe(context.Background(), probe(token, "k1", "email", "me@example.com", fake)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Writer().Exec(`UPDATE messages SET attempts = recipient`); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Advance(time.Minute)
+	_, err := e.client.ListMessages(context.Background(), as(token, &apiv1.ListMessagesRequest{}))
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("list = %v, want internal", err)
+	}
+	out := e.log.String()
+	if !strings.Contains(out, "service: list messages failed") || !strings.Contains(out, `"cause":"*errors.errorString"`) {
+		t.Fatalf("the failure is not logged with its cause: %s", out)
+	}
+	if strings.Contains(out, "me@example.com") {
+		t.Fatalf("log carries a recipient: %s", out)
+	}
+}
+
 func TestSendProbeStoreFailureLogsCauseWithoutText(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "admin", "admin")
@@ -544,7 +568,7 @@ func TestSendProbeStoreFailureLogsCauseWithoutText(t *testing.T) {
 		t.Fatalf("store failure: %+v", r)
 	}
 	out := e.log.String()
-	if !strings.Contains(out, `"cause":"*sqlite.Error"`) || strings.Contains(out, "me@example.com") || strings.Contains(out, "requests_gone") {
+	if !strings.Contains(out, `"cause":"sqlite_1"`) || strings.Contains(out, "me@example.com") || strings.Contains(out, "requests_gone") {
 		t.Fatalf("log %s", out)
 	}
 }

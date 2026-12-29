@@ -3,7 +3,6 @@ package enqueue
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -67,26 +66,6 @@ func TestSubmitFailures(t *testing.T) {
 		_, fail := submit(testConfig(), tc.st, tc.app, tc.key, tc.body)
 		if fail == nil || *fail != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.name, fail, tc.want)
-		}
-	}
-}
-
-type addrErr struct{ s string }
-
-func (e *addrErr) Error() string { return e.s }
-
-func TestCauseClass(t *testing.T) {
-	for _, c := range []struct {
-		err  error
-		want string
-	}{
-		{fmt.Errorf("a: %w", context.Canceled), "context_canceled"},
-		{context.DeadlineExceeded, "context_deadline_exceeded"},
-		{fmt.Errorf("a: %w", &addrErr{"bob@example.com"}), "*enqueue.addrErr"},
-		{errors.New("bob@example.com"), "*errors.errorString"},
-	} {
-		if got := causeClass(c.err); got != c.want {
-			t.Errorf("causeClass(%v) = %q, want %q", c.err, got, c.want)
 		}
 	}
 }

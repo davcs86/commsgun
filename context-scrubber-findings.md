@@ -5,6 +5,10 @@ Low-signal context surfaced by `/context-scrubber` (mode `apply`) on 2026-11-15 
 line in an **auto-loaded** context file (`CLAUDE.md`), a generated constitution or findings file, or the opted-in
 `README.md`. Every row cites both the context line and the evidence it fails.
 
+**Status on 2026-12-29: history.** Every row was applied, kept as it says, or moved to a constitution's findings file,
+except CG-09 under "Keep-but-verify", which nobody has confirmed. The rows quote the files as they were at `45dde77`: the
+move to the tenant kit has since removed `api/internal/admin/` and the UI's own session and settings code.
+
 **How the rows were produced.** One read-only `context-auditor` pass covered the eight files. The orchestrator
 re-opened the evidence for every row carried here:
 

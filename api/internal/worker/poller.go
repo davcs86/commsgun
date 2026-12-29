@@ -43,7 +43,7 @@ func (p *Poller) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := p.Tick(ctx); err != nil && ctx.Err() == nil {
-			p.log.Error("poller tick failed", "error", err)
+			p.log.Error("poller tick failed", "cause", store.CauseClass(err))
 		}
 		select {
 		case <-ctx.Done():

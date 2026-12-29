@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -252,6 +253,35 @@ func TestPollStoreErrorDoesNotAbortBatch(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT COUNT(*) FROM messages WHERE state='delivered'`); n != constants.PollBatch-1 {
 		t.Fatalf("delivered = %d, want %d", n, constants.PollBatch-1)
+	}
+}
+
+type unpollable struct{ pollStore }
+
+func (unpollable) RecordPoll(context.Context, time.Time, string, provider.DeliveryStatus) error {
+	return errScan
+}
+
+// Tick joins the errors of a batch, and the log names what failed inside that join.
+func TestPollerFailureLogsCauseWithoutText(t *testing.T) {
+	e := newEnv(t, 10, 100)
+	id := e.enqueue(t, "k1", time.Hour)
+	e.tick(t, e.worker())
+	e.fake.SetStatus("fake-"+id, provider.Delivered)
+	e.clk.Advance(constants.PollSchedule[0])
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := e.poller(e.fake)
+	p.st = unpollable{p.st}
+	p.log = slog.New(slog.NewJSONHandler(cancelOn{e.logs, "poller tick failed", cancel}, nil))
+	p.Run(ctx)
+
+	out := e.logs.String()
+	if !strings.Contains(out, "poller tick failed") || !strings.Contains(out, `"cause":"*errors.errorString"`) {
+		t.Errorf("the failure is not logged with its cause: %s", out)
+	}
+	if strings.Contains(out, rcpt) {
+		t.Errorf("log carries a recipient: %s", out)
 	}
 }
 
