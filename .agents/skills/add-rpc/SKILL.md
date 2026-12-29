@@ -23,7 +23,8 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
 - Changes are additive: add methods, messages and fields; never renumber, rename or remove one. CI runs
   `buf breaking` against the base branch. A breaking change is a new `v2` package.
 - Never check permissions in the method and never write a second handler for the same operation: the chain decided.
-- An internal failure returns `internal error` to the caller and logs the cause; never log request content.
+- An internal failure returns `internal error` to the caller and logs the cause's class (`kitstore.ErrorClass`); never
+  log the cause's own text, which can quote a stored value, or request content.
 - A method an offline screen's outbox sends (`ui: {offline: true}`) is also replay-marked,
   `(tenantkit.auth.v1.replay) = {}`, and does all its work inside `rpc.ReplayTx`; code generation refuses the mark on
   a streaming method and beside `public` or `service`. The `add-offline-screen` skill shows the method and its test.
