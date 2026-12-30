@@ -16,8 +16,8 @@ It refuses to run when non-test code under `api/internal` or `api/cmd`, or `go.m
 Recording again now records the kit listeners, so a re-recorded golden must equal the committed one.
 `testdata/goldens/SOURCE` then names `HEAD`. `api/cmd/commsgun-api/goldens_test.go` replays every golden.
 
-**Why `api/tools/`, not the plan's `tools/record-goldens/`.** Go lets only code under `api/` import `api/internal/...`.
-`go.mod` is at `api/`, so a program at the repository root cannot build from those packages.
+**Why `api/tools/`, not the plan's `tools/record-goldens/`.** Go lets only code under `api/` import `api/internal/...`,
+so a program in a `tools/` folder at the repository root cannot build from those packages.
 
 ## What runs
 
