@@ -3,15 +3,6 @@
 SvelteKit app on `@hom3lab/tenant-kit-server` and `@hom3lab/tenant-kit-ui`. The kit's rules for it are in
 `../.agents/tenantkit.md`.
 
-## First run
-
-CI and the image install with `pnpm install --frozen-lockfile`, so the first push fails until the lockfile is
-committed. In this order:
-
-1. `cd ui && pnpm install` writes `ui/pnpm-lock.yaml`.
-2. Commit `ui/pnpm-lock.yaml`.
-3. Push.
-
 ## Tests
 
 From `ui/`, with Go, Node 24 and pnpm:
